@@ -34,6 +34,8 @@
 #include <string>
 #include <vector>
 
+#include <fmt/format.h>
+
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
 #include <rex/hook.h>
@@ -449,4 +451,39 @@ void PrepareShaders(rex::Runtime* runtime, const std::filesystem::path& cache_ro
               "({} not matching this game version), recipe {} shaders / {} pipelines, {:.0f} ms",
               added, added_pipelines, failed, std::size(kPrepShaders), kPrepPipelineCount, ms);
 }
+namespace {
+
+std::filesystem::path SetupMarker(const std::filesystem::path& cache_root) {
+  return cache_root / "shaders" / "topspin3_prepared.txt";
+}
+
+std::string RecipeId() {
+  return fmt::format("recipe {} shaders {} pipelines {:016x}\n", std::size(kPrepShaders),
+                     kPrepPipelineCount,
+                     XXH3_64bits(kPrepPipelines, kPrepPipelineCount * kPipelineRecordSize));
+}
+
+}  // namespace
+
+bool ShadersPrepared(const std::filesystem::path& cache_root) {
+  std::string text(256, '\0');
+  FILE* f = rex::filesystem::OpenFile(SetupMarker(cache_root), "rb");
+  if (!f) {
+    return false;
+  }
+  text.resize(std::fread(text.data(), 1, text.size(), f));
+  std::fclose(f);
+  return text == RecipeId();
+}
+
+void MarkShadersPrepared(const std::filesystem::path& cache_root) {
+  std::error_code ec;
+  std::filesystem::create_directories(SetupMarker(cache_root).parent_path(), ec);
+  if (FILE* f = rex::filesystem::OpenFile(SetupMarker(cache_root), "wb")) {
+    const std::string id = RecipeId();
+    std::fwrite(id.data(), 1, id.size(), f);
+    std::fclose(f);
+  }
+}
+
 }  // namespace ts3

@@ -77,6 +77,16 @@ class TopSpin3App : public rex::ReXApp {
           "--user_data_root=" + rex::path_to_utf8(defaults.user_data_root),
           "--cache_root=" + rex::path_to_utf8(defaults.cache_root)};
     };
+    // The setup flow: every shader prepared as soon as the disc checks out, then LAUNCH.
+    options.shaders_ready = [cache = defaults.cache_root](const std::filesystem::path&) {
+      return ts3::ShadersPrepared(cache);
+    };
+    // The build (this program again) also made the game's icon from the disc: show it now.
+    options.shaders_built = [this, defaults](const std::filesystem::path&) {
+      ts3::MarkShadersPrepared(defaults.cache_root);
+      ts3::ApplyGameIcon(window(), defaults.user_data_root);
+    };
+    options.play_label = "LAUNCH";
     auto play = [this, defaults, resume](const std::filesystem::path& game) {
       rex::PathConfig paths = defaults;
       paths.game_data_root = game;

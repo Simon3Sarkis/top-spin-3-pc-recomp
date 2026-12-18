@@ -29,7 +29,7 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | Saves | Save date in local time | works after SDK fix | `creator4` |
 | Input | Name entry: on-screen key grid for the pad (console keyboard looks different) | works; look is Stage B | `pad_kb4` |
 | Modes | Player Creator, Player Area, Options | works | `creator3`, `tour_area`, `opts1` |
-| Venues | 35 venues | Roland Garros (clay), New Hampbridge (grass) seen | `tour_career` |
+| Venues | 35 venues | All 40 entries of Exhibition's venue list load and play a point (clay, grass, hard, carpet, indoor, night); entries 6 and 7 both show BNP Paribas Masters (to check: the list or the tour) | `tour_venues_1..5` (tv1-tv5, 2026-12-18) |
 | Stability | 2-hour session | not checked | |
 | Modes | Tournament: setup, save, bracket, match | works | `tour_tournament2` |
 | Modes | Top Spin School: intro, lessons menu, court | works | `tour_school` |

@@ -15,4 +15,9 @@ namespace ts3 {
 // (OnPreLaunchModule).
 void PrepareShaders(rex::Runtime* runtime, const std::filesystem::path& cache_root);
 
+// The setup window's marker: written when "prepare every shader" has run for this recipe, so a
+// later setup (or a new version with more shaders) knows whether to prepare again.
+bool ShadersPrepared(const std::filesystem::path& cache_root);
+void MarkShadersPrepared(const std::filesystem::path& cache_root);
+
 }  // namespace ts3
