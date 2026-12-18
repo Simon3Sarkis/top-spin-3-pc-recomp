@@ -140,6 +140,30 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
     - Tested with input-script presses (they go to the dialog while it is open). Not yet with a real
       controller in the hand. The dialogs are small on a 1440p window (ImGui isn't scaled): Stage B.
 
+16. **Shaders: where they come from, and a first start (2026-12-18).**
+    - **No compiled shader is in any file.** The game ships HLSL source in `Core.arc` (a shader list
+      in XML: name, entry points, `ps_3_0`/`vs_3_0`, define lists such as `__Skin`, plus `.hlsl`
+      includes) and compiles it at run time with the XDK's microcode compiler linked into the exe
+      (`xgraphics\ucode\...` assert paths, "SSM" state cache / program store / shader recycler).
+      None of the 211 shaders in the test cache appears in the exe or the archives, whole or in
+      32-byte pieces. So the FIFA Street 3 recipe (microcode located in the player's files) can't
+      work; the shaders exist only after the game compiles them. `tools/arc.py` reads the archives
+      (one zlib block per stored file, 64 KB chunks); `tools/shader_cache.py` reads the SDK store.
+    - **Cold vs warm**, `match_quick.txt` (boot -> menus -> match start, 98 s), new `log_hitch_ms=40`
+      (each frame over 40 ms), driver cache off (`__GL_SHADER_DISK_CACHE=0`), Forza 3 running:
+
+      | run | cache | pipelines built while playing | held frames | frames over 40 ms |
+      |---|---|---|---|---|
+      | `cold2` | empty | 75 over 5 ms (5-18 ms each) | 18 | 13 (1144 ms): boot 100, intro 315/112/101 ... |
+      | `warm2` | from `cold2` | 0 (107 built at start) | 0 | 8 (656 ms): all at the match load |
+
+    - The warm run's long frames (60-134 ms, 72-76 s) come while the game-settings screen sits still
+      and the venue loads: the game's own loading (and its HLSL compiles), not the GPU side. To compare
+      with the console before calling them hitches.
+    - Plan: keep the recorded pipelines (render states + shader hashes, no microcode) as a recipe and
+      build each one as soon as the game has compiled its shaders, during loading instead of at the
+      first draw. Needs the point where the game hands finished microcode to D3D (to find).
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).

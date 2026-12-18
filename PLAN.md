@@ -87,6 +87,23 @@ audio recordings.
 | Stability | No crash, hang or frame over 2x target in a 2-hour session; memory flat |
 | Content | Every mode, venue, player and unlock reachable |
 
+## 4b. Owner's priorities from 2026-12-18 (in this order, see RECOMP_BRIEF.md)
+
+1. **Every shader prepared ahead of time, 0 builds and 0 hitches in play**, proven on a cold cache
+   over a tour of every mode and venue. Top Spin 3 compiles its HLSL at run time (NOTES 16), so:
+   find where finished microcode reaches D3D; ship pipeline descriptions + shader hashes only; build
+   them while the game loads. Tours: all 35 venue archives (day/dawn/night/indoor), Career,
+   Tournament, School, doubles, replays, cutscenes, menus, at every internal resolution option.
+2. **Setup window**: pick the ISO, check it (`supported-discs.json`), extract, prepare shaders with a
+   progress bar, icon from the player's files, Launch. FIFA Street 3's launcher as the model.
+3. **PC SETTINGS and EXIT GAME in the game's menus** (main menu and pause menu), from the game's UI
+   files, the game's own Yes/No popup.
+4. **Settings**: display (window mode, resolution, refresh rate, 16:9 only); internal resolution
+   (the console's own, then 1080p, 1440p, 4K, all artifact-free); frame rate (30/60/120/144/display/
+   unlimited) at the right game speed: the game's speed follows its frame rate (NOTES 12), so the
+   simulation step must come from real time, proven by stopwatching serve/rally at each rate.
+5. Ask the owner to play where eyes are needed.
+
 ## 5. Stage B: native PC port (after the gate)
 
 Recipe for every option, as FIFA Street 3: a setting in `topspin3.user.toml` whose default is the
