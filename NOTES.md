@@ -341,8 +341,32 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
       to them (`pause3`). The game does build them: `sub_82313BD8` (RGuiTemplateNode load: reads
       TemplateName and ChangedAttributes, then makes the instance; traced with `ts3_lua_trace`, run
       `tmpl1`, build `menu8`) runs 7 times for SInGame (5 stock + the 2 new), all returning 1. So
-      the rows are in the scene graph and still not drawn. Next: compare a stock and a new instance
-      in memory after the pause opens (the node objects behind the controls' `Node` userdata).
+      the rows are in the scene graph and still not drawn.
+    - Second look (2026-12-18 late morning, build `menu9`, runs `dump3`, `tree1`-`tree7`, `stats1`,
+      `clip1`-`clip2`, `prow1`-`prow2`, `draws1`-`draws3`):
+      - The node objects (control userdata +0x10 = node; first child +0x14, next sibling +0x18)
+        link right: EXIT MATCH's template node, then the two new row nodes, each with its template
+        copy; positions as set. The copies' nodes match a stock copy except state flags and one
+        field per text node: +0x68, the text's render object, is 0 in the copies.
+      - Cause of that 0: every scene's text and picture objects are pre-baked in a pack, one per node
+        of each template copy, looked up by CRC("Crc%X" of CRC("<template>_<n>_<node>"))
+        (`sub_82814E10` makes the key, `sub_82811E28` searches the pack). SInGame's pack has exactly
+        59 objects, one per stock node (`tree6`: keys `TIGSettingButton_8_BouttonText` and up are
+        missing). The main menu's pack lacks the new rows' objects too (`TButton_20_*`), and those
+        rows draw anyway, so it is not the whole story.
+      - Cloning the missing objects from a stock copy and renaming them (`prow2`): the pause rows
+        still don't show, and the full clone (pictures too) crashed on the next menu move (call
+        through a null vtable entry, lr 0x821232D4). Cloning only the row texts (`clip2`): no crash,
+        still nothing. Removed.
+      - The panel doesn't clip: EXIT MATCH moved 60 units down at run time draws on the court below
+        the panel (`clip2/p4`), while the new row moved onto the court shows nothing.
+      - The game visits the new rows' text every frame: the text draw method `sub_822F6D60` runs as
+        often for their BouttonText nodes as for EXIT MATCH's (`stats1`, about 520 calls each). So the
+        draw is reached and makes nothing visible; where it drops out is still open (next: log that
+        function's early-outs for one stock and one new node; the draw log `debug_log_draws_ps` can
+        be switched on by the input script's `set`, but at 1000 draws a frame it overruns the log).
+      - Research switches left in (`ts3_lua_trace` only): the key log, and Lua `print("ts3:dump
+        <label> <hex>")` / `print("ts3:tree <label> <hex>")` memory dumps.
     - Test scripts: a `pressuntil` followed by `+N` lines times them from its start, not from the
       match; give the next line a gap long enough for the menu's opening (`+6000`).
 

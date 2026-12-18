@@ -650,6 +650,56 @@ REX_HOOK_RAW(sub_82717490) {
       ctx.r1 = r1;
       const std::string text = GuestString(base, ctx.r3.u32, 200);
       ctx.r3.u64 = L;
+      if (text.rfind("ts3:tree ", 0) == 0 && REXCVAR_GET(ts3_lua_trace)) {
+        // Research: "ts3:tree <label> <hex node>": the node and everything under it (first child at
+        // +0x14, next sibling at +0x18), 0xA0 bytes each, with the depth.
+        char label[64] = {};
+        uint32_t address = 0;
+        if (std::sscanf(text.c_str() + 9, "%63s %x", label, &address) == 2) {
+          int count = 0;
+          std::function<void(uint32_t, int)> walk = [&](uint32_t node, int depth) {
+            for (; node >= 0x40000000 && node < 0xE0000000 && count < 64; ++count) {
+              std::string line;
+              for (uint32_t w = 0; w < 0xA0; w += 4) {
+                line += fmt::format(" {:08X}", REX_LOAD_U32(node + w));
+              }
+              REXLOG_INFO("ts3 tree {} {} {:08X}:{}", label, depth, node, line);
+              walk(REX_LOAD_U32(node + 0x14), depth + 1);
+              node = REX_LOAD_U32(node + 0x18);
+            }
+          };
+          walk(address, 0);
+        }
+        ctx.r3.u64 = 0;
+        return;
+      }
+      if (text.rfind("ts3:dump ", 0) == 0 && REXCVAR_GET(ts3_lua_trace)) {
+        // Research: "ts3:dump <label> <hex address>": 0x200 bytes there, then 0x200 bytes at the
+        // guest pointers at +0x10 and +0x14.
+        char label[64] = {};
+        uint32_t address = 0;
+        if (std::sscanf(text.c_str() + 9, "%63s %x", label, &address) == 2) {
+          auto dump = [&](const char* what, uint32_t at, uint32_t size) {
+            if (at < 0x40000000 || at >= 0xE0000000) {
+              return;
+            }
+            for (uint32_t off = 0; off < size; off += 32) {
+              std::string line;
+              for (uint32_t w = 0; w < 32; w += 4) {
+                line += fmt::format(" {:08X}", REX_LOAD_U32(at + off + w));
+              }
+              REXLOG_INFO("ts3 dump {} {} +{:03X}:{}", label, what, off, line);
+            }
+          };
+          dump("obj", address, 0x200);
+          for (uint32_t i = 0; i < 2; ++i) {  // the words at +0x10 and +0x14
+            const uint32_t p = REX_LOAD_U32(address + 0x10 + i * 4);
+            dump(i == 0 ? "p10" : "p14", p, 0x200);
+          }
+        }
+        ctx.r3.u64 = 0;
+        return;
+      }
       if (text.rfind("ts3:", 0) == 0) {
         std::function<void()> action;
         {
@@ -747,6 +797,24 @@ REX_HOOK_RAW(sub_82313BD8) {
     static int logged = 0;
     if (logged++ < 400) {
       REXLOG_INFO("ts3 lua: template node {:08X} loaded, returned {:08X}", node, ctx.r3.u32);
+    }
+  }
+}
+
+// Research (ts3_lua_trace). The UI's render objects (text, pictures) are baked per scene into a
+// pack, one object per node of each template instance, named CRC("Crc%X" of
+// CRC("<template>_<n>_<node>")). The text manager's make call (sub_82816290 -> sub_82815068) asks
+// sub_82814E10 for the next unused key and looks it up in the pack; a template copy the pack wasn't
+// baked with gets nothing. This logs each key (NOTES 22).
+REX_HOOK_RAW(sub_82814E10) {
+  const uint32_t inner = ctx.r3.u32, out = ctx.r6.u32;
+  __imp__sub_82814E10(ctx, base);
+  if (REXCVAR_GET(ts3_lua_trace)) {
+    static int logged = 0;
+    if (logged++ < 20000) {
+      REXLOG_INFO("ts3 text: key '{}' -> {} pack {:08X}",
+                  ctx.r3.u32 ? GuestString(base, out, 96) : std::string(), ctx.r3.u32,
+                  REX_LOAD_U32(inner + 0x488));
     }
   }
 }
