@@ -210,6 +210,18 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
 
       48 first-use builds over the whole tour (11 are the boot frame, below; the rest are vertex layout
       or state combinations the recording tours hadn't met), against 1019 before. Not 0 yet.
+    - **Second cold round** (`pg_*`, 05:35-07:35, recipe 736/792 with round 1's caches; others per
+      run in `work/runs/pg_*.others.txt`: v1 GRAW 2 + Knights Contract, v2 GRAW + GRAW 2 + six Knights
+      Contract processes, v3 and v5 none, v4 and m1-m6 only the previous Top Spin 3 run still closing):
+      first-use builds besides the boot frame **2 in 11 runs** (v1 1, v3 1; round 1: 37), held frames
+      the same. Venue chunks with no other game: 42, 29, 30 hitches, worst 119-131 ms, all "no
+      commands" (the game loading). v2's 1.3-1.8 s frames are waits on the GPU fence while eight
+      other game processes shared the GPU. Recipe now 738 shaders / 794 pipelines with those 2.
+    - **Boot frame fixed** (SDK `ConfigurePipeline`): the game compiles its font shaders 50 ms before
+      their first draw, with no submission ending in between, so the waiting pipeline was never
+      queued. A draw that misses now processes shaders given since the last submission first, and
+      finishes that build. Cold test `ph_m2`, `ph_m3` (07:37, no other game): 0 first-use builds, 0
+      held frames; the first frame waited 4.4 ms, before anything is on screen.
     - **Hitches that are not shaders**, whole tour (`work/pf_all_hitches.txt`), by place and by where the
       frame's time went:
 
@@ -233,8 +245,11 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
       appears, build it with the render states its sibling variants use.
     - **Left on a first start**: the boot's first frame draws with 2 shaders the game compiles from
       HLSL (vs C33871A8CFA8967A, ps A8D1E41B3FBB2D15) a moment before: their pipeline is built then and
-      that frame is held (nothing is on screen yet). Fix idea: have the setup step run the game's own
-      compiler (`sub_823A60E0`) on those 2-3 shaders.
+      that frame is held (nothing is on screen yet). The shaders the game compiles are HLSL text in
+      default.xex, compiled through D3DX (`sub_8237E530` -> `sub_823A60E0`): the font shaders
+      (`sub_82755580`, "FontVertexShader"/"FontPixelShader", vs/ps 2.0, at boot), skid marks
+      (`sub_828ED5F8`) and a colour matrix (`sub_82320A18`). Fix idea: have the setup step run the
+      game's own compiler on that text (guest code, before the game starts).
 
 18. **Frame rate: where the game steps (2026-12-18, probe).** `ts3_probe_calls` counts calls per
     second of candidate functions (`src/topspin3_probe.cpp`). `match_quick`, Forza 3 + other games
