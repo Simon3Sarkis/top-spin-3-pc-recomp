@@ -636,6 +636,9 @@ REX_HOOK_RAW(sub_82731998) {
 // sub_82717490: Lua's print, a stub in the release game (returns 0). With ts3_lua_trace it logs its
 // strings and numbers. L+16 is the stack base, L+12 the top; a value is 16 bytes, its type at +0
 // (1 boolean, 3 number, 4 string); sub_8272CA80 is luaL_checklstring(L, n, len).
+extern std::mutex g_watch_mutex;
+extern std::set<uint32_t> g_watch;
+
 REX_HOOK_RAW(sub_82717490) {
   const uint32_t L = ctx.r3.u32;
   {
@@ -650,6 +653,15 @@ REX_HOOK_RAW(sub_82717490) {
       ctx.r1 = r1;
       const std::string text = GuestString(base, ctx.r3.u32, 200);
       ctx.r3.u64 = L;
+      if (text.rfind("ts3:watch ", 0) == 0 && REXCVAR_GET(ts3_lua_trace)) {
+        uint32_t node = 0;
+        if (std::sscanf(text.c_str() + 10, "%x", &node) == 1) {
+          std::lock_guard lock(g_watch_mutex);
+          g_watch.insert(node);
+        }
+        ctx.r3.u64 = 0;
+        return;
+      }
       if (text.rfind("ts3:tree ", 0) == 0 && REXCVAR_GET(ts3_lua_trace)) {
         // Research: "ts3:tree <label> <hex node>": the node and everything under it (first child at
         // +0x14, next sibling at +0x18), 0xA0 bytes each, with the depth.
@@ -817,6 +829,35 @@ REX_HOOK_RAW(sub_82814E10) {
                   REX_LOAD_U32(inner + 0x488));
     }
   }
+}
+
+// Research (ts3_lua_trace): "ts3:watch <hex node>" logs the next call of the text draw method
+// sub_822F6D60 for that node: its draw context (r4) and the node's fields.
+std::mutex g_watch_mutex;
+std::set<uint32_t> g_watch;
+
+REX_HOOK_RAW(sub_822F6D60) {
+  const uint32_t node = ctx.r3.u32, context = ctx.r4.u32;
+  bool watched = false;
+  if (REXCVAR_GET(ts3_lua_trace)) {
+    std::lock_guard lock(g_watch_mutex);
+    watched = g_watch.erase(node) != 0;
+  }
+  if (watched) {
+    auto line = [&](uint32_t at, uint32_t size) {
+      std::string text;
+      for (uint32_t w = 0; w < size; w += 4) {
+        text += fmt::format(" {:08X}", REX_LOAD_U32(at + w));
+      }
+      return text;
+    };
+    REXLOG_INFO("ts3 watch node {:08X} +20:{}", node, line(node + 0x20, 0x50));
+    for (uint32_t off = 0; off < 0x100; off += 0x20) {
+      REXLOG_INFO("ts3 watch node {:08X} ctx {:08X} +{:02X}:{}", node, context, off,
+                  line(context + off, 0x20));
+    }
+  }
+  __imp__sub_822F6D60(ctx, base);
 }
 
 void ts3::SetMenuActions(MenuActions actions) {

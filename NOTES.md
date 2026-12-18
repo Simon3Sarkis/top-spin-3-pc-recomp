@@ -365,7 +365,16 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
         draw is reached and makes nothing visible; where it drops out is still open (next: log that
         function's early-outs for one stock and one new node; the draw log `debug_log_draws_ps` can
         be switched on by the input script's `set`, but at 1000 draws a frame it overruns the log).
-      - Research switches left in (`ts3_lua_trace` only): the key log, and Lua `print("ts3:dump
+      - The draw context (`sub_822F6D60`'s r4, Lua `print("ts3:watch <hex text node>")`, run
+        `watch1`): the matrix is right for the new rows (scale 0.344, 23 units under EXIT MATCH),
+        but fields the stock row has are unset: +0x6C 0x2D0 and +0x74 0x500 (720 and 1280), +0x7C
+        1.0, +0xA4 a pointer, against 0, stack leftovers, 0x00001000 and 0. The new rows sit one
+        node level deeper (the row node over the template copy), so their context is one stack
+        frame deeper. Copying the fields from the last good context into any text draw that lacks
+        them (`ctx1`) changed other text (the CPU1 tag) and still showed no rows: removed. Next:
+        put the template copies straight under EXIT MATCH's node like the stock one (no row
+        node), which needs AddMenuControls and the renumbering changed (+2 nodes a row).
+      - Research switches left in (`ts3_lua_trace` only): the key log, `ts3:watch`, and Lua `print("ts3:dump
         <label> <hex>")` / `print("ts3:tree <label> <hex>")` memory dumps.
     - PC SETTINGS pages drawn by the game (not started; groundwork 2026-12-18, run `opts3`, build
       `menu9`): the game's OPTIONS page is not a scene of its own but a second row set inside
