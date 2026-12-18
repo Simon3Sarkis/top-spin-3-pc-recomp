@@ -27,7 +27,7 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | Languages | German legal screen in English | to compare with console | `lang_3` legal |
 | Saves | Created player: save, load in a new run | works | `creator3`, `career1` |
 | Saves | Save date in local time | works after SDK fix | `creator4` |
-| Input | Name entry: keyboard dialog is PC-keyboard only (console: on-screen keyboard) | differs; Stage B | `creator2` |
+| Input | Name entry: on-screen key grid for the pad (console keyboard looks different) | works; look is Stage B | `pad_kb4` |
 | Modes | Player Creator, Player Area, Options | works | `creator3`, `tour_area`, `opts1` |
 | Venues | 35 venues | Roland Garros (clay), New Hampbridge (grass) seen | `tour_career` |
 | Stability | 2-hour session | not checked | |
@@ -36,4 +36,4 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | Modes | Career: brief, opponents, first match (grass) | works | `tour_career` |
 | Modes | Exhibition doubles (3 CPUs) | works | `tour_doubles2` |
 | Modes | Xbox LIVE: sign-in question, back to menu | as a console without Live | `tour_live2` |
-| Input | System message box and keyboard with a pad | **no** (mouse/keyboard only) | `tour_area` |
+| Input | System message box and keyboard with a pad | works (scripted pad); B on a box = last button | `pad_cancel4`, `pad_kb5` |

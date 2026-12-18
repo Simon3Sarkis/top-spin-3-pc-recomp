@@ -23,7 +23,7 @@ branch `topspin3` (from `fifastreet3`, local only) in `third_party/rexglue-sdk`.
 | Phase 4 | Full match, audio pipeline, saves, all five languages, every offline mode and Xbox LIVE checked (NOTES 9-14) |
 | Timing | Game speed follows the frame rate: the 60 Hz vblank keeps it right; latency measured through the game |
 | SDK fixes | XGetLanguage, vertex fetch 29-bit addresses, Vulkan exp_adjust (from Forza 3), time zone, test hooks |
-| Open | System dialogs (message box, keyboard) can't be used with a pad; venues, movies, rumble, 2-hour run |
+| Open | Venues, movies, rumble, 2-hour run; dialogs with a real controller in the hand |
 
 ## 2. What I need from the owner
 
@@ -62,10 +62,8 @@ branch `topspin3` (from `fifastreet3`, local only) in `third_party/rexglue-sdk`.
 7. Every venue (35 venue archives: day, dawn, night, indoor) loads and plays.
 8. (done) All five languages.
 9. (done) Xbox Live: must fail as on a console without Live.
-10. **System dialogs with a pad.** The SDK draws XAM message boxes and the keyboard as ImGui windows
-    that take mouse and keyboard only. Pad-only, the game waits for ever after Xbox LIVE (sign-in
-    question) or a name entry. Console: both are pad-driven. Fix in the SDK (pad navigation while a
-    XAM dialog is open), useful for all four ports.
+10. (done, NOTES 15) **System dialogs with a pad**: message boxes and the keyboard take the
+    controller (SDK `xam_dialog_pad`). To do: a try with a real controller.
 
 **Phase 5: prove 1:1.** Same-spot screenshots against Xenia Canary (copy in `work/xenia`, accuracy
 settings) and console footage; **timing**: stopwatch a rally, a serve animation and the match clock

@@ -125,8 +125,20 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
       profile. Do you want to sign-in ?" [YES | NO], as on a console without Live; either answer goes
       back to the main menu (`tour_live2`, `--headless=true` answers YES).
     - **System dialogs are drawn over the game** (ImGui), so the game-frame snaps don't show them. The
-      SDK now logs each message box's text. They take mouse and keyboard only: with a pad alone the
-      game waits for ever (first tournament run, `tour_area`). PLAN phase 4 item 10.
+      SDK now logs each message box's text. They took mouse and keyboard only: with a pad alone the
+      game waited for ever (first tournament run, `tour_area`). Fixed: entry 15.
+
+15. **System dialogs with a controller** (SDK `xam_dialog_pad`, default on). While a message box or
+    the keyboard is open the pad drives it and the game's pads read idle, as on a console.
+    - Message box: d-pad/stick move, A presses, focus starts on the game's active button. B picks
+      the last button. Answering B with "cancelled" (what the console docs describe) left the main
+      menu dead after the Xbox LIVE question (`pad_cancel1`); with the last button it carries on
+      (`pad_cancel3`, `pad_cancel4`). RIGHT + A = "NO" (`pad_msgbox2`, `pad_msgbox3`).
+    - Keyboard: on-screen key grid. X delete, Y space, START done, B cancel. The game's default text is
+      "----------" (11 characters max): X ten times, then "Ann" typed and returned (`pad_kb4`,
+      `pad_kb5`); the game's own cursor didn't move meanwhile. B cancel: the game goes on.
+    - Tested with input-script presses (they go to the dialog while it is open). Not yet with a real
+      controller in the hand. The dialogs are small on a 1440p window (ImGui isn't scaled): Stage B.
 
 ## Test loop
 
