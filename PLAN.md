@@ -101,13 +101,17 @@ audio recordings.
    files, the game's own Yes/No popup.
    Status (2026-12-18, NOTES 22, switch `ts3_pc_menu_rows`): main menu done (two rows from the
    game's own button template and '{0}' text, the game's own OK / CANCEL message box, OK quits).
-   Pause menu: the rows work but the game doesn't draw them yet (`ts3_pc_pause_rows`). PC SETTINGS
-   opens the SDK's settings overlay; pages drawn by the game from its own files are still to do.
+   Pause menu: the rows work but the game doesn't draw them yet (`ts3_pc_pause_rows`; the new
+   template copies lack their pre-baked render objects, and adding them wasn't enough, NOTES 22).
+   PC SETTINGS opens the SDK's settings overlay; pages drawn by the game: plan in NOTES 22 (reuse
+   the OPTIONS rows inside SMainMenu), not started.
 4. **Settings**: display (window mode, resolution, refresh rate, 16:9 only); internal resolution
    (the console's own, then 1440p, 4K, 5K, all artifact-free; the game draws 720p in its 1080p mode
    too, so "1080p" is not offered, NOTES 21); frame rate (30/60/120/144/display/
    unlimited) at the right game speed: the game's speed follows its frame rate (NOTES 12), so the
    simulation step must come from real time, proven by stopwatching serve/rally at each rate.
+   Status: a 90/120 Hz video mode runs the game at 90/120 FPS but 1.5x/1.7x fast (NOTES 23): a
+   fixed step per frame. Above 60 needs a 60 Hz simulation plus interpolated frames; not started.
 5. Ask the owner to play where eyes are needed.
 
 ## 5. Stage B: native PC port (after the gate)

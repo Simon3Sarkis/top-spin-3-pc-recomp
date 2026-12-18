@@ -367,8 +367,35 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
         be switched on by the input script's `set`, but at 1000 draws a frame it overruns the log).
       - Research switches left in (`ts3_lua_trace` only): the key log, and Lua `print("ts3:dump
         <label> <hex>")` / `print("ts3:tree <label> <hex>")` memory dumps.
+    - PC SETTINGS pages drawn by the game (not started; groundwork 2026-12-18, run `opts3`, build
+      `menu9`): the game's OPTIONS page is not a scene of its own but a second row set inside
+      SMainMenu (OPTIONS' A action is `$SMainMenu.A6234`). Rows `ButtonOption1`-`8` (no 3): 1 AUDIO
+      OPTIONS (opens `ButtonAudioOption1`-`3`), 2 SPEED UNITS, 4 DEFAULT CAMERA, 5 CAMERA FOLLOW,
+      6 DEFAULT CPU LEVEL (each: `LeftArrow`, `RightArrow`, `ValueList`, `loopInteraction`), 7
+      ACHIEVEMENTS and 8 CREDITS (`Interaction`). The row labels are not controls; the values are
+      list items. Plan, which reuses nodes the game already draws (so the pause rows' problem
+      can't hit it): PC SETTINGS runs OPTIONS' action with a "PC" flag; on that flag the four
+      value rows (and AUDIO OPTIONS as a fifth) are relabelled through label controls added to
+      ControlData as for the menu rows, their list item text is rewritten with `SetTextValue` on
+      each Left/Right (handled in C++: window mode, resolution, refresh rate, internal
+      resolution, frame rate, saved to `topspin3.toml`, "restart" where the SDK needs one), and B
+      puts the stock labels back. Several hours with tests.
     - Test scripts: a `pressuntil` followed by `+N` lines times them from its start, not from the
       match; give the next line a gap long enough for the menu's opening (`+6000`).
+
+23. **Frame rate above 60: what sets the game's speed (2026-12-18, build `menu9`).** The SDK can
+    give the game a 90 or 120 Hz video mode (`video_mode_refresh_rate`), and the game then waits
+    for that vblank and runs at that rate (`hz90`: 90 FPS most of the match, `hz120`: 93-120;
+    `set_timing.txt`, both runs side by side on an otherwise idle PC). Scoreboard every 20 s
+    against `speed60` (`work/scorestrip3.py`, `work/snaps/hz_strip.png`): at 80 s `speed60` is at 1-0
+    in games, `hz90` 2-0, `hz120` 2-0 30; `hz120` reaches 3-1 at ~140 s, `speed60` at ~240 s.
+    **The game steps a fixed amount per frame and does not read the refresh rate**: 1.5x at 90,
+    ~1.7x at 120 (menus and loading don't scale). With NOTES 12 (no slowdown at 35-50 FPS) the
+    likely shape is "at least one 1/60 step per frame, more when a frame runs long". The
+    animation's 1/60 constant is one of several (Tried and wrong). So a frame rate above 60 at the
+    right speed needs the simulation kept at 60 steps a second and in-between frames drawn from
+    interpolated state (camera, players, ball): an engine rework, not a setting. Until then 60 Hz
+    stays (as the console). Not offered.
 
 ## Test loop
 
