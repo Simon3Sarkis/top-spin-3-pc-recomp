@@ -222,6 +222,16 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
       queued. A draw that misses now processes shaders given since the last submission first, and
       finishes that build. Cold test `ph_m2`, `ph_m3` (07:37, no other game): 0 first-use builds, 0
       held frames; the first frame waited 4.4 ms, before anything is on screen.
+    - **Third cold round** (`xps_*`, 2026-12-18 08:39-10:43; build `fix` = SDK a7732d47 with the flash
+      and triangle fixes, recipe 738/794; empty shader cache per run, driver cache off): **0 first-use
+      pipeline builds and 0 held frames in all 11 chunks.** Hitches (`tools/proof_report.py`): v1-v5
+      63, 74, 48, 49, 37 (worst 275, 282, 180, 236, 127 ms); m1-m6 11, 4, 1, 8, 9, 6 (worst 84-135 ms);
+      all but a few are "no commands" (the game loading), the rest the game's WAIT_REG_MEM. Others
+      running (`work/runs/xps_*.others.txt`, plus mine): v1 next to my 3x tour, v2-v4 next to the 3x,
+      4x and 2x tours and pause-menu tests (one or two other Top Spin 3 processes), v5 from 10:08 next
+      to two pause tests until ~10:25, m1-m6 alone (only the previous chunk's process closing). The
+      v1 log's one "[first use] early pipeline not ready ... 5.0 ms" is the boot frame, before
+      anything is on screen.
     - **Hitches that are not shaders**, whole tour (`work/pf_all_hitches.txt`), by place and by where the
       frame's time went:
 
@@ -328,8 +338,11 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
       id (`pause14`): nothing. Hiding the panel group in the layout works (`pausel1`), moving the
       B / START line in the layout doesn't (animated). The white bars are panel meshes, so the rows
       would need bar copies too. Calling the template's OnActivate for the new rows took the focus
-      to them (`pause3`). Next: why a template instance added to this scene isn't drawn (compare
-      with SMainMenu, where the same build draws them: the exe's RGuiTemplate setup).
+      to them (`pause3`). The game does build them: `sub_82313BD8` (RGuiTemplateNode load: reads
+      TemplateName and ChangedAttributes, then makes the instance; traced with `ts3_lua_trace`, run
+      `tmpl1`, build `menu8`) runs 7 times for SInGame (5 stock + the 2 new), all returning 1. So
+      the rows are in the scene graph and still not drawn. Next: compare a stock and a new instance
+      in memory after the pause opens (the node objects behind the controls' `Node` userdata).
     - Test scripts: a `pressuntil` followed by `+N` lines times them from its start, not from the
       match; give the next line a gap long enough for the menu's opening (`+6000`).
 
@@ -360,6 +373,12 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
 
 ## Tried and wrong
 
+- Game speed from the animation constant (2026-12-18): writing the real frame time over the 1/60 s
+  constant at 0x820DF7CC before each frame's update (the only 1/60 float in the image; 6 readers,
+  build `rt1`). Uncapped, same build, `set_timing.txt`: `rtfree` (with) ~130 FPS median, the first
+  match's score resets at ~220 s; `basefree` (without) ~130 FPS, ~215 s; `speed60` 355 s. No
+  effect: the speed comes from elsewhere (per-frame steps in the match flow; a point takes ~10 s
+  uncapped vs ~15 s at 60, so about 1.5-1.6x at 130 FPS, not 2.2x: part of it is real time).
 - Intro flashing as a race between the texture upload and the game's writes (2026-12-18): a check
   after each upload (`texture_reload_written_during_upload`) never fired and the flash stayed
   (`flash6`: 67 legal-screen frames). The cause was freed-then-reallocated memory (NOTES 19).

@@ -737,6 +737,20 @@ REX_HOOK_RAW(sub_822DEF58) {
   }
 }
 
+// sub_82313BD8: RGuiTemplateNode's load from a SceneData node table (reads TemplateName and
+// ChangedAttributes, then makes the instance). With ts3_lua_trace: one line per template node, to
+// see which of a scene's template nodes the game builds.
+REX_HOOK_RAW(sub_82313BD8) {
+  const uint32_t node = ctx.r3.u32;
+  __imp__sub_82313BD8(ctx, base);
+  if (REXCVAR_GET(ts3_lua_trace)) {
+    static int logged = 0;
+    if (logged++ < 400) {
+      REXLOG_INFO("ts3 lua: template node {:08X} loaded, returned {:08X}", node, ctx.r3.u32);
+    }
+  }
+}
+
 void ts3::SetMenuActions(MenuActions actions) {
   std::lock_guard lock(g_mutex);
   g_actions = std::move(actions);
