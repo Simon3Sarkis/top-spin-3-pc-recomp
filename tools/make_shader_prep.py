@@ -44,6 +44,39 @@ def h64(b):
     return xxhash.xxh3_64_intdigest(b)
 
 
+def archive_sources():
+    """Microcode of every shader container in the game's archives (work/arc_shaders.tsv) ->
+    type (0 vertex, 1 pixel), read from game/ the way the port reads them at start."""
+    import zlib
+    out = {}
+    rows = [line.rstrip('\n').split('\t') for line in open('work/arc_shaders.tsv')]
+    blocks = {}
+    for arc_name, z, off, t, n, h in rows:
+        blocks.setdefault((arc_name, int(z)), []).append(int(off))
+    files = {}
+    for (arc_name, z), offs in blocks.items():
+        m = files.setdefault(arc_name, open(os.path.join('game', arc_name), 'rb').read())
+        n, chunk, last, total = struct.unpack_from('>4I', m, z + 8)
+        hdr = struct.unpack_from('>I', m, z + 36)[0]
+        if m[z:z + 8] == b'PAM-NIL\0':
+            data = m[z + hdr:z + hdr + total]
+        else:
+            ends = struct.unpack_from('>%dI' % (n - 1), m, z + 40) if n > 1 else ()
+            data = b''
+            for i in range(n):
+                st = z + (ends[i - 1] if i else hdr)
+                en = z + ends[i] if i + 1 < n else min(st + chunk + 4096, len(m))
+                data += zlib.decompressobj().decompress(m[st:en])[:chunk if i + 1 < n else last]
+        for off in offs:
+            c = data[off:]
+            magic, prog = struct.unpack_from('>II', c, 0)
+            info = struct.unpack_from('>I', c, 24)[0]
+            o, size = struct.unpack_from('>II', c, info)
+            # Container: 0x102A1101 vertex, 0x102A1100 pixel; the cache's type: 0 vertex, 1 pixel.
+            out.setdefault(c[prog + o:prog + o + size], 0 if magic & 1 else 1)
+    return out
+
+
 def main():
     xex = open(sys.argv[1], 'rb').read()
     shaders = {}  # final hash -> (type, microcode)
@@ -51,7 +84,7 @@ def main():
     pipelines = {}  # description hash -> record
     xpso_header = None
     for run in sys.argv[2:]:
-        cache, dump = run.split('=', 1)
+        cache, dump = run.split('=', 1) if '=' in run else (run, None)
         d = os.path.join(cache, 'shaders', 'shareable')
         xsh_header = open(os.path.join(d, TITLE + '.xsh'), 'rb').read(8)
         for h, t, u in read_xsh(os.path.join(d, TITLE + '.xsh')):
@@ -64,8 +97,13 @@ def main():
             r = x[p:p + PIPELINE_RECORD]
             if h64(r[8:]) == struct.unpack_from('<Q', r)[0]:
                 pipelines[struct.unpack_from('<Q', r)[0]] = r
-        for _, t, u in read_dump(dump):
-            sources.setdefault(u, t)
+        if dump:
+            for _, t, u in read_dump(dump):
+                sources.setdefault(u, t)
+    # Every container stored in the archives is a possible source too, so runs without a dump
+    # (proof runs) add what they met.
+    for u, t in archive_sources().items():
+        sources.setdefault(u, t)
 
     # Containers stored in the archives: microcode hash -> first (archive, block, offset).
     # Core.arc and Global.arc first (shared by everything), then the rest by name.

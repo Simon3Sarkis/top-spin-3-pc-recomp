@@ -109,8 +109,13 @@ audio recordings.
    scene: SMainMenu has 8 fixed buttons (`Button1..8`, the 8 entries shown), handlers named
    `$SMainMenu.A6001` etc. wired by `SetControlAction` + `$TButton.ConfigureEvents`, texts set by
    `textCRC` (string ids); the Options page has `ButtonOption1,2,4..8` (no 3) and
-   `ButtonAudioOption1..3`. Next: the layout entries in `SMainMenu.sceneDataZ` (to add Button9/10 or
-   reuse one), how a text id resolves, and the scene loader in the exe.
+   `ButtonAudioOption1..3`. The exe runs scene script as strings starting with `$`: scene activate
+   (`sub_822DEF58`) formats `$%s.OnActivate` with the scene's name and hands it to `sub_822F1850`
+   (with the context from `sub_822E4B68`); the Yes/No popup is `$%s.InitPopUp("YESNO", "%s", %d)`
+   (`sub_827A2B18`) and its answer `$%s.PopUpResult`. RGui commands include `ChangeScene`,
+   `PushScene`, `PopScene`, `SetControlAction`. Next: whether `sub_822F1850` runs any Lua after `$`
+   (then the port's own Lua can add the buttons after `SMainMenu.OnActivate`), the layout entries in
+   `SMainMenu.sceneDataZ`, and how a `textCRC` resolves.
 4. **Settings**: display (window mode, resolution, refresh rate, 16:9 only); internal resolution
    (the console's own, then 1080p, 1440p, 4K, all artifact-free); frame rate (30/60/120/144/display/
    unlimited) at the right game speed: the game's speed follows its frame rate (NOTES 12), so the

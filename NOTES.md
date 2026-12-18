@@ -189,6 +189,62 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
       straight to the game (`--launcher=true` shows it again).
     - **Icon**: the title image (XDBF resource 2/0x8000, a 64x64 PNG) from the player's default.xex in
       memory, saved as topspin3_icon.png/.ico in their data folder and set on the window (SDL).
+    - **Setup test** (2026-12-18 03:25, copy of the build in work/bin/setup, the ISO picked through
+      `--game_data_root`, empty data and cache folders, driver cache off, `launcher_autoplay_ms`; Forza 3
+      and GRAW 2 running): check passed; the build step rebuilt 701 shaders + 756 pipeline descriptions
+      from the ISO in 35 ms and built 755 pipelines in 13.1 s (progress 755 of 755), icon saved, marker
+      written; LAUNCH then started the game, which loaded them in 246 ms. `launcher = false` saved;
+      the second start went straight to the game.
+    - **Cold proof, full tour** (`pf_*`, 2026-12-18 03:31-05:35; build b7094ea + setup flow, recipe
+      703 shaders / 756 pipelines; each run from an empty shader cache, driver cache off
+      (`__GL_SHADER_DISK_CACHE=0`), `--log_first_use_pipelines --log_hitch_ms=34`; other games running,
+      written per run in `work/runs/pf_*.others.txt`: Forza 3, GRAW, GRAW 2, Knights Contract, 1-3 at a
+      time). Hitch = a frame over twice the frame time the game runs at there (`tools/proof_report.py`;
+      frames of the game's own 30 FPS, two vblanks spent waiting, left out):
+
+      | run | content | first-use builds | held frames | hitches (sum) |
+      |---|---|---|---|---|
+      | pf_v1..v5 | venues 0-39, 5 x ~22 min | 11, 1, 12, 17, 2 | 5, 1, 5, 3, 2 | 95, 116, 141, 120, 73 (9.4, 11.7, 12.8, 11.7, 6.9 s) |
+      | pf_m1..m6 | tournament, school, area, career, doubles, creator | 1 each | 1 each | 21, 9, 2, 13, 18, 16 |
+      | before (tv1-tv5, no recipe) | venues | 181, 242, 112, 207, 277 | 27, 25, 25, 26, 31 | |
+
+      48 first-use builds over the whole tour (11 are the boot frame, below; the rest are vertex layout
+      or state combinations the recording tours hadn't met), against 1019 before. Not 0 yet.
+    - **Hitches that are not shaders**, whole tour (`work/pf_all_hitches.txt`), by place and by where the
+      frame's time went:
+
+      | place | frames | time | mostly |
+      |---|---|---|---|
+      | match load (after GAME SETTINGS) | 212 | 23.4 s | no commands (the game loading, its CPU) |
+      | match end and exit to the menus | 189 | 16.3 s | submit (94), no commands (64) |
+      | in play | 123 | 10.9 s | submit (78): the driver blocking in vkQueueSubmit 30-170 ms |
+      | boot | 35 | 2.6 s | no commands |
+      | mode menus | ~60 | 5 s | no commands |
+
+      The submit stalls (and one 1.3 s wait on the GPU fence at venue 13) came while other games shared
+      the GPU; the recording tours with Forza 3 alone had 9 such frames in play per chunk. They need the
+      run alone to judge. "No commands" frames are the game's own loading: to compare with the console
+      (does it show a still screen there too?) before calling them ours.
+    - **Coverage grows per run**: the tours aren't deterministic (rallies, cuts, celebrations), and
+      vertex shaders come in one variant per vertex layout D3D writes in. Cold proof runs with the
+      703/756 recipe met 11, 1 and 12 new pipelines in venue chunks 1-3; their caches added 20 shaders
+      and 20 pipelines (`make_shader_prep.py` now takes caches without a dump and finds every source
+      in the archives). Idea for the rest: when a new layout variant of a known vertex shader
+      appears, build it with the render states its sibling variants use.
+    - **Left on a first start**: the boot's first frame draws with 2 shaders the game compiles from
+      HLSL (vs C33871A8CFA8967A, ps A8D1E41B3FBB2D15) a moment before: their pipeline is built then and
+      that frame is held (nothing is on screen yet). Fix idea: have the setup step run the game's own
+      compiler (`sub_823A60E0`) on those 2-3 shaders.
+
+18. **Frame rate: where the game steps (2026-12-18, probe).** `ts3_probe_calls` counts calls per
+    second of candidate functions (`src/topspin3_probe.cpp`). `match_quick`, Forza 3 + other games
+    running: `sub_82203288` runs once per frame (`probe60`: 60.0/s; 33.5/s in a part the game runs at
+    30; `probeun`, vsync off: 132-136/s at 126-147 FPS), so it is the frame's update. `sub_8221FF58`
+    runs twice per frame and calls a virtual method (+0x6C) with a constant 1/60 s (float pool
+    0x820DF7CC): a fixed step per frame, which is why uncapped runs fast (NOTES 12). Its vtable
+    (0x820CA068, built in `sub_8221FDE0`) sits with the animation engine's strings
+    (`MotionPlanningEngine`, `AnimationDB:/`, Havok `.hkx`): the two players' animation, 1/60 s a
+    frame. Next: the ball and the match clock, and whether they step the same way.
 
 ## Test loop
 

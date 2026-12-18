@@ -3,7 +3,8 @@
 Per run: pipelines built at their first draw ([first use] pipeline N, needs
 --log_first_use_pipelines), frames held back, and hitches: frames over twice the frame time the
 game runs at there (60 FPS parts: over 33.4 ms; parts the game itself runs at 30, like close-ups:
-over 66.7 ms). The rate around a frame comes from the 2-second [frame stats] window it falls in.
+over 66.7 ms). A frame of up to 40 ms spent mostly waiting for the vblank is the game's own 30 FPS
+(it waits two vblanks), not a hitch; otherwise the rate comes from the 2-second [frame stats] window.
 Needs --log_hitch_ms=34. Each hitch gets the place (the last input-script snap before it) and what
 the frame's time went to (the [hitch] breakdown)."""
 import re, sys, collections
@@ -39,8 +40,16 @@ def report(run, verbose):
                 return fps
         return 60.0
     real = []
+    own_30 = 0
     for t, ms, pl, br in hitches:
         fps = rate_at(t)
+        m = re.search(r'wait_reg_mem ([\d.]+)', br)
+        vblank_wait = float(m.group(1)) if m else 0.0
+        # A frame of two vblanks whose time went to waiting for the vblank: the game's own 30 FPS
+        # (close-ups, replays, some menus), not a hitch. Over 66.7 ms is a hitch everywhere.
+        if ms <= 40.0 and vblank_wait >= 0.6 * ms:
+            own_30 += 1
+            continue
         limit = 66.7 if fps < 45 else 33.4
         if ms > limit:
             real.append((t, ms, pl, br, fps))
@@ -51,7 +60,7 @@ def report(run, verbose):
         causes[top] += 1
     print(f'{run}: first-use pipeline builds {first_use}, held frames {held}, hitches {len(real)} '
           f'(sum {sum(r[1] for r in real):.0f} ms, worst {max([r[1] for r in real] or [0]):.0f} ms); '
-          f'largest part: {dict(causes)}')
+          f'largest part: {dict(causes)}; frames at the game\'s own 30 FPS left out: {own_30}')
     if verbose:
         for t, ms, pl, br, fps in real:
             print(f'   {ms:6.1f} ms at {pl} (window {fps:.0f} fps): {br}')
