@@ -121,8 +121,8 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
     Player Area (load player list: `tour_area`); Career first match (amateur tie-break on grass,
     New Hampbridge College Court: `tour_career`); exhibition doubles with 3 CPUs (`tour_doubles2`).
     Only the usual start-up warnings in all of them.
-    - **Xbox LIVE**: the game asks "This game mode is only available with an Xbox LIVE-enabled gamer
-      profile. Do you want to sign-in ?" [YES | NO], as on a console without Live; either answer goes
+    - **Xbox LIVE**: the game says the mode needs an Xbox LIVE-enabled profile and asks whether to
+      sign in [YES | NO], as on a console without Live; either answer goes
       back to the main menu (`tour_live2`, `--headless=true` answers YES).
     - **System dialogs are drawn over the game** (ImGui), so the game-frame snaps don't show them. The
       SDK now logs each message box's text. They took mouse and keyboard only: with a pad alone the

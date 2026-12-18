@@ -1,10 +1,21 @@
 # Top Spin 3 PC port (Xbox 360 static recompilation)
 
-Work in progress, local only. Static recompilation of the Xbox 360 game Top Spin 3 (2K Sports / PAM
-Development, 2008) to a native Windows program with the ReXGlue SDK. No game files are included:
-you need your own disc image (`config/supported-discs.json` lists the one supported).
+**Work in progress.** A static recompilation of the Xbox 360 game Top Spin 3 (2K Sports / PAM
+Development, 2008) to a native Windows program, with the ReXGlue SDK. It is not finished, there are
+no releases, and nothing here promises that it will work on your PC.
 
-See [PLAN.md](PLAN.md), [NOTES.md](NOTES.md), [docs/ANALYSIS.md](docs/ANALYSIS.md), [docs/PARITY.md](docs/PARITY.md).
+**Bring your own disc.** This repository holds no game files, generated code, art or text from the
+game. You need your own copy of the game, dumped to a disc image (`config/supported-discs.json` lists
+the one supported). Not affiliated with 2K, PAM Development or Microsoft.
+
+Where it stands: see [PLAN.md](PLAN.md) (the plan and current state), [NOTES.md](NOTES.md) (boot log,
+what was tried), [docs/PARITY.md](docs/PARITY.md) (checks against the console) and
+[docs/ANALYSIS.md](docs/ANALYSIS.md).
+
+## Building
+
+Needs Visual Studio 2022 Build Tools (clang-cl), CMake and Ninja, Python 3. Clone with submodules:
+`git clone --recursive https://github.com/Simon3Sarkis/top-spin-3-pc-recomp.git`.
 
 ```powershell
 # Extract your disc (once)
