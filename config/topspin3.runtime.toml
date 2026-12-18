@@ -1,0 +1,35 @@
+# Runtime settings for topspin3.exe. Copied next to the exe as topspin3.toml by tools/iterate.ps1.
+#
+# Stage A (1:1) baseline: only what the game needs to run as on the console. Any setting added
+# later to fix a difference gets a comment saying what it fixes and how it was confirmed.
+# Settings carried over from FIFA Street 3 say so; each still needs its own check on this game.
+
+# Since SDK 0.10 the Xenos GPU emulation is a plugin; without this the game starts with no GPU.
+gpu_plugin = 'xenos'
+
+# Real 60 Hz vblanks. With vsync off the runtime fires vblank at 1000 Hz and a game that paces
+# on vblank runs uncapped (Skate 1 and FIFA Street 3 finding). Tennis timing depends on this.
+vsync = true
+# Windows: the 60 Hz vblank follows the display's refresh instead of a free-running timer
+# (FIFA Street 3: even frame pacing 99.8-100% vs 33-90%). To re-measure on this game.
+vblank_from_display = true
+
+# Renderer: Vulkan with the exact EDRAM path (fragment shader interlock) as the 1:1 reference;
+# FIFA Street 3 needed it for shadows drawn with stencil in the main pass. Host render targets
+# are faster and get compared against this once the game runs.
+gpu_backend = 'vulkan'
+render_target_path_vulkan = 'fsi'
+
+# Video mode the game reads (VdQueryVideoMode): 720p, as a 360 set to 720p output.
+resolution = '720p'
+# The console's own resolution: the SDK defaults to 2x.
+draw_resolution_scale_x = 1
+draw_resolution_scale_y = 1
+
+# Every 2 s: "[frame stats] N fps, avg, worst, >33ms, frontbuffer WxH" in the log.
+log_frame_stats = true
+log_level = 'info'
+show_fps_counter = false
+
+# Controllers through SDL (Xbox and other pads); same as FIFA Street 3.
+input_backend = "sdl"

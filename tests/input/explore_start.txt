@@ -1,0 +1,48 @@
+# Press START every 3 s from 5 s, a snap before each press; then A presses. Explores the boot flow.
+0 log boot
+5000 snap s005
+5100 press START 150
+8000 snap s008
+8100 press START 150
+11000 snap s011
+11100 press START 150
+14000 snap s014
+14100 press START 150
+17000 snap s017
+17100 press START 150
+20000 snap s020
+20100 press START 150
+23000 snap s023
+23100 press START 150
+26000 snap s026
+26100 press START 150
+29000 snap s029
+29100 press START 150
+32000 snap s032
+32100 press START 150
+35000 snap s035
+35100 press START 150
+38000 snap s038
+38100 press START 150
+41000 snap s041
+41100 press START 150
+44000 snap s044
+44100 press START 150
+47000 snap a047
+47100 press A 150
+51000 snap a051
+51100 press A 150
+55000 snap a055
+55100 press A 150
+59000 snap a059
+59100 press A 150
+63000 snap a063
+63100 press A 150
+67000 snap a067
+67100 press A 150
+71000 snap a071
+71100 press A 150
+75000 snap a075
+75100 press A 150
+79000 snap end
+79500 quit

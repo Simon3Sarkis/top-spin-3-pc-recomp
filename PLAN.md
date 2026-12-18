@@ -1,0 +1,122 @@
+# Top Spin 3 (Xbox 360) PC port: plan
+
+Written 2026-12-17. Shared brief for the four parallel ports: `F:\Xbox 360 Recomps\RECOMP_BRIEF.md`.
+Template: FIFA Street 3 (`F:\Fifa Street 3`). Three stages, in this order, never mixed:
+
+1. **Stage A: 1:1 on Windows.** The game exactly as on an Xbox 360: picture at 1280x720, frame
+   rate, game speed, audio, menus, saves, every mode. Only fixes that make the PC match the console,
+   each with evidence. The owner signs off, not me.
+2. **Stage B: native PC port.** Every default reproduces the console; each feature is an option.
+3. **Stage C: Steam Deck, locked 60 FPS** at 1280x800/720 in every mode.
+
+Method: static recompilation of `default.xex` (PowerPC) to C++ with the owner's ReXGlue SDK fork,
+branch `topspin3` (from `fifastreet3`, local only) in `third_party/rexglue-sdk`.
+
+## 1. Where we are (2026-12-17)
+
+| Item | State |
+|---|---|
+| Disc | Extracted, hashed, `config/supported-discs.json`. No title update known. |
+| Analysis | `docs/ANALYSIS.md` |
+| Codegen | Clean: 26,102 functions, 0 unresolved, 0 fatal stubs |
+| Boot | Legal, logos, attract movie, title, main menu, exhibition setup, **live match at 60 FPS** |
+| SDK fixes | XGetLanguage, vertex fetch 29-bit addresses, Vulkan exp_adjust (from Forza 3) |
+
+## 2. What I need from the owner
+
+- Nothing to continue Stage A.
+- **A title update, only if your console has one** for 545407FF (see ANALYSIS.md). The disc is 1:1 otherwise.
+- **Console footage or memories** for the 1:1 checks where public footage is thin: game speed of a
+  rally, menu music, how long the legal screen stays.
+- Later: play tests (you play, I measure), as for FIFA Street 3.
+
+## 3. Lessons carried over (FIFA Street 3, Forza 3 brief, Super Odyssey)
+
+- `vsync = true`; a vblank-paced game runs uncapped at the 1000 Hz vblank otherwise.
+- Vulkan renderer (needed for the Steam Deck); compare D3D12 when a picture looks wrong.
+- Scripted test loop from day one: `tools/run_script.ps1` + `tests/input/*.txt` + `snap`.
+- Wall-clock input timing drifts: press START repeatedly until the title takes it; leave 4-5 s
+  between menu presses.
+- Missed-function scanner rules (data pointers at valid starts, lis/addi with no r14-r31, never
+  inside .pdata) plus this game's own: reject byte jump-table bases, look 48 instructions ahead.
+- CPU reads of GPU-drawn images come back black unless resolve readback is on for them. Top Spin 3
+  candidates: player creator previews, photo/thumbnail captures (`MaleThumbnail.arc`).
+- Every deviation from stock behaviour has a switch; keep "Tried and wrong" in NOTES.md.
+
+## 4. Stage A phases
+
+**Phase 1-2 (done): know the game, clean codegen.**
+
+**Phase 3 (done): boot** to the title and a live match.
+
+**Phase 4: everything works**, in this order:
+1. A full exhibition match start to finish (scripted, P1 idle: the CPU wins).
+2. Audio: music, crowd, umpire, commentary? (to check what the game has), effects; no crackle.
+3. All movies (attract, 2K, PAM, legal, footage clips, sweat effects).
+4. Controller and rumble; 2-4 local players (doubles).
+5. Profile and saves: create, save, quit, load. The `XeCryptMd5` stub is a suspect.
+6. Every offline mode: Exhibition (singles, doubles), Career (amateur to legend calendars),
+   Tournament mode, Top Spin School, Player Creator (two 1 GB texture archives), Player Area, Options.
+7. Every venue (35 venue archives: day, dawn, night, indoor) loads and plays.
+8. All five languages.
+9. Xbox Live: must fail as on a console without Live.
+
+**Phase 5: prove 1:1.** Same-spot screenshots against Xenia Canary (copy in `work/xenia`, accuracy
+settings) and console footage; **timing**: stopwatch a rally, a serve animation and the match clock
+against console footage at 60 FPS; input latency from a scripted press to the swing (`latency.ps1`);
+audio recordings.
+
+**Phase 6: package** (portable folder, no game files), as FIFA Street 3.
+
+### The Stage A gate (the owner signs off)
+
+| Area | Check |
+|---|---|
+| Picture | Same-spot screenshots at 1280x720: menus, every venue type, day/dawn/night/indoor, replays, cutscenes |
+| Movies | Every Bink movie plays, right colours and sync |
+| Audio | Music, crowd, umpire, effects present, no crackle, right pitch |
+| **Timing** | Same frame rate and **game speed** as the console: rally, serve, player run speed, replays |
+| **Input** | All buttons, sticks, triggers, rumble; **no added latency** (shot timing is the game) |
+| Gameplay | Shot types, timing meter, AI, risk shots behave the same |
+| Saves | Create, save, load; career progress kept |
+| Stability | No crash, hang or frame over 2x target in a 2-hour session; memory flat |
+| Content | Every mode, venue, player and unlock reachable |
+
+## 5. Stage B: native PC port (after the gate)
+
+Recipe for every option, as FIFA Street 3: a setting in `topspin3.user.toml` whose default is the
+console, a row in the in-game PC SETTINGS (NOW / RESTART), the same row in the launcher and in
+`packaging/recomplauncher.json`, an A/B test that "off" equals the console pixel for pixel, a
+release-notes line.
+
+1. **PC SETTINGS inside the game's own menus**, drawn by the game from its own files (its menu
+   archives and fonts), in the main menu's look: Display, Graphics, Audio, Controller, Updates.
+   Includes a **Language** row (the game reads the dashboard language).
+2. **EXIT GAME** in the main menu and the pause menu with the game's own Yes/No popup.
+3. **Resolution / render scale up to 4K and 8K**; if the game has no memory for more pixels, fewer
+   lines at a larger draw scale (FIFA Street 3).
+4. **Ultra-wide** (16:10, 21:9, 32:9) like Super Odyssey: correct FOV, HUD (scoreboard, P1 marker,
+   menus) at the edges, world filled, movies pillarboxed sensibly.
+5. **Every shader prepared before play:** find all shader microcode in the XEX and the 73 archives
+   (and any assembled at run time by D3DX9), translate them, build pipelines from a seed of recorded
+   render states plus scripted tours of every mode, venue, cutscene and menu. Goal: zero pipeline
+   builds during play on a cold driver cache.
+6. **Icon** made at first start from the player's own files.
+7. **Frame rate above 60 at the real game speed** (option, never default). Tennis timing: measure
+   rally and shot-window timing at 60 vs higher before offering it.
+8. SDL controllers with the right button pictures, keyboard and mouse, in-app updater,
+   RecompLauncher manifest (title ID 545407FF).
+
+## 6. Stage C: Steam Deck
+
+Locked 60 at 1280x800/720 in every mode with the FIFA Street 3 Deck A/B method. If the console ran
+some mode at 30, say so and ask before making 60 the Deck default. Uses `_shared\locks\deck.lock`.
+
+## 7. Risks
+
+- **Timing coupling:** if the game steps once per vblank, above-60 needs the simulation decoupled.
+- **Shader assembly at run time** (D3DX9 in the exe): those shaders can't be found by scanning the
+  archives; they need recording or running the assembler offline.
+- **`XeCryptMd5` stub:** may break saves or the ad client; find out in the save tests.
+- **OpenMP (VCOMP):** parallel loops on several guest threads: a threading-sensitive area.
+- **Player Creator:** 1.9 GB of textures streamed; memory and readback paths to check.

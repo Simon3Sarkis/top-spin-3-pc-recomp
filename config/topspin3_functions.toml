@@ -1,0 +1,21 @@
+# Function boundary overrides for Top Spin 3 (USA/Europe, media 28AA9C46, xex SHA-1 8CE027F3...) codegen.
+
+# The title imports the SEH helpers (checked in docs/ANALYSIS.md): generate the exception wrappers.
+generate_exception_handlers = true
+
+# CRT setjmp/longjmp, redirected to native versions. Same XDK CRT routines as FIFA Street 3 (same
+# sizes): setjmp has the hook check at +0 (lis r4,0x82C8 / lwz r0,-0x23B4(r4) / bnectr), then saves
+# LR, CR, f14-f31 from 0(r3); no .pdata entry. longjmp: .pdata entry 0x824AE990 size 0x314,
+# restores f14-f31 from 0(r7).
+setjmp_address = 0x826DA8B0
+longjmp_address = 0x824AE990
+
+[functions]
+# No names: "setjmp"/"longjmp" clash with <csetjmp> in the generated headers.
+0x826DA8B0 = { size = 0x2CC }  # setjmp
+0x824AE990 = { size = 0x314 }  # longjmp
+
+# First codegen pass (2026-12-17): 1 unresolved branch. 0x826CF340 is a leaf function without .pdata
+# (between the .pdata entries 0x826CF2B8+0x88 and 0x826CF400); the analyzer only saw its tail
+# block 0x826CF3AC as a function, so its `b 0x826CF3A4` back into the body had no target.
+0x826CF340 = { end = 0x826CF3C0 }

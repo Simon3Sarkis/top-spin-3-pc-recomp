@@ -1,0 +1,14 @@
+# Boot with no input; a frame every 5 s for 90 s, then quit.
+0      log boot
+5000   snap t05
++5000  snap t10
++5000  snap t15
++5000  snap t20
++5000  snap t25
++5000  snap t30
++10000 snap t40
++10000 snap t50
++10000 snap t60
++15000 snap t75
++15000 snap t90
++500   quit

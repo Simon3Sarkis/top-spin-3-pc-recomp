@@ -1,0 +1,72 @@
+# Top Spin 3 PC port (ReXGlue recompilation): notes
+
+Plan and rules: [PLAN.md](PLAN.md). Facts about the disc and code: [docs/ANALYSIS.md](docs/ANALYSIS.md).
+Stage A (1:1) is in progress.
+
+## SDK changes (local branch `topspin3` in third_party/rexglue-sdk, on top of fifastreet3 b529aec1)
+
+1. `d3a4b7cb` XAM: `XGetLanguage` returns the `user_language` setting (was English always).
+2. `a354084e` GPU: vertex fetch addresses use 29 bits, as the console's GPU
+   (`gpu_vfetch_physical_address`, default true; false = old behaviour).
+3. `5d767865` Vulkan: texture exp_adjust from fetch constant word 3 (cherry-pick of Forza 3's `a3221785`).
+
+Shared with the other sessions in `F:\Xbox 360 Recomps\_shared\SDK-FIXES.md`.
+
+## Boot log
+
+All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test copy of the game in
+`game/`, per-run user data in `work/userdata/<run>`.
+
+1. **2026-12-17, first build, `boot1`** (`tests/input/boot_snaps.txt`, no input): runs 90 s, no
+   crash, **no warning or error in the whole log**. Legal screen (5 s) -> 2K Sports movie -> PAM logo
+   -> attract movie (Bink, clean picture) -> title "PRESS START BUTTON" at ~90 s. 60.0 FPS from the
+   first movie on. The legal screen came back at 30 s and 50 s, between attract clips: to compare
+   with the console (it may be the attract loop's own order).
+2. **`explore1_fr`** (`explore_start.txt`, `--user_language=4`): START skips the intros; main menu
+   at ~20 s. **French throughout** after SDK change 1 (legal text, MENU PRINCIPAL, CHOIX DU MODE,
+   ASSIGNER MANETTES). No sign-in or profile prompt before the main menu. Exhibition -> single match
+   -> controller assignment -> positions/CPU level -> player selection (Federer default) -> venue
+   (Roland Garros).
+3. **`match1`**: stayed on the title: the last START (17 s) came before the title took input, and A
+   does nothing there. Scripts now press START every 3 s to 32 s.
+4. **`match2`: first crash** at the match start: unregistered call to 0x8297C1B8 (lr 0x8289D0A4).
+   0x8297C308 fills a table of 10 callback thunks with `lis`/`addi` pairs up to 26 instructions apart;
+   the code-pointer scanner looked 16 ahead and missed 0x8297C1B8 and 0x8297C170. Scanner window
+   48, both added to `config/topspin3_scanned.toml`.
+5. **`match3`: a live match** (Federer v Federer, Roland Garros, 3 sets of 3 games): points, score,
+   replays, player cards, "Break Point" banner. But **the court and the players were black**, and
+   the log had 14,186 x "Failed to request vertex buffer at 0xC0100100 (size 131072)" + "Failed in
+   backend". The game stores a CPU address (0xC0000000 physical mirror) in vertex fetch constants;
+   the console's GPU only decodes 29 bits. SDK change 2.
+6. **`match4`**: vertex errors gone, log clean, court and players still black.
+   A/B (`match_quick.txt`, snap at 94 s): Vulkan FSI black, Vulkan host render targets black,
+   **D3D12 correct** (`work/snaps/rt_compare.png`). Cause: the SPIR-V translator's texture exp_adjust
+   from the wrong fetch constant word, already fixed by the Forza 3 session (SDK change 3).
+7. **`vk_expadj`: Vulkan correct**: clay court, lines, players, shadows (`work/snaps/vk_expadj/094_m02.png`).
+   Match at **60.0 FPS, worst frame 18 ms**; one 21 FPS window at the match start with a cold shader cache.
+
+## Test loop
+
+- Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).
+  Codegen: `third_party\rexglue-sdk\out\win-amd64\rexgluerd.exe --force codegen topspin3_manifest.toml`.
+- **Scripted runs**: `& .\tools\run_script.ps1 -Script tests\input\<x>.txt -Name <run> [-Save <folder>]
+  [-GameArgs @('--gpu_backend=d3d12')]`. Fresh user data per run (`work/userdata/<run>`), shader cache
+  `work/cache`, log copied to `work/runs/<run>.log`, `snap` frames in `work/snaps/<run>/`.
+  It stops only the game it started, by process id.
+- `python tools/grid.py <run> [cols]`: contact sheet `work/snaps/<run>_grid.png`.
+- Scripts: `boot_snaps.txt` (no input), `explore_start.txt`, `explore_match.txt` (to a match and
+  16 snaps), `match_quick.txt` (to a match, quits at ~98 s), `full_match.txt` (a whole match, A every 5 s).
+- Route timing: START every 3 s from 5 s to 32 s (intros and title), then A every 4 s: Exhibition,
+  Singles, assignment, positions, player 1, outfit, player 2, outfit, venue, game settings -> match ~84 s.
+- After a GPU translator change, delete `work/cache` (translated shaders are cached).
+- Tools: `tools/xexinfo.py` (XEX header: IDs, version, libraries, imports), `tools/strs.py` (strings
+  with addresses), `tools/ppcdis.py` (disassembly with .pdata starts), `scan_data_ptrs.py`,
+  `scan_code_ptrs.py`, `pick_missed.py` (missed functions).
+
+## Tried and wrong
+
+- Pressing START at fixed times only (5-17 s) to pass the title: the title takes input later on some
+  runs. Press it repeatedly through ~32 s; START does nothing on the main menu.
+- Background `cmd //c "devenv.bat ..."` from a Bash task whose working folder had moved: "'devenv.bat'
+  is not recognized". Use the full path or run it from PowerShell with `Set-Location` first.
+- Taking the 16-instruction lis/addi window from FIFA Street 3: too short here (boot log 4).

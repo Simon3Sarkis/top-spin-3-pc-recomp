@@ -1,0 +1,22 @@
+{
+  "game": "Top Spin 3",
+  "note": "Disc images this port is built and tested against. Other images are refused until checked.",
+  "discs": [
+    {
+      "name": "Top Spin 3 (USA, Europe) (En,Fr,De,Es,It)",
+      "title_id": "545407FF",
+      "media_id": "28AA9C46",
+      "version": "0.0.0.1",
+      "base_version": "0.0.0.1",
+      "disc": "1/1",
+      "region_flags": "00FF00FF",
+      "languages": ["en", "fr", "de", "es", "it"],
+      "iso_size": 7835492352,
+      "iso_sha1": "2F095E3A6EE853BB6B5E49CB9A015E8A6ACBEE9F",
+      "default_xex_sha1": "8CE027F325A8A2474783D09C7318456D2217A52D",
+      "default_xex_size": 4587520,
+      "image": {"base": "0x82000000", "size": "0x00D30000", "entry": "0x82372278"},
+      "title_update": "none known; none in use"
+    }
+  ]
+}

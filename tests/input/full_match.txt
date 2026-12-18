@@ -1,0 +1,305 @@
+# Full exhibition match (3 sets of 3 games, defaults), P1 idle except A every 5 s (serves, skips replays). Snap every 30 s.
+0 log boot
+5000 press START 150
+8000 press START 150
+11000 press START 150
+14000 press START 150
+17000 press START 150
+20000 press START 150
+23000 press START 150
+26000 press START 150
+29000 press START 150
+32000 press START 150
+36000 press A 150
+40000 press A 150
+44000 press A 150
+48000 press A 150
+52000 press A 150
+56000 press A 150
+60000 press A 150
+64000 press A 150
+68000 press A 150
+72000 press A 150
+76000 press A 150
+80000 press A 150
+84000 snap m000
+84100 press A 150
+89100 press A 150
+94100 press A 150
+99100 press A 150
+104100 press A 150
+109100 press A 150
+114000 snap m001
+114100 press A 150
+119100 press A 150
+124100 press A 150
+129100 press A 150
+134100 press A 150
+139100 press A 150
+144000 snap m002
+144100 press A 150
+149100 press A 150
+154100 press A 150
+159100 press A 150
+164100 press A 150
+169100 press A 150
+174000 snap m003
+174100 press A 150
+179100 press A 150
+184100 press A 150
+189100 press A 150
+194100 press A 150
+199100 press A 150
+204000 snap m004
+204100 press A 150
+209100 press A 150
+214100 press A 150
+219100 press A 150
+224100 press A 150
+229100 press A 150
+234000 snap m005
+234100 press A 150
+239100 press A 150
+244100 press A 150
+249100 press A 150
+254100 press A 150
+259100 press A 150
+264000 snap m006
+264100 press A 150
+269100 press A 150
+274100 press A 150
+279100 press A 150
+284100 press A 150
+289100 press A 150
+294000 snap m007
+294100 press A 150
+299100 press A 150
+304100 press A 150
+309100 press A 150
+314100 press A 150
+319100 press A 150
+324000 snap m008
+324100 press A 150
+329100 press A 150
+334100 press A 150
+339100 press A 150
+344100 press A 150
+349100 press A 150
+354000 snap m009
+354100 press A 150
+359100 press A 150
+364100 press A 150
+369100 press A 150
+374100 press A 150
+379100 press A 150
+384000 snap m010
+384100 press A 150
+389100 press A 150
+394100 press A 150
+399100 press A 150
+404100 press A 150
+409100 press A 150
+414000 snap m011
+414100 press A 150
+419100 press A 150
+424100 press A 150
+429100 press A 150
+434100 press A 150
+439100 press A 150
+444000 snap m012
+444100 press A 150
+449100 press A 150
+454100 press A 150
+459100 press A 150
+464100 press A 150
+469100 press A 150
+474000 snap m013
+474100 press A 150
+479100 press A 150
+484100 press A 150
+489100 press A 150
+494100 press A 150
+499100 press A 150
+504000 snap m014
+504100 press A 150
+509100 press A 150
+514100 press A 150
+519100 press A 150
+524100 press A 150
+529100 press A 150
+534000 snap m015
+534100 press A 150
+539100 press A 150
+544100 press A 150
+549100 press A 150
+554100 press A 150
+559100 press A 150
+564000 snap m016
+564100 press A 150
+569100 press A 150
+574100 press A 150
+579100 press A 150
+584100 press A 150
+589100 press A 150
+594000 snap m017
+594100 press A 150
+599100 press A 150
+604100 press A 150
+609100 press A 150
+614100 press A 150
+619100 press A 150
+624000 snap m018
+624100 press A 150
+629100 press A 150
+634100 press A 150
+639100 press A 150
+644100 press A 150
+649100 press A 150
+654000 snap m019
+654100 press A 150
+659100 press A 150
+664100 press A 150
+669100 press A 150
+674100 press A 150
+679100 press A 150
+684000 snap m020
+684100 press A 150
+689100 press A 150
+694100 press A 150
+699100 press A 150
+704100 press A 150
+709100 press A 150
+714000 snap m021
+714100 press A 150
+719100 press A 150
+724100 press A 150
+729100 press A 150
+734100 press A 150
+739100 press A 150
+744000 snap m022
+744100 press A 150
+749100 press A 150
+754100 press A 150
+759100 press A 150
+764100 press A 150
+769100 press A 150
+774000 snap m023
+774100 press A 150
+779100 press A 150
+784100 press A 150
+789100 press A 150
+794100 press A 150
+799100 press A 150
+804000 snap m024
+804100 press A 150
+809100 press A 150
+814100 press A 150
+819100 press A 150
+824100 press A 150
+829100 press A 150
+834000 snap m025
+834100 press A 150
+839100 press A 150
+844100 press A 150
+849100 press A 150
+854100 press A 150
+859100 press A 150
+864000 snap m026
+864100 press A 150
+869100 press A 150
+874100 press A 150
+879100 press A 150
+884100 press A 150
+889100 press A 150
+894000 snap m027
+894100 press A 150
+899100 press A 150
+904100 press A 150
+909100 press A 150
+914100 press A 150
+919100 press A 150
+924000 snap m028
+924100 press A 150
+929100 press A 150
+934100 press A 150
+939100 press A 150
+944100 press A 150
+949100 press A 150
+954000 snap m029
+954100 press A 150
+959100 press A 150
+964100 press A 150
+969100 press A 150
+974100 press A 150
+979100 press A 150
+984000 snap m030
+984100 press A 150
+989100 press A 150
+994100 press A 150
+999100 press A 150
+1004100 press A 150
+1009100 press A 150
+1014000 snap m031
+1014100 press A 150
+1019100 press A 150
+1024100 press A 150
+1029100 press A 150
+1034100 press A 150
+1039100 press A 150
+1044000 snap m032
+1044100 press A 150
+1049100 press A 150
+1054100 press A 150
+1059100 press A 150
+1064100 press A 150
+1069100 press A 150
+1074000 snap m033
+1074100 press A 150
+1079100 press A 150
+1084100 press A 150
+1089100 press A 150
+1094100 press A 150
+1099100 press A 150
+1104000 snap m034
+1104100 press A 150
+1109100 press A 150
+1114100 press A 150
+1119100 press A 150
+1124100 press A 150
+1129100 press A 150
+1134000 snap m035
+1134100 press A 150
+1139100 press A 150
+1144100 press A 150
+1149100 press A 150
+1154100 press A 150
+1159100 press A 150
+1164000 snap m036
+1164100 press A 150
+1169100 press A 150
+1174100 press A 150
+1179100 press A 150
+1184100 press A 150
+1189100 press A 150
+1194000 snap m037
+1194100 press A 150
+1199100 press A 150
+1204100 press A 150
+1209100 press A 150
+1214100 press A 150
+1219100 press A 150
+1224000 snap m038
+1224100 press A 150
+1229100 press A 150
+1234100 press A 150
+1239100 press A 150
+1244100 press A 150
+1249100 press A 150
+1254000 snap m039
+1254100 press A 150
+1259100 press A 150
+1264100 press A 150
+1269100 press A 150
+1274100 press A 150
+1279100 press A 150
+1284000 quit
