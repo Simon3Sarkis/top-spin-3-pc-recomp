@@ -301,7 +301,11 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
     shadows and players are sharper, no seams at the edges (edge-row brightness within the
     texture's own variation, banner checked by eye), no wedges, no shifted HUD. Some snaps reached
     other venues at 3x because the menus' load timing differs, so a same-spot check needs `pressuntil`
-    waits rather than fixed times. 4x: run `s4_v1`.
+    waits rather than fixed times. Same tour at 2x (`s2_v1`, 2560x1440: 438 of 620 s at 58+ FPS)
+    and 4x (`s4_v1`, 5120x2880: 129 at 58+, 410 at 45-58, 170 under 45: GPU-bound at 4x with two
+    other Top Spin 3 runs going): where the runs met the same spot (v05_match: 2x vs 3x 0.6, 4x vs 3x
+    0.4 mean grey-level difference), the pictures match, no seams, no shifted HUD, no wedges
+    (`work/snaps/s4_sheet.png`, `s2_vs_s3.png`). The 1x run differs there by 6-7 only from timing.
 22. **PC SETTINGS and EXIT GAME rows in the game's own menus (2026-12-18, `ts3_pc_menu_rows`,
     default off = console).** Built from the game's UI files at load time (`src/topspin3_menu.cpp`):
     the last stock row is copied in the layout chunk's ControlData (new ids after the stock ones, in
@@ -315,13 +319,19 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
       OK quits (`rows12`: "ts3:quit", window closed), the rows dim with the menu under the mode popup
       (`pause4/040_mode`).
     - Pause menu (`SInGame`, under EXIT MATCH, own switch `ts3_pc_pause_rows`, off): the rows exist
-      and work (`pause4`, Lua probe: ids, Up/Down chain; EXIT GAME's popup shows over the pause menu,
-      CANCEL answer 1371193412; PC SETTINGS fires) but are not drawn. In this scene the white bars
-      are meshes of the panel (group2), the stock rows start hidden and are shown by the game's
-      compiled event code, and the B / START line's position is animated (moving it in the layout
-      did nothing, `pausel1`; hiding the panel group did work). Calling the template's OnActivate
-      for the new rows took the focus to them (`pause3`). Next: what the pause state's event block
-      sets on the stock rows (by node or id), the bars as mesh copies, the B / START line.
+      and work (`pause4`: Lua probe shows the ids and the Up/Down chain; EXIT GAME's popup shows over
+      the pause menu, CANCEL answer 1371193412; PC SETTINGS fires) but the game never draws them.
+      Checked, builds `menu6`/`menu7`: the control objects (C userdata, properties from the exe's
+      RGuiNode list: `visibility`, `translateX/Y`...) read the same for stock and new rows
+      (visibility true); moving EXIT MATCH at run time moves its text (`pause12`), moving the new
+      rows onto the panel shows nothing; Color or plain Node rows (`pause13`), EXIT MATCH's own text
+      id (`pause14`): nothing. Hiding the panel group in the layout works (`pausel1`), moving the
+      B / START line in the layout doesn't (animated). The white bars are panel meshes, so the rows
+      would need bar copies too. Calling the template's OnActivate for the new rows took the focus
+      to them (`pause3`). Next: why a template instance added to this scene isn't drawn (compare
+      with SMainMenu, where the same build draws them: the exe's RGuiTemplate setup).
+    - Test scripts: a `pressuntil` followed by `+N` lines times them from its start, not from the
+      match; give the next line a gap long enough for the menu's opening (`+6000`).
 
 ## Test loop
 

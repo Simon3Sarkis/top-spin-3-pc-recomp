@@ -146,6 +146,7 @@ struct MenuPatch {
   bool template_activate;   // the scene's OnActivate runs <template>.OnActivate for each row
   int closed_action;        // Scenes.<scene>.__Action_<n>(self, Name, Value): tracked requests
   float step;               // row spacing (layout units, downward)
+  const char* row_type;     // the new rows' node type, as the source row's node
 };
 
 constexpr uint32_t kNewNodes = 4;
@@ -157,10 +158,10 @@ constexpr uint32_t kNewNodes = 4;
 constexpr MenuPatch kMenuPatches[] = {
     {"SMainMenu", "Button8", 21, 22, 250, 6, {"Button9", "Button10"}, "Button1",
      "SceneData.Graph.Children[2].Children[4].Children[1].Children[1].Children[1]",
-     "Color_Button8", "BouttonText", "$TButton", false, 173, 19.4f},
+     "Color_Button8", "BouttonText", "$TButton", false, 173, 19.4f, "Color"},
     {"SInGame", "Button6", 28, 29, 62, 12, {"Button7", "Button8"}, "Button3",
      "SceneData.Graph.Children[2].Children[1].Children[1].Children[7].Children[1]", "Button6",
-     "BouttonName", "$TIGSettingButton", false, 83, 23.28f},
+     "BouttonName", "$TIGSettingButton", false, 83, 23.28f, "Node"},
 };
 
 bool PatchEnabled(const MenuPatch& p) {
@@ -378,8 +379,8 @@ local rows = {{ "{row1}", "{row2}" }}
 local i = 1
 while i <= 2 do
   local node = {last} + 1 + (i - 1) * 2
-  p.Children[i + 1] = {{ Name = "Color_" .. rows[i], NodeNumber = node, Type = "Color",
-    Flags = t.Flags, Visible = true, Color = {{ 1, 1, 1, 1 }}, ChildrenCount = 1,
+  p.Children[i + 1] = {{ Name = "{prefix}" .. rows[i], NodeNumber = node, Type = "{type}",
+    Flags = t.Flags, Visible = true, Color = {color}, ChildrenCount = 1,
     PositioningInfo = pos[i],
     Children = {{ {{ Name = "PC" .. rows[i] .. ":Menu", NodeNumber = node + 1, Type = "Template",
       TemplateName = t.TemplateName, Flags = t.Flags, ChildrenCount = 0,
@@ -389,7 +390,7 @@ end
 p.ChildrenCount = 3
 SceneData.NodeCount = SceneData.NodeCount + 4
 local types = SceneData.NodeTypes[t.Flags]
-types.Color = (types.Color or 0) + 2
+types.{type} = (types.{type} or 0) + 2
 types.Template = (types.Template or 0) + 2
 )LUA",
                                 fmt::arg("path", p.parent_path), fmt::arg("name", p.parent_name),
@@ -397,7 +398,11 @@ types.Template = (types.Template or 0) + 2
                                 fmt::arg("scene", p.scene),
                                 fmt::arg("pos1", NodePosition(0, -p.step)),
                                 fmt::arg("pos2", NodePosition(0, -2 * p.step)),
-                                fmt::arg("row1", p.rows[0]), fmt::arg("row2", p.rows[1]));
+                                fmt::arg("row1", p.rows[0]), fmt::arg("row2", p.rows[1]),
+                                fmt::arg("type", p.row_type),
+                                fmt::arg("prefix", std::string(p.row_type) == "Color" ? "Color_" : ""),
+                                fmt::arg("color", std::string(p.row_type) == "Color" ? "{ 1, 1, 1, 1 }"
+                                                                                     : "nil"));
   if (std::string(p.scene) == "SMainMenu") {
     // The eight stock rows closer together, from the first row's place (y -20.82).
     lua += "local g = SceneData.Graph.Children[2].Children[4].Children[1].Children[1]\n"
