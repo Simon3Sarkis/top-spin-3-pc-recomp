@@ -1,12 +1,15 @@
 // topspin3 - ReXGlue Recompiled Project
 //
-// Stage A (1:1): only the portable path layout; no hooks that change the game.
+// Stage A (1:1): the portable path layout, and shaders built ahead of their first draw
+// (topspin3_shader_prep.cpp: changes nothing the game sees).
 
 #pragma once
 
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
 #include <rex/rex_app.h>
+
+#include "topspin3_shader_prep.h"
 
 class TopSpin3App : public rex::ReXApp {
  public:
@@ -28,4 +31,6 @@ class TopSpin3App : public rex::ReXApp {
       if (!rex::cvar::HasNonDefaultValue("cache_root")) paths.cache_root = paths.user_data_root / "cache";
     }
   }
+
+  void OnPreLaunchModule() override { ts3::PreparePipelineRecipe(runtime(), cache_root()); }
 };

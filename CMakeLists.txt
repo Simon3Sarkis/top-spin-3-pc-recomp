@@ -27,6 +27,7 @@ endif()
 
 set(TS3_SOURCES
     src/main.cpp
+    src/topspin3_shader_prep.cpp
 )
 
 if(WIN32)
@@ -39,6 +40,7 @@ rexglue_setup_target(topspin3 GPU_PLUGINS xenos)
 if(WIN32)
     target_link_libraries(topspin3 PRIVATE dbghelp)
 endif()
+target_include_directories(topspin3 PRIVATE third_party/rexglue-sdk/thirdparty/xxHash)
 
 if(NOT WIN32 AND TARGET rexruntime)
     add_custom_command(TARGET topspin3 POST_BUILD
