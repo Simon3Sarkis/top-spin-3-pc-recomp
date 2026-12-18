@@ -10,8 +10,9 @@ class Runtime;
 
 namespace ts3 {
 
-// Adds the recipe's pipeline descriptions to the shader cache, so the GPU code loads them as
-// "waiting for their shaders". Call before the cache is loaded (OnPreLaunchModule).
-void PreparePipelineRecipe(rex::Runtime* runtime, const std::filesystem::path& cache_root);
+// Rebuilds the recipe's shaders the cache lacks from the player's game files and adds its pipeline
+// descriptions, so the GPU code builds them all at load. Call before the cache is loaded
+// (OnPreLaunchModule).
+void PrepareShaders(rex::Runtime* runtime, const std::filesystem::path& cache_root);
 
 }  // namespace ts3

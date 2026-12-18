@@ -141,14 +141,20 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
       controller in the hand. The dialogs are small on a 1440p window (ImGui isn't scaled): Stage B.
 
 16. **Shaders: where they come from, and a first start (2026-12-18).**
-    - **No compiled shader is in any file.** The game ships HLSL source in `Core.arc` (a shader list
-      in XML: name, entry points, `ps_3_0`/`vs_3_0`, define lists such as `__Skin`, plus `.hlsl`
-      includes) and compiles it at run time with the XDK's microcode compiler linked into the exe
-      (`xgraphics\ucode\...` assert paths, "SSM" state cache / program store / shader recycler).
-      None of the 211 shaders in the test cache appears in the exe or the archives, whole or in
-      32-byte pieces. So the FIFA Street 3 recipe (microcode located in the player's files) can't
-      work; the shaders exist only after the game compiles them. `tools/arc.py` reads the archives
-      (one zlib block per stored file, 64 KB chunks); `tools/shader_cache.py` reads the SDK store.
+    - **Almost all are precompiled in the archives.** The 74 `.arc` files hold 4406 D3D shader
+      containers (`.pso`, header 0x102A1100 pixel / 0x102A1101 vertex; 712 different microcodes,
+      `tools/arc_shaders.py`). Of the 355 different shaders the game created on venue tour 1, 352 are
+      among them; 3 it compiles from HLSL while it runs (the HLSL and an XML shader list are in
+      `Core.arc`; the XDK compiler is in the exe, `sub_823A60E0`). D3D's clear/resolve shaders are in
+      the exe (0x8209FFF8, 0x8209F9EC). (A first look said "none on disk": wrong byte order in my
+      cache reader, see Tried and wrong.)
+    - Every shader reaches D3D through `sub_8237D0E8` (D3D's create-shader from a container), at boot
+      and while a match loads, seconds before its first draw. Container: [1] program block offset, [6]
+      -> microcode offset in that block and size. Pixel shaders reach the GPU as stored; vertex shaders
+      get 2-33 fetch words rewritten by D3D (vertex layout), always the same per layout.
+    - `tools/arc.py` reads the archives: per stored file a `PAM-ZLB`/`PAM-NIL` block, BE words n, chunk
+      size, last chunk size, total, 3 words, header size (40 + 4(2n-1)), n-1 chunk end offsets, n words;
+      each 64 KB chunk its own zlib stream. `tools/shader_cache.py` reads the SDK store (raw guest bytes).
     - **Cold vs warm**, `match_quick.txt` (boot -> menus -> match start, 98 s), new `log_hitch_ms=40`
       (each frame over 40 ms), driver cache off (`__GL_SHADER_DISK_CACHE=0`), Forza 3 running:
 
@@ -160,9 +166,29 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
     - The warm run's long frames (60-134 ms, 72-76 s) come while the game-settings screen sits still
       and the venue loads: the game's own loading (and its HLSL compiles), not the GPU side. To compare
       with the console before calling them hitches.
-    - Plan: keep the recorded pipelines (render states + shader hashes, no microcode) as a recipe and
-      build each one as soon as the game has compiled its shaders, during loading instead of at the
-      first draw. Needs the point where the game hands finished microcode to D3D (to find).
+    - Done (2026-12-18), entry 17: recipe + prepare from the player's files before start + a hook on
+      `sub_8237D0E8` for the rest.
+17. **Every shader before its first draw (2026-12-18).**
+    - **Recipe** (`tools/make_shader_prep.py` -> `src/topspin3_shader_prep.inc`, no microcode): per
+      shader the archive, block and offset of its container (or its address in default.xex), the
+      words D3D rewrites in vertex shaders, both hashes; the pipeline descriptions the tours recorded,
+      in first-use order. Tours: venues 0-39 in 5 chunks (`tests/input/tour_venues_1..5.txt`), plus
+      the modes (`work/run_modes.sh`).
+    - **At start** (`ts3::PrepareShaders`, before the cache loads): the shaders the cache lacks are
+      read from the player's archives (only their blocks, through the game's file system; zlib chunks
+      by stb), checked against both hashes and written to the cache; the missing pipelines appended.
+      The SDK then builds them all at load. Checked offline: the block reader (`work/check_pam.py`,
+      same steps) gets all 4406 stored containers back with matching hashes.
+    - **While running**: the hook on `sub_8237D0E8` gives each created shader to the GPU code (SDK
+      `PrepareGuestShader`), which builds the stored pipelines using it on the creation threads,
+      before their first draw (the 3 compiled from HLSL, and any other game version).
+    - **Setup window** (`src/topspin3_launcher.cpp`, the SDK's LauncherDialog): disc image picker, the
+      check against config/supported-discs.json (default.xex size + SHA-1; others refused), "Build
+      shaders" with a progress bar (this program again with `--build_shaders`, which runs the same
+      preparation and builds every pipeline), Play. Play saves `launcher = false`: later starts go
+      straight to the game (`--launcher=true` shows it again).
+    - **Icon**: the title image (XDBF resource 2/0x8000, a 64x64 PNG) from the player's default.xex in
+      memory, saved as topspin3_icon.png/.ico in their data folder and set on the window (SDL).
 
 ## Test loop
 
@@ -190,6 +216,12 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
   `scan_code_ptrs.py`, `pick_missed.py` (missed functions).
 
 ## Tried and wrong
+
+- Looking for the cached shaders in the archives with the cache's words byte-swapped (my first
+  `tools/shader_cache.py` read them little-endian and repacked them): 0 of 211 found, so "Top Spin 3
+  compiles all its shaders at run time". Wrong: the cache keeps the guest's bytes as they are; with
+  them, 352 of 355 are stored in the archives. Check a reader against a known pair before trusting a
+  "not found".
 
 - Pressing START at fixed times only (5-17 s) to pass the title: the title takes input later on some
   runs. Press it repeatedly through ~32 s; START does nothing on the main menu.

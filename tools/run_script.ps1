@@ -6,11 +6,14 @@
 # Screenshots go to work\snaps\<Name>_<t>s.png (t = seconds since the game started); the game's log
 # is copied to work\runs\<Name>.log.
 param([Parameter(Mandatory = $true)][string]$Script, [int[]]$At = @(), [string]$Name = '',
-      [int]$Timeout = 300, [string]$Save = '', [string[]]$GameArgs = @(), [string]$Cache = '')
+      [int]$Timeout = 300, [string]$Save = '', [string[]]$GameArgs = @(), [string]$Cache = '',
+      [string]$Bin = '')
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$bin = Join-Path $root 'out\build\win-amd64-relwithdebinfo'
+# -Bin: run a copy of the build folder (tools\copy_build.ps1), so long runs don't keep the build's
+# exe locked; its DLLs and config are left as copied.
+$bin = if ($Bin) { $Bin } else { Join-Path $root 'out\build\win-amd64-relwithdebinfo' }
 $scriptPath = (Resolve-Path $Script).Path
 if (-not $Name) { $Name = [IO.Path]::GetFileNameWithoutExtension($scriptPath) + '_' + (Get-Date -Format 'HHmmss') }
 
@@ -18,8 +21,10 @@ if (-not $Name) { $Name = [IO.Path]::GetFileNameWithoutExtension($scriptPath) + 
 for ($i = 0; $i -lt 30 -and (Get-Process topspin3 -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
 if (Get-Process topspin3 -ErrorAction SilentlyContinue) { throw 'topspin3 is already running' }
 # Same staging as iterate.ps1: runtime DLLs, config, game junction.
-Get-ChildItem (Join-Path $root 'third_party\rexglue-sdk\out\win-amd64') -Filter *.dll | Copy-Item -Destination $bin -Force
-Copy-Item (Join-Path $root 'config\topspin3.runtime.toml') (Join-Path $bin 'topspin3.toml') -Force
+if (-not $Bin) {
+  Get-ChildItem (Join-Path $root 'third_party\rexglue-sdk\out\win-amd64') -Filter *.dll | Copy-Item -Destination $bin -Force
+  Copy-Item (Join-Path $root 'config\topspin3.runtime.toml') (Join-Path $bin 'topspin3.toml') -Force
+}
 if (-not (Test-Path (Join-Path $bin 'game'))) { cmd /c mklink /J "$(Join-Path $bin 'game')" "$(Join-Path $root 'game')" | Out-Null }
 
 $userData = Join-Path $root "work\userdata\$Name"

@@ -90,14 +90,23 @@ audio recordings.
 ## 4b. Owner's priorities from 2026-12-18 (in this order, see RECOMP_BRIEF.md)
 
 1. **Every shader prepared ahead of time, 0 builds and 0 hitches in play**, proven on a cold cache
-   over a tour of every mode and venue. Top Spin 3 compiles its HLSL at run time (NOTES 16), so:
-   find where finished microcode reaches D3D; ship pipeline descriptions + shader hashes only; build
-   them while the game loads. Tours: all 35 venue archives (day/dawn/night/indoor), Career,
+   over a tour of every mode and venue. Shaders are precompiled in the archives (a few compiled
+   while running, NOTES 16): recipe (container positions, rewritten fetch words, hashes, pipeline
+   descriptions; no microcode) -> rebuilt from the player's files before start; a hook on D3D's
+   create-shader gives the rest to the GPU code early (NOTES 17). Tours: all 35 venue archives (day/dawn/night/indoor), Career,
    Tournament, School, doubles, replays, cutscenes, menus, at every internal resolution option.
 2. **Setup window**: pick the ISO, check it (`supported-discs.json`), extract, prepare shaders with a
    progress bar, icon from the player's files, Launch. FIFA Street 3's launcher as the model.
 3. **PC SETTINGS and EXIT GAME in the game's menus** (main menu and pause menu), from the game's UI
    files, the game's own Yes/No popup.
+   Found (2026-12-18): the menus are RUI scenes compiled to Lua 5.0 bytecode (big-endian, doubles) in the archives, a
+   `.sceneZ` (script) and `.sceneDataZ` (layout) per scene: `SMainMenu` and the `TButtonMainOption`
+   button template in Exhibition.arc, `SInGame` (pause) in InGame, the Yes/No popup `SPopupSave` in
+   Core.arc (the exe calls `$%s.InitPopUp("YESNO", "%s", %d)` / `PopUpResult`). 6700 Lua blocks in
+   all (work/lua_blocks.txt). The exe has Lua's parser too (lundump header check `sub_82708480`,
+   "binary string" `sub_82709370`), so the port can run its own Lua source (no game data) after a
+   scene loads and add the two buttons with the scene's own template. Next: the scene loader, and the
+   RUI calls SMainMenu makes (a bytecode lister in tools/).
 4. **Settings**: display (window mode, resolution, refresh rate, 16:9 only); internal resolution
    (the console's own, then 1080p, 1440p, 4K, all artifact-free); frame rate (30/60/120/144/display/
    unlimited) at the right game speed: the game's speed follows its frame rate (NOTES 12), so the
