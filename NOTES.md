@@ -63,6 +63,41 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
    English under German, and the Italian one names PEGI where French/Spanish name the ESRB: the
    game's own per-language legal files, probably; to confirm on a console set to German.
 
+10. **Audio** (`audio1`, `match_quick.txt` with `--debug_audio_dump_raw`, `tools/raw2wav.py`,
+    `work/audio/audio1_*.wav`): the game submits 5.1 audio continuously, 187.5 frames/s = real time,
+    no underruns, no silence inserted (`--audio_stats`). Menu music in stereo (-25 dB RMS), 5.1 crowd
+    from the match load on; the two full-scale transients at 90.1 s and 91.3 s are 6 ms damped
+    oscillations (the ball bounced before the serve), not clicks; voice-like sound at 95 s. Gaps at
+    7-13 s are the intro movies skipped by START. Still needs a listen (owner).
+11. **Options and saves.** Options: audio volumes (menu FX, music, match), speed units, default
+    camera, camera follow, default CPU level, achievements, credits (`opts1`). Career needs a created
+    player. **Player Creator works** (models, 1 GB texture archives). Name entry opens the system
+    keyboard; the SDK shows it as an ImGui text box over the game, which a pad can't use (console:
+    on-screen keyboard; Stage B item) and test scripts can't type into: new SDK setting
+    `xam_keyboard_test_text` answers it at once. **Save round trip works**: a created player saved
+    to slot 1 (`B13E07DFF9AB6772/545407FF/00000001/PCM..._ENG_.../Save.bin`, 670 KB) is listed in
+    Career in a new run from that save (`creator3` -> `career1`; starting save `work/saves/created_player`).
+    "Last Saved" showed UTC (02:04 for 21:04 EST): the SDK answered every XCONFIG time zone setting
+    with 0. Now the PC's time zone (`xconfig_time_zone_from_host`): 21:08 shown for a 21:08 save (`creator4`).
+12. **Game speed and the 30 FPS cameras** (perf lock taken, but Forza 3 and GRAW 2 ran during both
+    runs; `tests/input/set_timing.txt`, a snap every 5 s from the match start):
+
+    | Run | vblank | frame rate | 1st set ends | match ends |
+    |---|---|---|---|---|
+    | `speed60` | 60 Hz (default) | 60 / 30 by camera | ~175 s | ~330 s |
+    | `speed_novsync` | 1000 Hz (`--vsync=false`) | 70-210 uncapped | ~115 s | ~210 s |
+    | `fullmatch1` (3 other games running) | 60 Hz | more drops | ~180 s | (3 sets) |
+
+    - **The game's speed follows its frame rate**: uncapped it plays ~1.5x faster. 1:1 needs the 60 Hz
+      vblank (`vsync = true`, as set). Frame rates above 60 (Stage B) need the simulation step
+      decoupled from the frame. Drops to 35-50 FPS from other games' load did not visibly change the
+      set length, so the step is probably not simply "one tick per frame" (to find in the code).
+    - **30 FPS in close-ups is the game's own choice**: in `speed60` the 30.0 windows spend 24.1 ms of
+      each 33 ms frame in the game's WAIT_REG_MEM (vs 10.6 ms of 16.7 at 60), with no time short of
+      commands: the game waits two vblanks per frame there; the GPU work is ~6-9 ms either way.
+      Close-ups between points, player intros, replays, statistics screens, the weather flyover.
+      Expected to be the same on a console (to confirm with footage).
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).
@@ -77,6 +112,11 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
 - Route timing: START every 3 s from 5 s to 32 s (intros and title), then A every 4 s: Exhibition,
   Singles, assignment, positions, player 1, outfit, player 2, outfit, venue, game settings -> match ~84 s.
 - After a GPU translator change, delete `work/cache` (translated shaders are cached).
+- Main menu without timing guesses: `pressuntil START 1500 640 664 122 3 3 16 90000` (the menu's red
+  footer); `python tools/explore.py <out.txt> <steps...>` writes such walks.
+- `python tools/fps_by_snap.py <run>`: frame rate of the window around each snap.
+- Audio: `--debug_audio_dump_raw=<path without spaces>`, then `python tools/raw2wav.py <raw> work/audio/<name>`
+  and `python tools/audio_check.py <wav>`.
 - Tools: `tools/xexinfo.py` (XEX header: IDs, version, libraries, imports), `tools/strs.py` (strings
   with addresses), `tools/ppcdis.py` (disassembly with .pdata starts), `scan_data_ptrs.py`,
   `scan_code_ptrs.py`, `pick_missed.py` (missed functions).

@@ -1,6 +1,6 @@
 """Write an input script that walks the menus and snaps each step: explore.py <out.txt> <steps...>
 
-From a saved profile (run with -Save work\\saves\\fresh_profile): title -> main menu, then each step.
+Boot -> main menu (START every 1.5 s until the main menu's red footer shows at 640,664), then each step.
 Steps:
   A B X Y START BACK UP DOWN LEFT RIGHT LB RB   press it (a snap is taken just before)
   DOWN*3                                        press it 3 times, 600 ms apart (no snaps between)
@@ -17,9 +17,9 @@ import sys
 out, steps = sys.argv[1], sys.argv[2:]
 lines = [
     '0      log boot',
-    '0      waitpixel 410 446 231 231 231 24 120000',
-    '+1500  pressuntil START 1500 296 104 230 230 230 24 30000',
-    '+2500  snap s00',
+    # Top Spin 3: the main menu's red footer (122,3,3) at 640,664; no logo, movie or title frame has it.
+    '+3000  pressuntil START 1500 640 664 122 3 3 16 90000',
+    '+3000  snap s00',
 ]
 n = 1
 wait = 3500

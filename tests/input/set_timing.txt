@@ -1,0 +1,185 @@
+# First set of an exhibition match (pixel-gated to the main menu), P1 idle, A every 5 s, a snap every 5 s
+# from the match start. For frame rate and game speed comparisons (run with and without --vsync=false).
+0 log boot
++3000  pressuntil START 1500 640 664 122 3 3 16 90000
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4900 snap m000
++100 press A 150
++4900 snap m001
++100 press A 150
++4900 snap m002
++100 press A 150
++4900 snap m003
++100 press A 150
++4900 snap m004
++100 press A 150
++4900 snap m005
++100 press A 150
++4900 snap m006
++100 press A 150
++4900 snap m007
++100 press A 150
++4900 snap m008
++100 press A 150
++4900 snap m009
++100 press A 150
++4900 snap m010
++100 press A 150
++4900 snap m011
++100 press A 150
++4900 snap m012
++100 press A 150
++4900 snap m013
++100 press A 150
++4900 snap m014
++100 press A 150
++4900 snap m015
++100 press A 150
++4900 snap m016
++100 press A 150
++4900 snap m017
++100 press A 150
++4900 snap m018
++100 press A 150
++4900 snap m019
++100 press A 150
++4900 snap m020
++100 press A 150
++4900 snap m021
++100 press A 150
++4900 snap m022
++100 press A 150
++4900 snap m023
++100 press A 150
++4900 snap m024
++100 press A 150
++4900 snap m025
++100 press A 150
++4900 snap m026
++100 press A 150
++4900 snap m027
++100 press A 150
++4900 snap m028
++100 press A 150
++4900 snap m029
++100 press A 150
++4900 snap m030
++100 press A 150
++4900 snap m031
++100 press A 150
++4900 snap m032
++100 press A 150
++4900 snap m033
++100 press A 150
++4900 snap m034
++100 press A 150
++4900 snap m035
++100 press A 150
++4900 snap m036
++100 press A 150
++4900 snap m037
++100 press A 150
++4900 snap m038
++100 press A 150
++4900 snap m039
++100 press A 150
++4900 snap m040
++100 press A 150
++4900 snap m041
++100 press A 150
++4900 snap m042
++100 press A 150
++4900 snap m043
++100 press A 150
++4900 snap m044
++100 press A 150
++4900 snap m045
++100 press A 150
++4900 snap m046
++100 press A 150
++4900 snap m047
++100 press A 150
++4900 snap m048
++100 press A 150
++4900 snap m049
++100 press A 150
++4900 snap m050
++100 press A 150
++4900 snap m051
++100 press A 150
++4900 snap m052
++100 press A 150
++4900 snap m053
++100 press A 150
++4900 snap m054
++100 press A 150
++4900 snap m055
++100 press A 150
++4900 snap m056
++100 press A 150
++4900 snap m057
++100 press A 150
++4900 snap m058
++100 press A 150
++4900 snap m059
++100 press A 150
++4900 snap m060
++100 press A 150
++4900 snap m061
++100 press A 150
++4900 snap m062
++100 press A 150
++4900 snap m063
++100 press A 150
++4900 snap m064
++100 press A 150
++4900 snap m065
++100 press A 150
++4900 snap m066
++100 press A 150
++4900 snap m067
++100 press A 150
++4900 snap m068
++100 press A 150
++4900 snap m069
++100 press A 150
++4900 snap m070
++100 press A 150
++4900 snap m071
++100 press A 150
++4900 snap m072
++100 press A 150
++4900 snap m073
++100 press A 150
++4900 snap m074
++100 press A 150
++4900 snap m075
++100 press A 150
++4900 snap m076
++100 press A 150
++4900 snap m077
++100 press A 150
++4900 snap m078
++100 press A 150
++4900 snap m079
++100 press A 150
++4900 snap m080
++100 press A 150
++4900 snap m081
++100 press A 150
++4900 snap m082
++100 press A 150
++4900 snap m083
++100 press A 150
++500 quit

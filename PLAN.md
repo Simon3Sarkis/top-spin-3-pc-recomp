@@ -16,7 +16,7 @@ branch `topspin3` (from `fifastreet3`, local only) in `third_party/rexglue-sdk`.
 
 | Item | State |
 |---|---|
-| Disc | Extracted, hashed, `config/supported-discs.json`. No title update known. |
+| Disc | Extracted, hashed, `config/supported-discs.json`. No title update exists (owner): the disc is the 1:1 target. |
 | Analysis | `docs/ANALYSIS.md` |
 | Codegen | Clean: 26,102 functions, 0 unresolved, 0 fatal stubs |
 | Boot | Legal, logos, attract movie, title, main menu, exhibition setup, **live match at 60 FPS** |
@@ -25,7 +25,6 @@ branch `topspin3` (from `fifastreet3`, local only) in `third_party/rexglue-sdk`.
 ## 2. What I need from the owner
 
 - Nothing to continue Stage A.
-- **A title update, only if your console has one** for 545407FF (see ANALYSIS.md). The disc is 1:1 otherwise.
 - **Console footage or memories** for the 1:1 checks where public footage is thin: game speed of a
   rally, menu music, how long the legal screen stays.
 - Later: play tests (you play, I measure), as for FIFA Street 3.

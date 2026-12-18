@@ -15,7 +15,7 @@ run named in `NOTES.md`; guesses are marked as such.
 | Developer / publisher | PAM Development / 2K Sports, 2008 |
 | `default.xex` | 4,587,520 bytes, SHA-1 8CE027F325A8A2474783D09C7318456D2217A52D |
 | `$SystemUpdate` | a dashboard update (su20076000), ignored |
-| Title update | **None found.** A web search found no record of one. If the owner's console ever downloaded one, it is in the console's `Content\0000000000000000\545407FF\000B0000` folder: only then is it a candidate 1:1 target. |
+| Title update | **None exists** (owner, 2026-12-17; a web search found none either). The 1:1 target is the disc as it is. |
 
 Record: `config/supported-discs.json`.
 

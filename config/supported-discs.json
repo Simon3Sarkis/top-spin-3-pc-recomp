@@ -16,7 +16,7 @@
       "default_xex_sha1": "8CE027F325A8A2474783D09C7318456D2217A52D",
       "default_xex_size": 4587520,
       "image": {"base": "0x82000000", "size": "0x00D30000", "entry": "0x82372278"},
-      "title_update": "none known; none in use"
+      "title_update": "none exists (owner, 2026-12-17)"
     }
   ]
 }
