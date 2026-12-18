@@ -1,0 +1,3 @@
+# Boot with no input for 35 s (intro flashing check), then quit.
+0      log boot
+35000  quit

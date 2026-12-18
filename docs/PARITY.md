@@ -11,7 +11,7 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | Match | Live singles match, score, replays, banners | works | `match4`, `vk_expadj` |
 | Match | Full match to the end (3 sets of 3) | works, no crash, clean log | `fullmatch1` |
 | Frame rate | Close-ups, replays, stats screens at 30 (the game waits 2 vblanks), gameplay 60 | game's own choice; confirm with footage | `speed60` |
-| Picture | Bright triangle on the clay behind the net (wide camera) | to compare with console | `fullmatch1` m010 |
+| Picture | Bright and dark triangles on clay (skid marks drawn from stale vertex data) | fixed (SDK `gpu_reupload_xps_window`) | `tri15` vs `tri5`, NOTES 20 |
 | Picture | Court, players, shadows (Vulkan) | works after SDK fixes | `vk_expadj` 094_m02 |
 | Picture | Same-spot compare with console footage | not checked | |
 | Frame rate | Title and match at 60 | 60.0 FPS | `boot1`, `vk_expadj` frame stats |
@@ -22,6 +22,7 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | Audio | Pipeline: continuous 5.1, real-time rate, no underruns | works | `audio1` |
 | Audio | Music, crowd, umpire, effects by ear | needs a listen | `work/audio/audio1_stereo.wav` |
 | Movies | All Bink movies | attract, 2K, PAM, legal seen | `boot1` |
+| Movies | Single frames of the previous movie (legal screen) during the intros | fixed (SDK `invalidate_gpu_caches_on_alloc`) | `flash1` vs `flash9`, NOTES 19 |
 | Languages | English, French | works | `match4`, `explore1_fr` |
 | Languages | German, Spanish, Italian menus | works | `lang_3/5/6` |
 | Languages | German legal screen in English | to compare with console | `lang_3` legal |
@@ -37,3 +38,7 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | Modes | Exhibition doubles (3 CPUs) | works | `tour_doubles2` |
 | Modes | Xbox LIVE: sign-in question, back to menu | as a console without Live | `tour_live2` |
 | Input | System message box and keyboard with a pad | works (scripted pad); B on a box = last button | `pad_cancel4`, `pad_kb5` |
+| Display | Console 1080p mode: the game draws 1280x720 and the console scaled it | setup window offers 720p x 1/2/3/4 only | `res1080` |
+| Display | 3x internal (3840x2160): same pictures, sharper, no seams | works | `s3_v1` vs `xps_v1` |
+| PC menus | PC SETTINGS + EXIT GAME in the main menu (switch, off = console) | works | `rows5`..`rows12`, `pause4` |
+| PC menus | The same two rows in the pause menu | work but not drawn yet | `pause4`, `pausel1` |

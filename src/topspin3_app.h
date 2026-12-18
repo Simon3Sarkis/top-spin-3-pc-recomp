@@ -18,6 +18,7 @@
 
 #include "topspin3_icon.h"
 #include "topspin3_launcher.h"
+#include "topspin3_menu.h"
 #include "topspin3_shader_prep.h"
 
 REXCVAR_DECLARE(bool, launcher);
@@ -111,7 +112,49 @@ class TopSpin3App : public rex::ReXApp {
     return std::nullopt;
   }
 
+  // The main menu's PC SETTINGS row opens the settings pages (the setup window's, in its in-game
+  // form) over the paused menu; EXIT GAME's Yes quits as the window's close does.
+  void OpenPcSettings() {
+    if (settings_ || !imgui_drawer()) {
+      return;
+    }
+    rex::ui::LauncherDialog::Options options;
+    options.title = "PC SETTINGS";
+    options.subtitle = "Top Spin 3";
+    options.settings_path = ts3::UserSettingsPath();
+    options.defaults_path = rex::filesystem::GetExecutableFolder() / "topspin3.toml";
+    options.in_game = true;
+    options.in_game_note = "B: back to the main menu";
+    auto close = [this](const std::filesystem::path&) {
+      app_context().CallInUIThreadDeferred([this]() {
+        settings_.reset();
+        SetGuestInputBlocked(false);
+      });
+    };
+    auto quit = [this]() {
+      app_context().CallInUIThreadDeferred([this]() {
+        settings_.reset();
+        CloseGameWindow();
+      });
+    };
+    SetGuestInputBlocked(true);
+    settings_ = std::make_unique<rex::ui::LauncherDialog>(imgui_drawer(), window(),
+                                                          std::move(options), ts3::CheckGame,
+                                                          std::move(close), std::move(quit));
+  }
+
+  // As the window's close button (and the SDK's quit dialog): the game ends, the process exits.
+  void CloseGameWindow() {
+    if (window()) {
+      window()->RequestClose();
+    }
+  }
+
   void OnPreLaunchModule() override {
+    ts3::SetMenuActions({
+        [this]() { app_context().CallInUIThreadDeferred([this]() { OpenPcSettings(); }); },
+        [this]() { app_context().CallInUIThreadDeferred([this]() { CloseGameWindow(); }); },
+    });
     ts3::PrepareShaders(runtime(), cache_root());
     if (ts3::SaveGameIcon(runtime()->virtual_membase(), user_data_root())) {
       ts3::ApplyGameIcon(window(), user_data_root());  // the UI thread; no window when building
@@ -120,4 +163,5 @@ class TopSpin3App : public rex::ReXApp {
 
  private:
   std::unique_ptr<rex::ui::LauncherDialog> launcher_;
+  std::unique_ptr<rex::ui::LauncherDialog> settings_;  // PC SETTINGS from the main menu
 };

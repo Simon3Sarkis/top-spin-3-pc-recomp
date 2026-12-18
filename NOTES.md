@@ -261,6 +261,68 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
     (`MotionPlanningEngine`, `AnimationDB:/`, Havok `.hkx`): the two players' animation, 1/60 s a
     frame. Next: the ball and the match clock, and whether they step the same way.
 
+19. **Intro movies flashing (owner's report, 2026-12-18).** The boot movies flashed single frames of
+    the legal screen, more and more often after the first movie change. Measured through the game
+    (`tests/input/boot_quiet.txt`, 35 s, `present_capture_interval_ms=100`, other games running):
+    `flash1` 118 one-frame jumps, 65 frames showing the legal screen after 13.5 s. Cause: Bink decodes
+    into two sets of Y/U/V textures (set B: Y 0C13A000 1280x720, U 0C0F6000, V 0C0B2000). At a movie
+    change the game frees set B's memory (E heap, EC139000+E1000) while the GPU thread, a frame
+    behind, still uploads set B for its last draw. The write watch skips freed pages ("not
+    accessible", traced with the new `debug_watch_physical`), yet the upload marks them valid. The
+    game allocates the same addresses again and writes the next movie into them: no fault, so set B
+    keeps the legal screen on every other frame. Fix (SDK, `invalidate_gpu_caches_on_alloc`, default
+    on): a physical allocation tells the GPU caches its range holds new data. `flash9`: 9 jumps, all
+    real (fades, cuts, dark scenes, checked by eye), 2 legal-screen frames (the real legal screen).
+20. **Huge triangles on clay (owner's report "a vortex", 2026-12-18).** A dark wedge from the left
+    and a bright one near the net at Roland Garros in play (`v00_play` in every run: tv1, pf_v1,
+    pg_v1), and white wedges on every clay venue (`pg_v2` v10, v11, v12). Found by skipping draws:
+    the skid marks, vs 428BA1F021FD9640 with ps 60828BDB4E64BFC9 (additive) and 22A14866E8C100F2
+    (darkening), quad lists, not indexed. Their vertices sit at physical 00100100, rewritten by the
+    game before each of its 3-4 skid draws a frame. The game writes them through the 0x7F100000
+    window after `KeLockL2` (XPS, the console's cache-locked geometry). That window is physical
+    memory too, but the GPU caches' write watch covers only the A/C/E windows: the range was watched
+    once at boot and never invalidated (`debug_watch_physical=00100000:4000`, run `tri14`), so the
+    GPU kept drawing boot-time data as skid quads. Fix (SDK, `gpu_reupload_xps_window`, default on):
+    vertex and index data below 16 MB physical are taken as written and uploaded at every draw
+    (only the vertices the draw reads). Also, the Vulkan backend skipped the upload request for a
+    vertex buffer whose address and size had not changed, so a buffer rewritten in place kept old
+    data; `vulkan_vertex_buffer_skip_same_range` (default off now, on = stock) and a log line count
+    draws it would have hit (none seen at Roland Garros). `tri15`: no triangles (picture
+    `work/snaps/tri15_cmp.png`, before/after).
+21. **Internal resolution: what "1080p" is, and 4K (2026-12-18).** With the console's 1080p video
+    mode the game still draws 1280x720 (run `res1080`: frontbuffer 1280x720, 60 FPS); the console's
+    scaler did the rest. So the setup window no longer offers "1920 x 1080" for this game (SDK cvar
+    `game_has_1080p_mode`, false in `config/topspin3.runtime.toml`); the real choices are 1280 x 720
+    times the render scale: 1x, 2x (2560 x 1440), 3x (3840 x 2160), 4x (5120 x 2880). 3x tour
+    (`s3_v1`, `tour_venues_1.txt`, build `menu`, 8 venues, cold tour chunks v2-m6 running next to it):
+    snaps 3840x2160, frame rate the same as 1x (`xps_v1`: 527 of 710 seconds at 58+ FPS, 120 under
+    45 in loads; `s3_v1`: 426 of 620 and 121, where the game runs at 30 in menus and cut scenes).
+    Where both runs reached the same place (v05_match, v03_stats) the pictures match: HUD, lines,
+    shadows and players are sharper, no seams at the edges (edge-row brightness within the
+    texture's own variation, banner checked by eye), no wedges, no shifted HUD. Some snaps reached
+    other venues at 3x because the menus' load timing differs, so a same-spot check needs `pressuntil`
+    waits rather than fixed times. 4x: run `s4_v1`.
+22. **PC SETTINGS and EXIT GAME rows in the game's own menus (2026-12-18, `ts3_pc_menu_rows`,
+    default off = console).** Built from the game's UI files at load time (`src/topspin3_menu.cpp`):
+    the last stock row is copied in the layout chunk's ControlData (new ids after the stock ones, in
+    tree order; new nodes as that row's children so they slide, fade and hide with it; later nodes
+    renumbered) and in the scene's control table; the text uses the game's '{0}' string (id
+    250728533). EXIT GAME asks with the game's own message box, the title and question
+    SEPlayerSelect's exit popup uses, OK / CANCEL; OK closes the window as the SDK's quit does.
+    PC SETTINGS opens the SDK's settings pages (an overlay for now).
+    - Main menu (`SMainMenu`, under OPTIONS), builds `menu3`..`menu6`: ten rows spaced to the old
+      height (`rows5`, `rows7`, `pause4/036_menu`), Up/Down wrap, CANCEL keeps the menu (`rows9`),
+      OK quits (`rows12`: "ts3:quit", window closed), the rows dim with the menu under the mode popup
+      (`pause4/040_mode`).
+    - Pause menu (`SInGame`, under EXIT MATCH, own switch `ts3_pc_pause_rows`, off): the rows exist
+      and work (`pause4`, Lua probe: ids, Up/Down chain; EXIT GAME's popup shows over the pause menu,
+      CANCEL answer 1371193412; PC SETTINGS fires) but are not drawn. In this scene the white bars
+      are meshes of the panel (group2), the stock rows start hidden and are shown by the game's
+      compiled event code, and the B / START line's position is animated (moving it in the layout
+      did nothing, `pausel1`; hiding the panel group did work). Calling the template's OnActivate
+      for the new rows took the focus to them (`pause3`). Next: what the pause state's event block
+      sets on the stock rows (by node or id), the bars as mesh copies, the B / START line.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).
@@ -287,6 +349,13 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
   `scan_code_ptrs.py`, `pick_missed.py` (missed functions).
 
 ## Tried and wrong
+
+- Intro flashing as a race between the texture upload and the game's writes (2026-12-18): a check
+  after each upload (`texture_reload_written_during_upload`) never fired and the flash stayed
+  (`flash6`: 67 legal-screen frames). The cause was freed-then-reallocated memory (NOTES 19).
+- Huge triangles as the quad-list geometry shader (2026-12-18): converting quads to triangles on the
+  CPU (`vulkan_force_convert_quad_lists_to_triangle_lists`, `tri6`) drew the same wedges. The
+  vertices themselves were stale (NOTES 20).
 
 - Looking for the cached shaders in the archives with the cache's words byte-swapped (my first
   `tools/shader_cache.py` read them little-endian and repacked them): 0 of 211 found, so "Top Spin 3

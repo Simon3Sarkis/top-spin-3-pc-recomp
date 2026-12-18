@@ -99,25 +99,13 @@ audio recordings.
    progress bar, icon from the player's files, Launch. FIFA Street 3's launcher as the model.
 3. **PC SETTINGS and EXIT GAME in the game's menus** (main menu and pause menu), from the game's UI
    files, the game's own Yes/No popup.
-   Found (2026-12-18): the menus are RUI scenes compiled to Lua 5.0 bytecode (big-endian, doubles) in the archives, a
-   `.sceneZ` (script) and `.sceneDataZ` (layout) per scene: `SMainMenu` and the `TButtonMainOption`
-   button template in Exhibition.arc, `SInGame` (pause) in InGame, the Yes/No popup `SPopupSave` in
-   Core.arc (the exe calls `$%s.InitPopUp("YESNO", "%s", %d)` / `PopUpResult`). 6700 Lua blocks in
-   all (work/lua_blocks.txt). The exe has Lua's parser too (lundump header check `sub_82708480`,
-   "binary string" `sub_82709370`), so the port can run its own Lua source (no game data) after a
-   scene loads and add the two buttons with the scene's own template. `tools/lua50.py` lists a
-   scene: SMainMenu has 8 fixed buttons (`Button1..8`, the 8 entries shown), handlers named
-   `$SMainMenu.A6001` etc. wired by `SetControlAction` + `$TButton.ConfigureEvents`, texts set by
-   `textCRC` (string ids); the Options page has `ButtonOption1,2,4..8` (no 3) and
-   `ButtonAudioOption1..3`. The exe runs scene script as strings starting with `$`: scene activate
-   (`sub_822DEF58`) formats `$%s.OnActivate` with the scene's name and hands it to `sub_822F1850`
-   (with the context from `sub_822E4B68`); the Yes/No popup is `$%s.InitPopUp("YESNO", "%s", %d)`
-   (`sub_827A2B18`) and its answer `$%s.PopUpResult`. RGui commands include `ChangeScene`,
-   `PushScene`, `PopScene`, `SetControlAction`. Next: whether `sub_822F1850` runs any Lua after `$`
-   (then the port's own Lua can add the buttons after `SMainMenu.OnActivate`), the layout entries in
-   `SMainMenu.sceneDataZ`, and how a `textCRC` resolves.
+   Status (2026-12-18, NOTES 22, switch `ts3_pc_menu_rows`): main menu done (two rows from the
+   game's own button template and '{0}' text, the game's own OK / CANCEL message box, OK quits).
+   Pause menu: the rows work but the game doesn't draw them yet (`ts3_pc_pause_rows`). PC SETTINGS
+   opens the SDK's settings overlay; pages drawn by the game from its own files are still to do.
 4. **Settings**: display (window mode, resolution, refresh rate, 16:9 only); internal resolution
-   (the console's own, then 1080p, 1440p, 4K, all artifact-free); frame rate (30/60/120/144/display/
+   (the console's own, then 1440p, 4K, 5K, all artifact-free; the game draws 720p in its 1080p mode
+   too, so "1080p" is not offered, NOTES 21); frame rate (30/60/120/144/display/
    unlimited) at the right game speed: the game's speed follows its frame rate (NOTES 12), so the
    simulation step must come from real time, proven by stopwatching serve/rally at each rate.
 5. Ask the owner to play where eyes are needed.

@@ -1,0 +1,738 @@
+// topspin3 - PC SETTINGS and EXIT GAME in the game's own menus (owner's priority 3).
+//
+// The menus are RUI scenes: Lua 5.0 chunks from the archives, run by the game's Lua. The port
+// runs its own Lua (no game data) in the same state after a scene activates.
+//
+// Game functions used (Top Spin 3 disc, default.xex 8CE027F3...):
+//   sub_82731998  lua_load(L, reader, data, chunkname)
+//   sub_8272CCA0  lua_dostring(L, s): load s and call it; returns the status (0 = ok)
+//   sub_822DEF58  scene activate: runs "$<scene>.OnActivate" (the name is *(scene + 96))
+//   sub_82724848  luaD_pcall(L, f, ud, oldtop, errfunc); with f = 0x8272F898 (f_call) and
+//                 ud = {func, nresults} it is lua_pcall (inlined in the game)
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <functional>
+#include <iterator>
+#include <mutex>
+#include <set>
+#include <string>
+#include <vector>
+
+#include <fmt/format.h>
+
+#include <rex/cvar.h>
+#include <rex/hook.h>
+#include <rex/logging.h>
+#include <rex/system/kernel_state.h>
+
+#include "generated/default/topspin3_init.h"
+#include "topspin3_menu.h"
+
+REXCVAR_DEFINE_BOOL(ts3_lua_trace, false, "Top Spin 3",
+                    "Research: log the Lua states and chunk names the game loads, and each scene "
+                    "that activates")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+REXCVAR_DEFINE_BOOL(ts3_pc_menu_rows, false, "Top Spin 3",
+                    "PC SETTINGS and EXIT GAME rows in the main menu (under OPTIONS) and the pause "
+                    "menu (under EXIT MATCH): the game's own buttons, text and OK / CANCEL popup. "
+                    "Off = the console's rows")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+REXCVAR_DEFINE_BOOL(ts3_pc_pause_rows, false, "Top Spin 3",
+                    "Work in progress: the same two rows in the in-match pause menu. They work (focus, "
+                    "popup, quit) but the game doesn't draw them yet (NOTES 22)")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+REXCVAR_DEFINE_STRING(ts3_lua_layout, "", "Top Spin 3",
+                      "Research: 'chunk name:@file' runs the file's Lua in a layout chunk's state "
+                      "right after the chunk ran (before the game reads its SceneData)")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+REXCVAR_DEFINE_STRING(ts3_lua_test, "", "Top Spin 3",
+                      "Research: 'Scene:lua source' runs the source in the game's UI Lua after "
+                      "that scene activates")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+
+namespace {
+
+std::mutex g_mutex;
+ts3::MenuActions g_actions;  // under g_mutex
+std::set<uint32_t> g_states;
+// The Lua state the UI scenes were loaded into (the last state a chunk named like a scene went to).
+uint32_t g_ui_state = 0;
+
+std::string GuestString(uint8_t* base, uint32_t address, size_t max = 200) {
+  if (!address) {
+    return {};
+  }
+  const char* p = reinterpret_cast<const char*>(base + address);
+  return std::string(p, strnlen(p, max));
+}
+
+// Runs `code` with lua_dostring in state `L` on this guest thread. Returns the status.
+uint32_t RunLua(PPCContext& ctx, uint8_t* base, uint32_t L, const std::string& code) {
+  const auto r1 = ctx.r1, r3 = ctx.r3, r4 = ctx.r4;
+  const uint32_t frame = (uint32_t(code.size()) + 1 + 64 + 15) & ~15u;
+  ctx.r1.u64 = r1.u32 - frame;
+  REX_STORE_U32(ctx.r1.u32, r1.u32);
+  const uint32_t text = ctx.r1.u32 + 48;
+  std::memcpy(base + text, code.c_str(), code.size() + 1);
+  ctx.r3.u64 = L;
+  ctx.r4.u64 = text;
+  sub_8272CCA0(ctx, base);
+  const uint32_t status = ctx.r3.u32;
+  ctx.r1 = r1, ctx.r3 = r3, ctx.r4 = r4;
+  return status;
+}
+
+// lua_pcall(L, 0, 0, 0) on the function at the top of L's stack. Returns the status.
+uint32_t CallTop(PPCContext& ctx, uint8_t* base, uint32_t L) {
+  const auto r1 = ctx.r1;
+  ctx.r1.u64 = r1.u32 - 96;
+  REX_STORE_U32(ctx.r1.u32, r1.u32);
+  const uint32_t call = ctx.r1.u32 + 80;
+  const uint32_t func = REX_LOAD_U32(L + 12) - 16;
+  REX_STORE_U32(call, func);
+  REX_STORE_U32(call + 4, 0);
+  ctx.r3.u64 = L;
+  ctx.r4.u64 = 0x8272F898;
+  ctx.r5.u64 = call;
+  ctx.r6.u64 = func - REX_LOAD_U32(L + 32);
+  ctx.r7.u64 = 0;
+  sub_82724848(ctx, base);
+  const uint32_t status = ctx.r3.u32;
+  ctx.r1 = r1;
+  return status;
+}
+
+std::string ReadSource(const std::string& code) {
+  if (code.empty() || code[0] != '@') {
+    return code;
+  }
+  std::string text;
+  if (std::FILE* file = std::fopen(code.c_str() + 1, "rb")) {
+    char buffer[4096];
+    for (size_t n; (n = std::fread(buffer, 1, sizeof(buffer), file)) > 0;) {
+      text.append(buffer, n);
+    }
+    std::fclose(file);
+  }
+  return text;
+}
+
+// ---- PC SETTINGS and EXIT GAME rows -----------------------------------------------------------
+// A menu scene is two chunks. The layout chunk (scenes/<scene>.sceneData) builds SceneData: a node
+// graph (Lua tables; each row is a node with a template under it, e.g. TButton) and ControlData, a
+// binary tree that names the controls and ties each to a node (tools/controldata.py reads it). The
+// scene chunk (scenes/<scene>.scene) gives every control an id (Scenes.<scene>.Controls, keyed by
+// the path "Row|Part|Part") and a property table (ControlsInfo[id]). Two rows are added as copies of
+// the last stock row, with new ids (above the stock ones, in tree order) and new nodes. The new
+// nodes are children of that row's node, so they move, fade and hide with it. Node numbers follow
+// the graph in depth-first order: the new nodes come right after the source row's, and every later
+// node moves up by four.
+
+struct MenuPatch {
+  const char* scene;
+  const char* source_row;   // the stock row copied (the one above the new rows)
+  uint32_t source_node;     // its node (the parent of the new rows)
+  uint32_t last_node;       // the last node under it (its template); the new nodes follow
+  uint32_t max_id;          // the highest stock id; the new ids follow
+  uint32_t row_ids;         // ids in the source row's tree
+  const char* rows[2];      // the new rows' names: PC SETTINGS, EXIT GAME
+  const char* first_row;    // the top row (Up from it goes to EXIT GAME)
+  const char* parent_path;  // Lua path of the source row's node in SceneData
+  const char* parent_name;
+  const char* text;         // the template's label control
+  const char* tmpl;         // the template ($TButton, $TIGSettingButton)
+  bool template_activate;   // the scene's OnActivate runs <template>.OnActivate for each row
+  int closed_action;        // Scenes.<scene>.__Action_<n>(self, Name, Value): tracked requests
+  float step;               // row spacing (layout units, downward)
+};
+
+constexpr uint32_t kNewNodes = 4;
+
+// SMainMenu (Exhibition.arc): OPTIONS is Button8, node 21 (Color_Button8) with TButton 22; ids
+// 1..250. Its eight rows are spaced closer (19.4 instead of 21.9) so ten fit the panel.
+// SInGame (each venue's archive): EXIT MATCH is Button6, node 28 (a Node) with TIGSettingButton 29;
+// ids 1..62. The rows are 23.28 apart; the B / START line under the menu moves down two rows.
+constexpr MenuPatch kMenuPatches[] = {
+    {"SMainMenu", "Button8", 21, 22, 250, 6, {"Button9", "Button10"}, "Button1",
+     "SceneData.Graph.Children[2].Children[4].Children[1].Children[1].Children[1]",
+     "Color_Button8", "BouttonText", "$TButton", false, 173, 19.4f},
+    {"SInGame", "Button6", 28, 29, 62, 12, {"Button7", "Button8"}, "Button3",
+     "SceneData.Graph.Children[2].Children[1].Children[1].Children[7].Children[1]", "Button6",
+     "BouttonName", "$TIGSettingButton", false, 83, 23.28f},
+};
+
+bool PatchEnabled(const MenuPatch& p) {
+  return REXCVAR_GET(ts3_pc_menu_rows) &&
+         (std::string(p.scene) != "SInGame" || REXCVAR_GET(ts3_pc_pause_rows));
+}
+
+const MenuPatch* PatchForChunk(const std::string& chunk, const char* suffix) {
+  for (const auto& p : kMenuPatches) {
+    if (PatchEnabled(p) && chunk == std::string("scenes/") + p.scene + suffix) {
+      return &p;
+    }
+  }
+  return nullptr;
+}
+
+// The new controls of each patched scene (path, id), from its layout chunk, for its scene chunk.
+std::vector<std::pair<std::string, uint32_t>> g_new_controls[std::size(kMenuPatches)];  // g_mutex
+
+struct ControlEntry {
+  std::string name;
+  uint32_t id = 0xFFFFFFFF, flags = 0, node_ref = 0xFFFFFFFF, extra = 0;
+  std::vector<ControlEntry> kids;
+};
+
+uint32_t Be32(const uint8_t* p) {
+  return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3];
+}
+void PutBe32(std::vector<uint8_t>& out, uint32_t v) {
+  for (int shift = 24; shift >= 0; shift -= 8) {
+    out.push_back(uint8_t(v >> shift));
+  }
+}
+
+// Entry: u32 name length, the name padded to 4, u32 id (FFFFFFFF = none), u32 flags, u32 node
+// reference (node << 16 | template child; FFFF = the node itself; FFFFFFFF for a component such as
+// Interaction), u32 extra only when the template child is set, u32 child count, the children.
+bool ParseControl(const std::vector<uint8_t>& b, size_t& pos, ControlEntry& e, int depth) {
+  if (depth > 16 || pos + 4 > b.size()) {
+    return false;
+  }
+  const uint32_t n = Be32(&b[pos]);
+  if (n > 256 || pos + 4 + ((n + 3) & ~3u) + 16 > b.size()) {
+    return false;
+  }
+  e.name.assign(reinterpret_cast<const char*>(&b[pos + 4]), n);
+  pos += 4 + ((n + 3) & ~3u);
+  e.id = Be32(&b[pos]);
+  e.flags = Be32(&b[pos + 4]);
+  e.node_ref = Be32(&b[pos + 8]);
+  pos += 12;
+  if ((e.node_ref & 0xFFFF) != 0xFFFF) {
+    if (pos + 8 > b.size()) {
+      return false;
+    }
+    e.extra = Be32(&b[pos]);
+    pos += 4;
+  }
+  const uint32_t count = Be32(&b[pos]);
+  pos += 4;
+  if (count > 256) {
+    return false;
+  }
+  e.kids.resize(count);
+  for (auto& kid : e.kids) {
+    if (!ParseControl(b, pos, kid, depth + 1)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void WriteControl(std::vector<uint8_t>& out, const ControlEntry& e) {
+  PutBe32(out, uint32_t(e.name.size()));
+  out.insert(out.end(), e.name.begin(), e.name.end());
+  out.resize(out.size() + (((e.name.size() + 3) & ~size_t(3)) - e.name.size()), 0);
+  PutBe32(out, e.id);
+  PutBe32(out, e.flags);
+  PutBe32(out, e.node_ref);
+  if ((e.node_ref & 0xFFFF) != 0xFFFF) {
+    PutBe32(out, e.extra);
+  }
+  PutBe32(out, uint32_t(e.kids.size()));
+  for (const auto& kid : e.kids) {
+    WriteControl(out, kid);
+  }
+}
+
+uint32_t NodeOf(const ControlEntry& e) { return e.node_ref >> 16; }
+bool HasNode(const ControlEntry& e) { return e.node_ref != 0xFFFFFFFF && NodeOf(e) != 0xFFFF; }
+
+// Calls f(entry, path) for the entry and everything under it, depth first.
+void Walk(ControlEntry& e, const std::string& path,
+          const std::function<void(ControlEntry&, const std::string&)>& f) {
+  const std::string here = path.empty() ? e.name : path + "|" + e.name;
+  f(e, here);
+  for (auto& kid : e.kids) {
+    Walk(kid, here, f);
+  }
+}
+
+// The ControlData string with the two rows added and the later nodes renumbered, and the new
+// controls (path, id) in `added`. Empty if the blob isn't the one expected.
+std::vector<uint8_t> AddMenuControls(const std::vector<uint8_t>& blob, const MenuPatch& p,
+                                     std::vector<std::pair<std::string, uint32_t>>& added) {
+  if (blob.size() < 8) {
+    return {};
+  }
+  const uint32_t total = Be32(&blob[0]), top = Be32(&blob[4]);
+  std::vector<ControlEntry> roots(top);
+  size_t pos = 8;
+  uint32_t max_id = 0;
+  for (auto& root : roots) {
+    if (!ParseControl(blob, pos, root, 0)) {
+      return {};
+    }
+    Walk(root, "", [&](ControlEntry& e, const std::string&) {
+      if (e.id != 0xFFFFFFFF) {
+        max_id = std::max(max_id, e.id);
+      }
+    });
+  }
+  ControlEntry* source = nullptr;
+  for (auto& root : roots) {
+    if (root.name == p.source_row) {
+      source = &root;
+    }
+  }
+  if (pos != blob.size() || !source || max_id != p.max_id || NodeOf(*source) != p.source_node) {
+    return {};
+  }
+  uint32_t entries = 0, ids = 0;
+  bool one_node = true;
+  Walk(*source, "", [&](ControlEntry& e, const std::string&) {
+    ++entries;
+    ids += e.id != 0xFFFFFFFF;
+    one_node &= !HasNode(e) || NodeOf(e) == p.source_node;
+  });
+  if (!one_node || ids != p.row_ids) {
+    return {};
+  }
+  const ControlEntry stock = *source;
+  std::vector<uint8_t> out;
+  PutBe32(out, total + 2 * entries);
+  PutBe32(out, top + 2);
+  for (auto& root : roots) {
+    Walk(root, "", [&](ControlEntry& e, const std::string&) {
+      if (HasNode(e) && NodeOf(e) > p.last_node) {
+        e.node_ref += kNewNodes << 16;
+      }
+    });
+    WriteControl(out, root);
+  }
+  added.clear();
+  uint32_t next_id = p.max_id + 1;
+  for (uint32_t row = 0; row < 2; ++row) {
+    ControlEntry e = stock;
+    e.name = p.rows[row];
+    const uint32_t node = p.last_node + 1 + row * 2;
+    Walk(e, "", [&](ControlEntry& c, const std::string& path) {
+      if (HasNode(c)) {
+        c.node_ref = node << 16 | (c.node_ref & 0xFFFF);
+      }
+      if (c.id != 0xFFFFFFFF) {
+        c.id = next_id++;
+        added.emplace_back(path, c.id);
+      }
+    });
+    WriteControl(out, e);
+  }
+  return out;
+}
+
+// Lua source for a string of these bytes ("\ddd" escapes).
+std::string LuaBytes(const uint8_t* p, size_t n) {
+  std::string s = "\"";
+  for (size_t i = 0; i < n; ++i) {
+    s += fmt::format("\\{:03d}", p[i]);
+  }
+  return s + "\"";
+}
+
+// A node's PositioningInfo: translate x y z, scale x y z, then six zeros (48 bytes).
+std::string NodePosition(float x, float y) {
+  const float values[12] = {x, y, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0};
+  uint8_t bytes[48];
+  for (int i = 0; i < 12; ++i) {
+    uint32_t v;
+    std::memcpy(&v, &values[i], 4);
+    bytes[i * 4] = uint8_t(v >> 24), bytes[i * 4 + 1] = uint8_t(v >> 16);
+    bytes[i * 4 + 2] = uint8_t(v >> 8), bytes[i * 4 + 3] = uint8_t(v);
+  }
+  return LuaBytes(bytes, 48);
+}
+
+// Port Lua for the layout chunk's state (no libraries there: plain table work).
+std::string MenuLayoutLua(const MenuPatch& p) {
+  std::string lua = fmt::format(R"LUA(
+local p = {path}
+local t = p.Children[1]
+if p.Name ~= "{name}" or p.NodeNumber ~= {node} or p.ChildrenCount ~= 1 or t.NodeNumber ~= {last} then
+  error("{scene} layout is not the one expected")
+end
+local function renumber(n)
+  if n.NodeNumber and n.NodeNumber > {last} then n.NodeNumber = n.NodeNumber + 4 end
+  local kids = n.Children
+  if kids then
+    local i = 1
+    while kids[i] do renumber(kids[i]); i = i + 1 end
+  end
+end
+renumber(SceneData.Graph)
+local pos = {{ {pos1}, {pos2} }}
+local rows = {{ "{row1}", "{row2}" }}
+local i = 1
+while i <= 2 do
+  local node = {last} + 1 + (i - 1) * 2
+  p.Children[i + 1] = {{ Name = "Color_" .. rows[i], NodeNumber = node, Type = "Color",
+    Flags = t.Flags, Visible = true, Color = {{ 1, 1, 1, 1 }}, ChildrenCount = 1,
+    PositioningInfo = pos[i],
+    Children = {{ {{ Name = "PC" .. rows[i] .. ":Menu", NodeNumber = node + 1, Type = "Template",
+      TemplateName = t.TemplateName, Flags = t.Flags, ChildrenCount = 0,
+      PositioningInfo = t.PositioningInfo, ChangedAttributes = t.ChangedAttributes }} }} }}
+  i = i + 1
+end
+p.ChildrenCount = 3
+SceneData.NodeCount = SceneData.NodeCount + 4
+local types = SceneData.NodeTypes[t.Flags]
+types.Color = (types.Color or 0) + 2
+types.Template = (types.Template or 0) + 2
+)LUA",
+                                fmt::arg("path", p.parent_path), fmt::arg("name", p.parent_name),
+                                fmt::arg("node", p.source_node), fmt::arg("last", p.last_node),
+                                fmt::arg("scene", p.scene),
+                                fmt::arg("pos1", NodePosition(0, -p.step)),
+                                fmt::arg("pos2", NodePosition(0, -2 * p.step)),
+                                fmt::arg("row1", p.rows[0]), fmt::arg("row2", p.rows[1]));
+  if (std::string(p.scene) == "SMainMenu") {
+    // The eight stock rows closer together, from the first row's place (y -20.82).
+    lua += "local g = SceneData.Graph.Children[2].Children[4].Children[1].Children[1]\n"
+           "if g.Name == \"Color_Buttons\" and g.ChildrenCount == 8 then\n";
+    for (int i = 0; i < 8; ++i) {
+      lua += fmt::format("  g.Children[{}].PositioningInfo = {}\n", 8 - i,
+                         NodePosition(-37.3341f, -20.8205f - p.step * float(i)));
+    }
+    lua += "end\n";
+  } else if (std::string(p.scene) == "SInGame") {
+    // The B / START line (stock y -10) two rows lower.
+    lua += fmt::format(
+        "local b = SceneData.Graph.Children[2].Children[1].Children[1].Children[8]\n"
+        "if b.Name == \"Color_BackButtonText\" then b.PositioningInfo = {} end\n",
+        NodePosition(0, -10 - 2 * p.step));
+  }
+  return lua;
+}
+
+// Port Lua for the UI state, after the scene chunk ran: the new controls' ids (as the layout
+// chunk's ControlData gave them) and empty property tables.
+std::string MenuSceneLua(const MenuPatch& p,
+                         const std::vector<std::pair<std::string, uint32_t>>& added) {
+  std::string lua = fmt::format(
+      "local s = Scenes.{0}\n"
+      "local c, info = s.Controls, s.ControlsInfo\n"
+      "if c.{1} == nil or c.{2} ~= nil then error(\"{0} controls are not the ones expected\") end\n",
+      p.scene, p.source_row, p.rows[0]);
+  for (const auto& [path, id] : added) {
+    lua += fmt::format("c[\"{}\"] = {}\ninfo[{}] = {{}}\n", path, id, id);
+  }
+  return lua;
+}
+
+// Port Lua for the UI state each time the scene activates (its OnActivate sets the stock rows'
+// actions again): actions, text and the way between the rows. Action strings are Lua, run by the
+// game's input dispatcher; print("ts3:...") reaches the host (the print hook). The game's pieces:
+//   text id 250728533 '{0}' + SetTextValue: the row's text (English, as other PC-only text)
+//   message box database -788260004, fields as SEPlayerSelect's exit question sets them:
+//     1341862823 = 871059276 and -1931541975 = -952752284 (OK / CANCEL), 569766696 = title
+//     the warning title (-247547348), -122764471 = the exit question (1224334358);
+//     PushLayer("SMessageBox") shows it; MessageBox_Closed reaches the scene's tracking action
+//     (Name, Value); field -1967890647 = -684271315 is OK, as the game's own code reads it.
+std::string MenuActivateLua(const MenuPatch& p) {
+  return fmt::format(R"LUA(
+local s = Scenes.{scene}
+local c = s.Controls
+if c["|{row1}|Interaction"] == nil then return end
+if not TS3MenuReady then
+  TS3MenuReady = true
+  function TS3PcSettings() print("ts3:settings") end
+  local db = -788260004
+  function TS3ExitGame()
+    ExecuteAttributeRequest(db, 1, 1341862823):SetValueCKey(871059276)
+    ExecuteAttributeRequest(db, 1, -1931541975):SetValueCKey(-952752284)
+    ExecuteAttributeRequest(db, 1, 569766696):SetValueCKey(-247547348)
+    ExecuteAttributeRequest(db, 1, -122764471):SetValueCKey(1224334358)
+    TS3ExitAsked = true
+    PushLayer("SMessageBox")
+  end
+  function TS3ExitAnswered()
+    TS3ExitAsked = false
+    local answer = ExecuteAttributeRequest(db, 1, -1967890647):GetValueCKey()
+    print("ts3:exit answer " .. tostring(answer))
+    if answer == -684271315 then print("ts3:quit") end
+  end
+end
+if TS3Wrapped == nil then TS3Wrapped = {{}} end
+if TS3Wrapped["{scene}"] ~= s then
+  TS3Wrapped["{scene}"] = s
+  local closed = s.__Action_{closed}
+  s.__Action_{closed} = function(self, name, value)
+    if name == "MessageBox_Closed" and TS3ExitAsked then return TS3ExitAnswered() end
+    return closed(self, name, value)
+  end
+end
+local old = currentScene
+currentScene = s
+SetControlAction("|{row1}", "{tmpl}.ConfigureEvents")
+SetControlAction("|{row2}", "{tmpl}.ConfigureEvents")
+{activate}
+c["|{row1}|{text}"].textCRC = 250728533
+SetTextValue("|{row1}|{text}", "PC SETTINGS")
+c["|{row2}|{text}"].textCRC = 250728533
+SetTextValue("|{row2}|{text}", "EXIT GAME")
+local function go(to) return "SetActiveControl('|" .. to .. "|Interaction', GetMasterPad())" end
+local src = c["|{src}|Interaction"]
+local r1, r2 = c["|{row1}|Interaction"], c["|{row2}|Interaction"]
+src.Down = go("{row1}")
+r1.Up = go("{src}")
+r1.Down = go("{row2}")
+r2.Up = go("{row1}")
+r2.Down = go("{first}")
+c["|{first}|Interaction"].Up = go("{row2}")
+r1.BButton = src.BButton
+r2.BButton = src.BButton
+if src.Start ~= nil then
+  r1.Start = src.Start
+  r2.Start = src.Start
+end
+r1.AButton = "TS3PcSettings()"
+r2.AButton = "TS3ExitGame()"
+currentScene = old
+)LUA",
+                     fmt::arg("scene", p.scene), fmt::arg("row1", p.rows[0]),
+                     fmt::arg("row2", p.rows[1]), fmt::arg("src", p.source_row),
+                     fmt::arg("first", p.first_row), fmt::arg("text", p.text),
+                     fmt::arg("tmpl", p.tmpl), fmt::arg("closed", p.closed_action),
+                     fmt::arg("activate",
+                              p.template_activate
+                                  ? fmt::format("SetControlAction(\"|{0}\", \"{2}.OnActivate\")\n"
+                                                "SetControlAction(\"|{1}\", \"{2}.OnActivate\")",
+                                                p.rows[0], p.rows[1], p.tmpl)
+                                  : std::string()));
+}
+
+// Replaces the string constant that follows the constant `key` in a Lua 5.0 chunk (big-endian,
+// 4-byte size_t: type 4, size with the NUL, bytes) with `value`. False if it isn't there.
+bool ReplaceStringAfter(std::vector<uint8_t>& chunk, const std::string& key,
+                        const std::function<std::vector<uint8_t>(const std::vector<uint8_t>&)>& f) {
+  std::vector<uint8_t> pattern = {4};
+  PutBe32(pattern, uint32_t(key.size() + 1));
+  pattern.insert(pattern.end(), key.begin(), key.end());
+  pattern.push_back(0);
+  auto it = std::search(chunk.begin(), chunk.end(), pattern.begin(), pattern.end());
+  if (it == chunk.end()) {
+    return false;
+  }
+  const size_t at = size_t(it - chunk.begin()) + pattern.size();
+  if (at + 5 > chunk.size() || chunk[at] != 4) {
+    return false;
+  }
+  const uint32_t size = Be32(&chunk[at + 1]);
+  if (size == 0 || at + 5 + size > chunk.size()) {
+    return false;
+  }
+  const std::vector<uint8_t> old(chunk.begin() + at + 5, chunk.begin() + at + 5 + size - 1);
+  std::vector<uint8_t> value = f(old);
+  if (value.empty()) {
+    return false;
+  }
+  std::vector<uint8_t> repl;
+  PutBe32(repl, uint32_t(value.size() + 1));
+  repl.insert(repl.end(), value.begin(), value.end());
+  repl.push_back(0);
+  chunk.erase(chunk.begin() + at + 1, chunk.begin() + at + 5 + size);
+  chunk.insert(chunk.begin() + at + 1, repl.begin(), repl.end());
+  return true;
+}
+
+}  // namespace
+
+REX_HOOK_RAW(sub_82731998) {
+  const uint32_t L = ctx.r3.u32;
+  const std::string name = GuestString(base, ctx.r6.u32);
+  {
+    std::lock_guard lock(g_mutex);
+    const bool fresh = g_states.insert(L).second;
+    if (name.size() > 6 && name.compare(name.size() - 6, 6, ".scene") == 0) {
+      g_ui_state = L;  // a scene's script (its layout, .sceneData, loads into a state of its own)
+    }
+    if (REXCVAR_GET(ts3_lua_trace)) {
+      static int logged = 0;
+      if (fresh || logged < 200) {
+        ++logged;
+        REXLOG_INFO("ts3 lua: load into state {:08X}{}: {}", L, fresh ? " (new)" : "", name);
+      }
+    }
+  }
+  // Port Lua to run in the chunk's state right after the chunk itself ran.
+  std::string post;
+  const uint32_t reader_data = ctx.r5.u32;  // {chunk address, size} for the game's reader
+  const uint32_t chunk_address = REX_LOAD_U32(reader_data), chunk_size = REX_LOAD_U32(reader_data + 4);
+  uint32_t patched_chunk = 0;
+  const bool rows = REXCVAR_GET(ts3_pc_menu_rows);
+  const MenuPatch* layout_patch = rows ? PatchForChunk(name, ".sceneData") : nullptr;
+  const MenuPatch* scene_patch = rows ? PatchForChunk(name, ".scene") : nullptr;
+  if (layout_patch && chunk_size < 0x100000) {
+    std::vector<uint8_t> chunk(base + chunk_address, base + chunk_address + chunk_size);
+    std::vector<std::pair<std::string, uint32_t>> added;
+    if (ReplaceStringAfter(chunk, "ControlData", [&](const std::vector<uint8_t>& blob) {
+          return AddMenuControls(blob, *layout_patch, added);
+        })) {
+      std::lock_guard lock(g_mutex);
+      g_new_controls[layout_patch - kMenuPatches] = added;
+      patched_chunk = rex::system::kernel_memory()->SystemHeapAlloc(uint32_t(chunk.size()));
+    }
+    if (patched_chunk) {
+      std::memcpy(base + patched_chunk, chunk.data(), chunk.size());
+      REX_STORE_U32(reader_data, patched_chunk);
+      REX_STORE_U32(reader_data + 4, uint32_t(chunk.size()));
+      post = MenuLayoutLua(*layout_patch);
+    } else {
+      REXLOG_WARN("ts3 menu: {} is not the layout expected; the PC rows are left out", name);
+    }
+  } else if (scene_patch) {
+    std::lock_guard lock(g_mutex);
+    const auto& added = g_new_controls[scene_patch - kMenuPatches];
+    if (added.empty()) {
+      REXLOG_WARN("ts3 menu: {} came before its layout; the PC rows are left out", name);
+    } else {
+      post = MenuSceneLua(*scene_patch, added);
+    }
+  } else {
+    const std::string layout = REXCVAR_GET(ts3_lua_layout);
+    if (const size_t colon = layout.find(':');
+        colon != std::string::npos && layout.substr(0, colon) == name) {
+      post = ReadSource(layout.substr(colon + 1));
+    }
+  }
+  __imp__sub_82731998(ctx, base);
+  if (patched_chunk) {  // the loaded function has its own copy of everything
+    REX_STORE_U32(reader_data, chunk_address);
+    REX_STORE_U32(reader_data + 4, chunk_size);
+    rex::system::kernel_memory()->SystemHeapFree(patched_chunk);
+  }
+  if (post.empty() || ctx.r3.u32 != 0) {
+    return;
+  }
+  // Run the chunk here, then the port's Lua on what it built, and give the game a chunk that does
+  // nothing to run in its place.
+  const uint32_t run = CallTop(ctx, base, L);
+  const uint32_t port = run == 0 ? RunLua(ctx, base, L, post + "\nreturn function() end") : 99;
+  if (port != 0) {
+    RunLua(ctx, base, L, "return function() end");
+  }
+  REXLOG_INFO("ts3 lua: {} patched: chunk {} port {}", name, run, port);
+  ctx.r3.u64 = 0;
+}
+
+// sub_82717490: Lua's print, a stub in the release game (returns 0). With ts3_lua_trace it logs its
+// strings and numbers. L+16 is the stack base, L+12 the top; a value is 16 bytes, its type at +0
+// (1 boolean, 3 number, 4 string); sub_8272CA80 is luaL_checklstring(L, n, len).
+REX_HOOK_RAW(sub_82717490) {
+  const uint32_t L = ctx.r3.u32;
+  {
+    // print("ts3:...") from the port's own Lua: a host action.
+    const uint32_t first = REX_LOAD_U32(L + 16);
+    if (REX_LOAD_U32(L + 12) > first && int32_t(REX_LOAD_U32(first)) == 4) {
+      const auto r1 = ctx.r1;
+      ctx.r3.u64 = L;
+      ctx.r4.u64 = 1;
+      ctx.r5.u64 = 0;
+      sub_8272CA80(ctx, base);
+      ctx.r1 = r1;
+      const std::string text = GuestString(base, ctx.r3.u32, 200);
+      ctx.r3.u64 = L;
+      if (text.rfind("ts3:", 0) == 0) {
+        std::function<void()> action;
+        {
+          std::lock_guard lock(g_mutex);
+          if (text == "ts3:settings") {
+            action = g_actions.open_pc_settings;
+          } else if (text == "ts3:quit") {
+            action = g_actions.quit_game;
+          }
+        }
+        REXLOG_INFO("ts3 menu: {}{}", text, action ? "" : " (no host action)");
+        if (action) {
+          action();
+        }
+        ctx.r3.u64 = 0;
+        return;
+      }
+    }
+  }
+  if (!REXCVAR_GET(ts3_lua_trace)) {
+    __imp__sub_82717490(ctx, base);
+    return;
+  }
+  const uint32_t stack = REX_LOAD_U32(L + 16), top = REX_LOAD_U32(L + 12);
+  const uint32_t n = top > stack ? (top - stack) / 16 : 0;
+  std::string line;
+  for (uint32_t i = 1; i <= n && i <= 32; ++i) {
+    const uint32_t value = stack + (i - 1) * 16;
+    const int32_t type = int32_t(REX_LOAD_U32(value));
+    if (i > 1) {
+      line += '\t';
+    }
+    if (type == 3 || type == 4) {
+      ctx.r3.u64 = L;
+      ctx.r4.u64 = i;
+      ctx.r5.u64 = 0;
+      sub_8272CA80(ctx, base);
+      line += GuestString(base, ctx.r3.u32, 4000);
+    } else if (type == 1) {
+      line += REX_LOAD_U32(value + 8) ? "true" : "false";
+    } else if (type == 0) {
+      line += "nil";
+    } else {
+      line += fmt::format("<type {} {:08X}>", type, REX_LOAD_U32(value + 8));
+    }
+  }
+  REXLOG_INFO("ts3 lua print: {}", line);
+  ctx.r3.u64 = 0;
+}
+
+REX_HOOK_RAW(sub_822DEF58) {
+  const uint32_t scene = ctx.r3.u32;
+  __imp__sub_822DEF58(ctx, base);
+  const std::string name = GuestString(base, REX_LOAD_U32(scene + 96), 64);
+  if (REXCVAR_GET(ts3_lua_trace)) {
+    REXLOG_INFO("ts3 lua: scene activated: {} (UI state {:08X})", name, g_ui_state);
+  }
+  if (REXCVAR_GET(ts3_pc_menu_rows) && g_ui_state) {
+    for (const auto& patch : kMenuPatches) {
+      if (name == patch.scene && PatchEnabled(patch)) {
+        const uint32_t status = RunLua(ctx, base, g_ui_state, MenuActivateLua(patch));
+        if (status != 0) {
+          REXLOG_WARN("ts3 menu: the PC rows' actions in {} failed ({})", name, status);
+        }
+      }
+    }
+  }
+  const std::string test = REXCVAR_GET(ts3_lua_test);
+  if (const size_t colon = test.find(':'); colon != std::string::npos && g_ui_state &&
+                                           test.substr(0, colon) == name) {
+    std::string code = test.substr(colon + 1);
+    if (!code.empty() && code[0] == '@') {  // @path: the source is in that file
+      std::FILE* file = std::fopen(code.c_str() + 1, "rb");
+      code.clear();
+      if (file) {
+        char buffer[4096];
+        for (size_t n; (n = std::fread(buffer, 1, sizeof(buffer), file)) > 0;) {
+          code.append(buffer, n);
+        }
+        std::fclose(file);
+      }
+    }
+    const uint32_t status = RunLua(ctx, base, g_ui_state, code);
+    REXLOG_INFO("ts3 lua: test in {} returned {}: {}", name, status, test.substr(colon + 1, 80));
+  }
+}
+
+void ts3::SetMenuActions(MenuActions actions) {
+  std::lock_guard lock(g_mutex);
+  g_actions = std::move(actions);
+}

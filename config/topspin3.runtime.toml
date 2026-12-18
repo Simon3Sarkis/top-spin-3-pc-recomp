@@ -25,6 +25,10 @@ resolution = '720p'
 # The console's own resolution: the SDK defaults to 2x.
 draw_resolution_scale_x = 1
 draw_resolution_scale_y = 1
+# The game draws 1280 x 720 in the 1080p video mode too (frontbuffer 1280x720, run res1080,
+# 2026-12-18): sharper pictures come from the render scale (2x 1440p, 3x 4K, 4x 5K), so the setup
+# window doesn't offer a "1920 x 1080" that would be 720p.
+game_has_1080p_mode = false
 
 # Every 2 s: "[frame stats] N fps, avg, worst, >33ms, frontbuffer WxH" in the log.
 log_frame_stats = true
