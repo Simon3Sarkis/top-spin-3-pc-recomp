@@ -371,9 +371,11 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
         1.0, +0xA4 a pointer, against 0, stack leftovers, 0x00001000 and 0. The new rows sit one
         node level deeper (the row node over the template copy), so their context is one stack
         frame deeper. Copying the fields from the last good context into any text draw that lacks
-        them (`ctx1`) changed other text (the CPU1 tag) and still showed no rows: removed. Next:
-        put the template copies straight under EXIT MATCH's node like the stock one (no row
-        node), which needs AddMenuControls and the renumbering changed (+2 nodes a row).
+        them (`ctx1`) changed other text (the CPU1 tag) and still showed no rows: removed. Putting
+        the template copies straight under EXIT MATCH's node like the stock one (no row node, +2
+        nodes, controls on the template node, `flat1`): the game stops while the match loads (log
+        ends at 76 s, no error): reverted. Next: find what builds the context's +0x6C..+0xA4 (the
+        caller of the node's draw slot) and why a row node in between loses it.
       - Research switches left in (`ts3_lua_trace` only): the key log, `ts3:watch`, and Lua `print("ts3:dump
         <label> <hex>")` / `print("ts3:tree <label> <hex>")` memory dumps.
     - PC SETTINGS pages drawn by the game (not started; groundwork 2026-12-18, run `opts3`, build
