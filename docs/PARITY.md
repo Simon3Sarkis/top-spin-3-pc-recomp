@@ -42,3 +42,5 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | Display | 3x internal (3840x2160): same pictures, sharper, no seams | works | `s3_v1` vs `xps_v1` |
 | PC menus | PC SETTINGS + EXIT GAME in the main menu (switch, off = console) | works | `rows5`..`rows12`, `pause4` |
 | PC menus | The same two rows in the pause menu | work but not drawn yet | `pause4`, `pausel1` |
+| Shaders | Cold start, whole tour: shaders built during play | 0 in 11 chunks; 0 held frames | `xps_*` (NOTES 17) |
+| Frame rate | Uncapped game speed | ~1.6x fast; console rate (vsync 60) stays the default | `basefree`, `rtfree`, `speed60` |
