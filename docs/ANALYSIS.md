@@ -41,9 +41,9 @@ every import exists. 15 are stubs:
   `XNetServerToInAddr`, `XNetUnregisterKey`, `getsockopt`, `XNetLogonGetTitleID`,
   `XamShowAchievementsUI`, `XamShowFriendRequestUI`, `XamShowGamerCardUIForXUID`,
   `XamShowPlayerReviewUI`, `XamUserCreateStatsEnumerator`, `XamVoiceSubmitPacket`.
-- **`XeCryptMd5Init/Update/Final`**: one caller, `sub_8242A720` (3 callers of its own). To find out
-  what it hashes: if it is save data, a stub gives a garbage digest and saves may not load.
-  Watch item for the save tests.
+- `XeCryptMd5Init/Update/Final`: one caller, `sub_8242A720` (formats `%08x%08x%08x%08x`), used
+  only by the in-game advertising client's network requests (`sub_8242E8E0`/`sub_8242FBD8` "Writing
+  SKU Name", `sub_8243B3A8` "Expected md5 does not match actual md5"). Not saves: harmless offline.
 
 SDK gap found and fixed: `XGetLanguage` always returned English (see Languages).
 

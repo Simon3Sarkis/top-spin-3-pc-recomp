@@ -9,7 +9,9 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | Boot | Legal screen shown again between attract clips | not checked vs console | `boot1` 30 s, 50 s |
 | Menus | Main menu, exhibition setup flow | works | `match4` |
 | Match | Live singles match, score, replays, banners | works | `match4`, `vk_expadj` |
-| Match | Full match to the end | in progress | `fullmatch1` |
+| Match | Full match to the end (3 sets of 3) | works, no crash, clean log | `fullmatch1` |
+| Frame rate | Close-ups, replays, stats screens at exactly 30, gameplay 60 | to measure alone + console | `fullmatch1` |
+| Picture | Bright triangle on the clay behind the net (wide camera) | to compare with console | `fullmatch1` m010 |
 | Picture | Court, players, shadows (Vulkan) | works after SDK fixes | `vk_expadj` 094_m02 |
 | Picture | Same-spot compare with console footage | not checked | |
 | Frame rate | Title and match at 60 | 60.0 FPS | `boot1`, `vk_expadj` frame stats |

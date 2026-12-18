@@ -44,6 +44,19 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
    from the wrong fetch constant word, already fixed by the Forza 3 session (SDK change 3).
 7. **`vk_expadj`: Vulkan correct**: clay court, lines, players, shadows (`work/snaps/vk_expadj/094_m02.png`).
    Match at **60.0 FPS, worst frame 18 ms**; one 21 FPS window at the match start with a cold shader cache.
+8. **`fullmatch1`: a full match start to finish** (`tests/input/full_match.txt`, P1 idle, A every
+   5 s; Federer v Federer, Roland Garros, 3 sets of 3 games). Set statistics after each set,
+   "Break Point", "Second Serve", "Match Point", match statistics at ~19:24 min of the run (snap
+   m036), then a rematch from the continuing A presses. **No crash; not one warning or error in the
+   21-minute log.** Sheet: `work/snaps/fullmatch1_grid.png`.
+   Frame rate (not a measurement: Forza 3 and GRAW 2 were running at the same time, no perf lock):
+   the gameplay camera ran 60.0 in nearly every window; close-ups between points, player intros,
+   replays, the weather flyover and the statistics screens ran at **exactly 30.0**. A clean half rate
+   by camera suggests the game itself presents those at 30 (to confirm alone under the perf lock and
+   against console footage before calling it 1:1 or a bug). A few gameplay windows were 35-50 and
+   one 17 FPS ("Match Point" banner): to re-measure alone.
+   To check against the console: a bright triangle on the clay behind the net in the wide camera
+   (m010, m016, m020; sunlight through a gap in the stands, or a lighting bug).
 
 ## Test loop
 

@@ -54,7 +54,7 @@ branch `topspin3` (from `fifastreet3`, local only) in `third_party/rexglue-sdk`.
 2. Audio: music, crowd, umpire, commentary? (to check what the game has), effects; no crackle.
 3. All movies (attract, 2K, PAM, legal, footage clips, sweat effects).
 4. Controller and rumble; 2-4 local players (doubles).
-5. Profile and saves: create, save, quit, load. The `XeCryptMd5` stub is a suspect.
+5. Profile and saves: create, save, quit, load.
 6. Every offline mode: Exhibition (singles, doubles), Career (amateur to legend calendars),
    Tournament mode, Top Spin School, Player Creator (two 1 GB texture archives), Player Area, Options.
 7. Every venue (35 venue archives: day, dawn, night, indoor) loads and plays.
@@ -117,6 +117,5 @@ some mode at 30, say so and ask before making 60 the Deck default. Uses `_shared
 - **Timing coupling:** if the game steps once per vblank, above-60 needs the simulation decoupled.
 - **Shader assembly at run time** (D3DX9 in the exe): those shaders can't be found by scanning the
   archives; they need recording or running the assembler offline.
-- **`XeCryptMd5` stub:** may break saves or the ad client; find out in the save tests.
 - **OpenMP (VCOMP):** parallel loops on several guest threads: a threading-sensitive area.
 - **Player Creator:** 1.9 GB of textures streamed; memory and readback paths to check.
