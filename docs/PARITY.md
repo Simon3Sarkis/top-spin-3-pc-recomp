@@ -17,7 +17,8 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | Frame rate | Title and match at 60 | 60.0 FPS | `boot1`, `vk_expadj` frame stats |
 | Timing | Game speed follows the frame rate (1.5x uncapped): 60 Hz vblank required | set | `speed60`, `speed_novsync` |
 | Timing | Game speed vs console footage (rally, serve) | not checked | |
-| Input | Latency, rumble, all buttons | not checked | |
+| Input | Latency through the game: menu 52-57 ms (3 frames), pause 302 ms, serve 389-419 ms | measured; console figures to compare | `lat1`, `lat2` |
+| Input | Rumble, all buttons | not checked | |
 | Audio | Pipeline: continuous 5.1, real-time rate, no underruns | works | `audio1` |
 | Audio | Music, crowd, umpire, effects by ear | needs a listen | `work/audio/audio1_stereo.wav` |
 | Movies | All Bink movies | attract, 2K, PAM, legal seen | `boot1` |
@@ -27,7 +28,12 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | Saves | Created player: save, load in a new run | works | `creator3`, `career1` |
 | Saves | Save date in local time | works after SDK fix | `creator4` |
 | Input | Name entry: keyboard dialog is PC-keyboard only (console: on-screen keyboard) | differs; Stage B | `creator2` |
-| Modes | Career, Tournament, School, Player Creator, Player Area, Options, doubles | not checked | |
-| Venues | 35 venues | Roland Garros seen | |
-| Online | Fails as a console without Live | not checked | |
+| Modes | Player Creator, Player Area, Options | works | `creator3`, `tour_area`, `opts1` |
+| Venues | 35 venues | Roland Garros (clay), New Hampbridge (grass) seen | `tour_career` |
 | Stability | 2-hour session | not checked | |
+| Modes | Tournament: setup, save, bracket, match | works | `tour_tournament2` |
+| Modes | Top Spin School: intro, lessons menu, court | works | `tour_school` |
+| Modes | Career: brief, opponents, first match (grass) | works | `tour_career` |
+| Modes | Exhibition doubles (3 CPUs) | works | `tour_doubles2` |
+| Modes | Xbox LIVE: sign-in question, back to menu | as a console without Live | `tour_live2` |
+| Input | System message box and keyboard with a pad | **no** (mouse/keyboard only) | `tour_area` |

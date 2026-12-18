@@ -98,6 +98,36 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
       Close-ups between points, player intros, replays, statistics screens, the weather flyover.
       Expected to be the same on a console (to confirm with footage).
 
+13. **Input latency, measured through the game** (new input-script command `latency`: time from the
+    first input poll that saw the press to the first poll whose output frame changed at one pixel;
+    display scan-out not included). `lat1` (GRAW and GRAW 2 running), `lat2` (Forza 3 and Knights
+    Contract running); each value repeats within 2-5 ms:
+
+    | What | Pixel | n | Result |
+    |---|---|---|---|
+    | Main menu, DOWN: highlight leaves EXHIBITION | 700,356 | 10 | 52-57 ms (about 3 frames) |
+    | Main menu, UP: highlight returns | 700,356 | 10 | 85-88 ms (the highlight fades in) |
+    | Match, START: pause menu box in place | 700,376 | 10 | 302-305 ms (box slides in) |
+    | Pause menu, START: box gone | 700,376 | 10 | 185-190 ms |
+    | Serve, B: the P1 tag hides (deuce side) | 706,446 | 5 | 389-419 ms (toss animation) |
+
+    The 3 frames for the menu are a usual 360 figure. The others are the game's own animations, so
+    they only mean something against console footage of the same moment (to do; needs the owner's
+    capture). `tests/input/latency_probe.txt`, `tests/input/latency_match.txt`.
+
+14. **Mode tour** (all with the created-player save where needed): Tournament mode (venue grid, settings,
+    player select, bracket, save with a name, Tournament Center, match at Roland Garros:
+    `tour_tournament2`); Top Spin School (intro pages, lesson menu, lesson court: `tour_school`);
+    Player Area (load player list: `tour_area`); Career first match (amateur tie-break on grass,
+    New Hampbridge College Court: `tour_career`); exhibition doubles with 3 CPUs (`tour_doubles2`).
+    Only the usual start-up warnings in all of them.
+    - **Xbox LIVE**: the game asks "This game mode is only available with an Xbox LIVE-enabled gamer
+      profile. Do you want to sign-in ?" [YES | NO], as on a console without Live; either answer goes
+      back to the main menu (`tour_live2`, `--headless=true` answers YES).
+    - **System dialogs are drawn over the game** (ImGui), so the game-frame snaps don't show them. The
+      SDK now logs each message box's text. They take mouse and keyboard only: with a pad alone the
+      game waits for ever (first tournament run, `tour_area`). PLAN phase 4 item 10.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).
@@ -114,6 +144,8 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
 - After a GPU translator change, delete `work/cache` (translated shaders are cached).
 - Main menu without timing guesses: `pressuntil START 1500 640 664 122 3 3 16 90000` (the menu's red
   footer); `python tools/explore.py <out.txt> <steps...>` writes such walks.
+- Scripted runs that reach a system dialog: `--xam_keyboard_test_text=Name` (keyboard) and
+  `--headless=true` (message boxes take their default button).
 - `python tools/fps_by_snap.py <run>`: frame rate of the window around each snap.
 - Audio: `--debug_audio_dump_raw=<path without spaces>`, then `python tools/raw2wav.py <raw> work/audio/<name>`
   and `python tools/audio_check.py <wav>`.

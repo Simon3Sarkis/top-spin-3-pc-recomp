@@ -1,0 +1,27 @@
+# Find the pause menu in a match
+0 log boot
++3000  pressuntil START 1500 640 664 122 3 3 16 90000
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++6000 press START 150
++500 waitpixel 706 446 15 176 9 40 30000
++500 snap wait
++300 press START 150
++1500 snap pause1
++1000 press START 150
++1500 snap pause2
++1000 press B 150
++1500 snap pause3
++500 waitpixel 706 446 15 176 9 40 10000
++300 snap wait2
++500 quit

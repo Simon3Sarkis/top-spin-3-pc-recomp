@@ -1,0 +1,29 @@
+0      log boot
++3000  pressuntil START 1500 640 664 122 3 3 16 90000
++3000  snap s00
++3500  snap s01
++200   press DOWN 120
++600   press DOWN 120
++3500  snap s02
++200   press A 150
++3500  snap s03
++200   press A 150
++3500  snap s04
++200   press A 150
++3500  snap s05
++200   press A 150
++3500  snap s06
++200   press A 150
++3500  snap s07
++200   press A 150
++3500  snap s08
++200   press A 150
++3500  snap s09
++200   press A 150
++3500  snap s10
++200   press A 150
++3500  snap s11
++200   press A 150
++3500  snap s12
++3500  snap s13
++500   quit

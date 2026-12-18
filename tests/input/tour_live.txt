@@ -1,0 +1,17 @@
+0 log boot
++3000  pressuntil START 1500 640 664 122 3 3 16 90000
++2000 press DOWN
++600 press DOWN
++600 press DOWN
++600 press DOWN
++600 press DOWN
++600 press DOWN
++1500 snap s00
++200 set log_level debug
++300 press A 150
++1500 snap s01
++1500 snap s02
++1500 snap s03
++1500 snap s04
++200 set log_level info
++100 quit

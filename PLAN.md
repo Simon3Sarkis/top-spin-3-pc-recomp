@@ -20,7 +20,10 @@ branch `topspin3` (from `fifastreet3`, local only) in `third_party/rexglue-sdk`.
 | Analysis | `docs/ANALYSIS.md` |
 | Codegen | Clean: 26,102 functions, 0 unresolved, 0 fatal stubs |
 | Boot | Legal, logos, attract movie, title, main menu, exhibition setup, **live match at 60 FPS** |
-| SDK fixes | XGetLanguage, vertex fetch 29-bit addresses, Vulkan exp_adjust (from Forza 3) |
+| Phase 4 | Full match, audio pipeline, saves, all five languages, every offline mode and Xbox LIVE checked (NOTES 9-14) |
+| Timing | Game speed follows the frame rate: the 60 Hz vblank keeps it right; latency measured through the game |
+| SDK fixes | XGetLanguage, vertex fetch 29-bit addresses, Vulkan exp_adjust (from Forza 3), time zone, test hooks |
+| Open | System dialogs (message box, keyboard) can't be used with a pad; venues, movies, rumble, 2-hour run |
 
 ## 2. What I need from the owner
 
@@ -49,20 +52,25 @@ branch `topspin3` (from `fifastreet3`, local only) in `third_party/rexglue-sdk`.
 **Phase 3 (done): boot** to the title and a live match.
 
 **Phase 4: everything works**, in this order:
-1. A full exhibition match start to finish (scripted, P1 idle: the CPU wins).
-2. Audio: music, crowd, umpire, commentary? (to check what the game has), effects; no crackle.
+1. (done) A full exhibition match start to finish (scripted, P1 idle: the CPU wins).
+2. (pipeline done, by ear to do) Audio: music, crowd, umpire, effects; no crackle.
 3. All movies (attract, 2K, PAM, legal, footage clips, sweat effects).
-4. Controller and rumble; 2-4 local players (doubles).
-5. Profile and saves: create, save, quit, load.
-6. Every offline mode: Exhibition (singles, doubles), Career (amateur to legend calendars),
+4. Controller and rumble; 2-4 local players (doubles: done with CPUs).
+5. (done) Profile and saves: create, save, quit, load.
+6. (done, first screens and first match each) Every offline mode: Exhibition (singles, doubles), Career (amateur to legend calendars),
    Tournament mode, Top Spin School, Player Creator (two 1 GB texture archives), Player Area, Options.
 7. Every venue (35 venue archives: day, dawn, night, indoor) loads and plays.
-8. All five languages.
-9. Xbox Live: must fail as on a console without Live.
+8. (done) All five languages.
+9. (done) Xbox Live: must fail as on a console without Live.
+10. **System dialogs with a pad.** The SDK draws XAM message boxes and the keyboard as ImGui windows
+    that take mouse and keyboard only. Pad-only, the game waits for ever after Xbox LIVE (sign-in
+    question) or a name entry. Console: both are pad-driven. Fix in the SDK (pad navigation while a
+    XAM dialog is open), useful for all four ports.
 
 **Phase 5: prove 1:1.** Same-spot screenshots against Xenia Canary (copy in `work/xenia`, accuracy
 settings) and console footage; **timing**: stopwatch a rally, a serve animation and the match clock
-against console footage at 60 FPS; input latency from a scripted press to the swing (`latency.ps1`);
+against console footage at 60 FPS; input latency from a scripted press to a changed output pixel (input-script `latency`, done for
+menus, pause and serve: needs console figures);
 audio recordings.
 
 **Phase 6: package** (portable folder, no game files), as FIFA Street 3.

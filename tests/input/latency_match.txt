@@ -1,0 +1,58 @@
+# Input latency in a match: pause menu open/close (START) and the serve (B hides the P1 tag), on
+# deuce-side points (the tag pixel only matches there). Baselines are logged; trust only green ones for B.
+0 log boot
++3000  pressuntil START 1500 640 664 122 3 3 16 90000
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++6000 press START 150
++500 waitpixel 706 446 15 176 9 40 40000
++700 latency START 700 376 60 1500
++1200 latency START 700 376 60 1500
++1200 latency B 706 446 60 1500
++500 waitpixel 706 446 15 176 9 40 40000
++700 latency START 700 376 60 1500
++1200 latency START 700 376 60 1500
++1200 latency B 706 446 60 1500
++500 waitpixel 706 446 15 176 9 40 40000
++700 latency START 700 376 60 1500
++1200 latency START 700 376 60 1500
++1200 latency B 706 446 60 1500
++500 waitpixel 706 446 15 176 9 40 40000
++700 latency START 700 376 60 1500
++1200 latency START 700 376 60 1500
++1200 latency B 706 446 60 1500
++500 waitpixel 706 446 15 176 9 40 40000
++700 latency START 700 376 60 1500
++1200 latency START 700 376 60 1500
++1200 latency B 706 446 60 1500
++500 waitpixel 706 446 15 176 9 40 40000
++700 latency START 700 376 60 1500
++1200 latency START 700 376 60 1500
++1200 latency B 706 446 60 1500
++500 waitpixel 706 446 15 176 9 40 40000
++700 latency START 700 376 60 1500
++1200 latency START 700 376 60 1500
++1200 latency B 706 446 60 1500
++500 waitpixel 706 446 15 176 9 40 40000
++700 latency START 700 376 60 1500
++1200 latency START 700 376 60 1500
++1200 latency B 706 446 60 1500
++500 waitpixel 706 446 15 176 9 40 40000
++700 latency START 700 376 60 1500
++1200 latency START 700 376 60 1500
++1200 latency B 706 446 60 1500
++500 waitpixel 706 446 15 176 9 40 40000
++700 latency START 700 376 60 1500
++1200 latency START 700 376 60 1500
++1200 latency B 706 446 60 1500
++2000 quit

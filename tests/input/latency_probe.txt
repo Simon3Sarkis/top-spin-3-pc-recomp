@@ -1,0 +1,50 @@
+# Input latency through the game (latency command): main menu highlight, then the pause menu in a match.
+0 log boot
++3000  pressuntil START 1500 640 664 122 3 3 16 90000
++3000 snap menu
++1500 latency DOWN 700 356 60 1500
++1500 latency UP 700 356 60 1500
++1500 latency DOWN 700 356 60 1500
++1500 latency UP 700 356 60 1500
++1500 latency DOWN 700 356 60 1500
++1500 latency UP 700 356 60 1500
++1500 latency DOWN 700 356 60 1500
++1500 latency UP 700 356 60 1500
++1500 latency DOWN 700 356 60 1500
++1500 latency UP 700 356 60 1500
++1500 latency DOWN 700 356 60 1500
++1500 latency UP 700 356 60 1500
++1500 latency DOWN 700 356 60 1500
++1500 latency UP 700 356 60 1500
++1500 latency DOWN 700 356 60 1500
++1500 latency UP 700 356 60 1500
++1500 latency DOWN 700 356 60 1500
++1500 latency UP 700 356 60 1500
++1500 latency DOWN 700 356 60 1500
++1500 latency UP 700 356 60 1500
++1000 snap menu_end
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++6000 snap g0
++1000 snap g1
++1000 snap g2
++1000 snap g3
++1000 snap g4
++1000 snap g5
++1000 snap g6
++1000 snap g7
++200 press START 150
++1500 snap pause
++1000 press B 150
++1500 snap unpause
++1000 quit
