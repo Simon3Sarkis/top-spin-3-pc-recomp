@@ -57,6 +57,11 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
    one 17 FPS ("Match Point" banner): to re-measure alone.
    To check against the console: a bright triangle on the clay behind the net in the wide camera
    (m010, m016, m020; sunlight through a gap in the stands, or a lighting bug).
+9. **Languages** (`tests/input/language_check.txt`, runs `lang_3`, `lang_5`, `lang_6`,
+   `work/snaps/lang_compare.png`): German (HAUPTMENÜ, MODUS WÄHLEN), Spanish (MENÚ PRINCIPAL,
+   SELECCIONAR MODO) and Italian (MENU PRINCIPALE, SELEZIONA MODALITÀ) menus. The legal screen is in
+   English under German, and the Italian one names PEGI where French/Spanish name the ESRB: the
+   game's own per-language legal files, probably; to confirm on a console set to German.
 
 ## Test loop
 

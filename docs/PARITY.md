@@ -20,7 +20,8 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | Audio | Music, crowd, umpire, effects | not checked | |
 | Movies | All Bink movies | attract, 2K, PAM, legal seen | `boot1` |
 | Languages | English, French | works | `match4`, `explore1_fr` |
-| Languages | German, Spanish, Italian | not checked | |
+| Languages | German, Spanish, Italian menus | works | `lang_3/5/6` |
+| Languages | German legal screen in English | to compare with console | `lang_3` legal |
 | Saves | Create, save, load | not checked | |
 | Modes | Career, Tournament, School, Player Creator, Player Area, Options, doubles | not checked | |
 | Venues | 35 venues | Roland Garros seen | |

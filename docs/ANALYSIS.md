@@ -87,8 +87,8 @@ SDK gap found and fixed: `XGetLanguage` always returned English (see Languages).
   360 reads the XCONFIG user language). There is no in-game language option seen yet.
 - The SDK returned English always; fixed (`XGetLanguage` = the `user_language` setting). Checked:
   `--user_language=4` gives French legal text and French menus (MENU PRINCIPAL, CHOIX DU MODE...;
-  run `explore1_fr`). Ids: 1 English, 3 German, 4 French, 5 Spanish, 6 Italian. German, Spanish and
-  Italian not checked yet.
+  run `explore1_fr`). Ids: 1 English, 3 German, 4 French, 5 Spanish, 6 Italian. German (3), Spanish (5) and
+  Italian (6) menus checked too (runs `lang_3/5/6`); the German legal screen stays English.
 - Stage B: a Language row in PC SETTINGS that sets `user_language` (RESTART).
 
 ## GPU findings so far

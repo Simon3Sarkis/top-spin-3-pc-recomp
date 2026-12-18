@@ -14,6 +14,8 @@ $bin = Join-Path $root 'out\build\win-amd64-relwithdebinfo'
 $scriptPath = (Resolve-Path $Script).Path
 if (-not $Name) { $Name = [IO.Path]::GetFileNameWithoutExtension($scriptPath) + '_' + (Get-Date -Format 'HHmmss') }
 
+# A previous run may still be closing: wait up to 15 s before refusing.
+for ($i = 0; $i -lt 30 -and (Get-Process topspin3 -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
 if (Get-Process topspin3 -ErrorAction SilentlyContinue) { throw 'topspin3 is already running' }
 # Same staging as iterate.ps1: runtime DLLs, config, game junction.
 Get-ChildItem (Join-Path $root 'third_party\rexglue-sdk\out\win-amd64') -Filter *.dll | Copy-Item -Destination $bin -Force
