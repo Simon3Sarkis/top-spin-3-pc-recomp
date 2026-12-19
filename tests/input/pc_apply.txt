@@ -1,0 +1,79 @@
+# PC SETTINGS: pending changes, Apply, leaving with changes, Restore defaults (NOTES 28). GRAPHICS: a
+# new internal resolution is held, X asks "Apply these settings?", YES applies it live. A change then B
+# asks the same, NO puts the old settings back. Y asks for the defaults, YES restores them. KEYBOARD AND
+# MOUSE with the keyboard's own keys (A is X, W is Y, Backspace is B). Then the real OPTIONS.
+0 log boot
+5000 press START 150
+8000 press START 150
+11000 press START 150
+14000 press START 150
+17000 press START 150
+20000 press START 150
+23000 press START 150
+26000 press START 150
+29000 press START 150
+32000 press START 150
+36000 snap 036_menu
+36500 press UP 120
+37200 press UP 120
+38000 press A 150
+40000 press DOWN 120
+40700 press A 150
+43000 snap 043_graphics
+43500 press RIGHT 120
+44500 snap 044_resolution_held
+45000 press X 150
+46500 snap 046_apply_question
+46800 press UP 120
+47300 snap 047_apply_yes_focused
+47800 press A 150
+49500 snap 049_applied
+50500 press LEFT 120
+51200 snap 051_changed_again
+51700 press B 150
+53000 snap 053_leave_question
+53500 log leave question, NO focused
+54200 snap 054_leave_question_still
+54700 press A 150
+57500 snap 057_back_categories
+58000 press A 150
+60500 snap 060_graphics_again
+61000 press Y 150
+62500 snap 062_defaults_question
+62700 press UP 120
+63200 press A 150
+66000 snap 066_defaults_done
+66500 press B 150
+68000 snap 068_categories
+68500 press DOWN 120
+69200 press DOWN 120
+69900 press DOWN 120
+70600 press DOWN 120
+71300 press A 150
+73500 snap 073_keys
+74000 press DOWN 120
+74700 press DOWN 120
+75400 press RIGHT 120
+76000 key A 150
+77500 snap 077_keys_apply_question
+77700 key Up 120
+78200 key Return 150
+80500 snap 080_keys_applied
+81000 key W 150
+82500 snap 082_keys_defaults_question
+82700 key Up 120
+83200 key Return 150
+85500 snap 085_keys_defaults_done
+86000 key Backspace 150
+88000 snap 088_categories_last
+88500 press B 150
+90500 snap 090_main
+91000 press UP 120
+92000 press A 150
+94500 snap 094_real_options
+95000 press X 150
+95500 press Y 150
+96500 snap 096_real_options_xy
+97000 press B 150
+99000 snap 099_main
+99500 quit

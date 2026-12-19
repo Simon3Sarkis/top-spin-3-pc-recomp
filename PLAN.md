@@ -108,9 +108,10 @@ audio recordings.
    Pause menu: the rows work but the game doesn't draw them yet (`ts3_pc_pause_rows`; the new
    template copies lack their pre-baked render objects, and adding them wasn't enough, NOTES 22).
    PC SETTINGS pages are drawn by the game (2026-12-19, NOTES 28): categories on the main menu's rows,
-   pages on the OPTIONS rows, every change applied at once; rows on by default. Open: ACHIEVEMENTS /
-   CREDITS unseen in OPTIONS while the rows are on; pause-menu rows; restart rows live with Forza 3's
-   Apply commit; mouse on the pages.
+   pages on the OPTIONS rows; rows on by default. Part B (NOTES 29): changes held until X (Apply) asks
+   with the game's own YES / NO box, B with changes asks the same (NO puts them back), Y restores the
+   defaults; every row applies without a restart (render scale: ~2 s GPU rebuild). Open: ACHIEVEMENTS /
+   CREDITS unseen in OPTIONS while the rows are on; pause-menu rows; mouse on the pages.
 4. **Settings**: display (window mode, resolution, refresh rate, 16:9 only); internal resolution
    (the console's own, then 1440p, 4K, 5K, all artifact-free; the game draws 720p in its 1080p mode
    too, so "1080p" is not offered, NOTES 21); frame rate (30/60/120/144/display/

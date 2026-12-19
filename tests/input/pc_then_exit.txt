@@ -1,0 +1,32 @@
+# EXIT GAME's question after a PC SETTINGS question (NOTES 29): the box must wait for an answer (a box opening
+# clears its closed flag; that report is not an answer).
+0 log boot
+5000 press START 150
+8000 press START 150
+11000 press START 150
+14000 press START 150
+17000 press START 150
+20000 press START 150
+23000 press START 150
+26000 press START 150
+29000 press START 150
+32000 press START 150
+36000 snap 036_menu
+36500 press UP 120
+37200 press UP 120
+38000 press A 150
+40000 press A 150
+42500 snap 042_display
+43000 press Y 150
+44500 snap 044_defaults_question
+45000 press A 150
+47000 press B 150
+49500 press B 150
+51500 snap 051_main
+52000 press DOWN 120
+52700 press A 150
+54500 snap 054_exit_question
+56500 snap 056_exit_question_still
+57000 press A 150
+59000 snap 059_after_answer
+59500 quit

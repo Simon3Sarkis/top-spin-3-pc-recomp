@@ -5,12 +5,15 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <fstream>
 #include <future>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string_view>
 
 #include <rex/cvar.h>
+#include <rex/filesystem.h>
 #include <rex/logging.h>
 #include <rex/ui/overlay/launcher_overlay.h>
 
@@ -22,6 +25,10 @@ std::mutex g_mutex;
 rex::ui::SettingsModel* g_model = nullptr;  // used on the UI thread only
 std::function<void(std::function<void()>)> g_run_in_ui;
 std::filesystem::path g_settings_path;
+// While a page is open the changes are held (HoldChanges): the model keeps its own; the port's cvar
+// rows keep theirs here, by cvar, until Apply.
+bool g_hold = false;
+std::map<std::string, std::string> g_cvar_pending;
 
 // Runs `task` on the UI thread and waits for it (a second at most: the game never hangs on it).
 bool InUi(std::function<void()> task) {
@@ -163,7 +170,13 @@ std::vector<PcPage> PcPages() {
     PcRow r;
     r.key = c.cvar;
     r.label = ForGame(c.label);
-    const std::string value = rex::cvar::GetFlagByName(c.cvar);
+    std::string value = rex::cvar::GetFlagByName(c.cvar);
+    {
+      std::lock_guard lock(g_mutex);
+      if (auto it = g_cvar_pending.find(c.cvar); it != g_cvar_pending.end()) {
+        value = it->second;
+      }
+    }
     for (size_t i = 0; i < c.choices.size(); ++i) {
       r.choices.push_back(ForGame(c.choices[i].first));
       if (SameValue(value, c.choices[i].second)) {
@@ -175,6 +188,20 @@ std::vector<PcPage> PcPages() {
   if (!keys.rows.empty()) {
     pages.push_back(std::move(keys));
   }
+  // The rows that still wait for the next start, logged when they change.
+  std::string restart;
+  for (const PcPage& page : pages) {
+    for (const PcRow& row : page.rows) {
+      if (row.restart) {
+        restart += (restart.empty() ? "" : ", ") + row.key;
+      }
+    }
+  }
+  static std::string logged = "-";
+  if (restart != logged) {
+    logged = restart;
+    REXLOG_INFO("PC SETTINGS: rows that apply at the next start: {}", restart.empty() ? "none" : restart);
+  }
   return pages;
 }
 
@@ -185,6 +212,18 @@ bool PcChoose(const std::string& key, int index) {
     }
     if (index < 0 || index >= int(c.choices.size())) {
       return false;
+    }
+    {
+      std::lock_guard lock(g_mutex);
+      if (g_hold) {
+        if (SameValue(rex::cvar::GetFlagByName(c.cvar), c.choices[index].second)) {
+          g_cvar_pending.erase(c.cvar);
+        } else {
+          g_cvar_pending[c.cvar] = c.choices[index].second;
+        }
+        REXLOG_INFO("PC SETTINGS: {} = {} (held)", key, c.choices[index].second);
+        return true;
+      }
     }
     rex::cvar::SetFlagByName(c.cvar, c.choices[index].second);
     std::filesystem::path path;
@@ -203,15 +242,141 @@ bool PcChoose(const std::string& key, int index) {
   if (!model) {
     return false;
   }
+  bool hold;
+  {
+    std::lock_guard lock(g_mutex);
+    hold = g_hold;
+  }
   auto ok = std::make_shared<bool>(false);
-  InUi([model, key, index, ok]() {
+  InUi([model, key, index, ok, hold]() {
     *ok = model->Choose(key, index);
-    if (*ok) {
+    if (*ok && !hold) {
       model->SaveAll();
     }
   });
-  REXLOG_INFO("PC SETTINGS: {} = choice {}{}", key, index, *ok ? "" : " (not applied)");
+  REXLOG_INFO("PC SETTINGS: {} = choice {}{}", key, index, !*ok ? " (no such row)" : hold ? " (held)" : "");
   return *ok;
+}
+
+namespace {
+
+// The held cvar rows set and saved (Apply), or dropped (No on leaving).
+void ApplyCvarPending() {
+  std::map<std::string, std::string> pending;
+  std::filesystem::path path;
+  {
+    std::lock_guard lock(g_mutex);
+    pending.swap(g_cvar_pending);
+    path = g_settings_path;
+  }
+  std::vector<std::string_view> names;
+  for (const auto& [cvar, value] : pending) {
+    rex::cvar::SetFlagByName(cvar, value);
+    names.push_back(cvar);
+    REXLOG_INFO("PC SETTINGS: {} = {}", cvar, value);
+  }
+  if (!names.empty() && !path.empty()) {
+    rex::cvar::SaveConfigValues(path, names);
+  }
+}
+
+// A cvar's default as the shipped settings file sets it (topspin3.toml beside the game: `name = value`),
+// else the code's.
+std::string ShippedDefault(const char* cvar) {
+  std::ifstream file(rex::filesystem::GetExecutableFolder() / "topspin3.toml");
+  const std::string name = cvar;
+  for (std::string line; std::getline(file, line);) {
+    if (line.rfind(name, 0) != 0) {
+      continue;
+    }
+    size_t at = name.size();
+    while (at < line.size() && line[at] == ' ') ++at;
+    if (at >= line.size() || line[at] != '=') {
+      continue;
+    }
+    std::string value = line.substr(at + 1);
+    if (const size_t hash = value.find('#'); hash != std::string::npos) value.resize(hash);
+    while (!value.empty() && std::isspace(static_cast<unsigned char>(value.front()))) value.erase(0, 1);
+    while (!value.empty() && std::isspace(static_cast<unsigned char>(value.back()))) value.pop_back();
+    if (value.size() >= 2 && (value.front() == '\'' || value.front() == '"')) {
+      value = value.substr(1, value.size() - 2);
+    }
+    return value;
+  }
+  const auto* info = rex::cvar::GetFlagInfo(cvar);
+  return info ? info->default_value : std::string();
+}
+
+}  // namespace
+
+void PcHold(bool hold) {
+  {
+    std::lock_guard lock(g_mutex);
+    if (g_hold == hold) {
+      return;
+    }
+    g_hold = hold;
+    if (!hold) {
+      g_cvar_pending.clear();
+    }
+  }
+  if (rex::ui::SettingsModel* model = Model()) {
+    InUi([model, hold]() { model->HoldChanges(hold); });
+  }
+  REXLOG_INFO("PC SETTINGS: changes {}", hold ? "held until Apply" : "no longer held");
+}
+
+bool PcHasPending() {
+  {
+    std::lock_guard lock(g_mutex);
+    if (!g_cvar_pending.empty()) {
+      return true;
+    }
+  }
+  auto pending = std::make_shared<bool>(false);
+  if (rex::ui::SettingsModel* model = Model()) {
+    InUi([model, pending]() { *pending = model->HasPendingChanges(); });
+  }
+  return *pending;
+}
+
+void PcApply() {
+  if (rex::ui::SettingsModel* model = Model()) {
+    InUi([model]() { model->ApplyChanges(); });
+  }
+  ApplyCvarPending();
+  REXLOG_INFO("PC SETTINGS: changes applied and saved");
+}
+
+void PcRevert() {
+  if (rex::ui::SettingsModel* model = Model()) {
+    InUi([model]() { model->RevertChanges(); });
+  }
+  {
+    std::lock_guard lock(g_mutex);
+    g_cvar_pending.clear();
+  }
+  REXLOG_INFO("PC SETTINGS: changes put back");
+}
+
+void PcRestoreDefaults() {
+  if (rex::ui::SettingsModel* model = Model()) {
+    InUi([model]() {
+      model->RestoreDefaults();
+      model->ApplyChanges();
+    });
+  }
+  {
+    std::lock_guard lock(g_mutex);
+    g_cvar_pending.clear();
+    for (const CvarRow& c : CvarRows()) {
+      if (rex::cvar::GetFlagInfo(c.cvar)) {
+        g_cvar_pending[c.cvar] = ShippedDefault(c.cvar);
+      }
+    }
+  }
+  ApplyCvarPending();
+  REXLOG_INFO("PC SETTINGS: defaults restored and saved");
 }
 
 }  // namespace ts3

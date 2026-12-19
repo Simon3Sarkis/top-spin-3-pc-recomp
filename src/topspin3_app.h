@@ -115,7 +115,13 @@ class TopSpin3App : public rex::ReXApp {
       config.settings_path = ts3::UserSettingsPath();
       config.defaults_path = rex::filesystem::GetExecutableFolder() / "topspin3.toml";
       config.in_game = true;
-      pc_model_ = std::make_unique<rex::ui::SettingsModel>(window(), std::move(config));
+      // A new render scale applies at once: the GPU's host state is rebuilt with it (SDK
+      // RequestContextReset; the game's own 720p / 1080p mode still waits for the next start).
+      config.reset_gpu_context = [this]() {
+        return runtime() && runtime()->graphics_system() &&
+               runtime()->graphics_system()->RequestContextReset();
+      };
+      pc_model_ =std::make_unique<rex::ui::SettingsModel>(window(), std::move(config));
       ts3::SetPcSettingsModel(
           pc_model_.get(),
           [this](std::function<void()> task) { app_context().CallInUIThreadDeferred(std::move(task)); },

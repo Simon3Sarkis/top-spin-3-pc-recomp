@@ -1,0 +1,31 @@
+# PC SETTINGS, KEYBOARD AND MOUSE: BUTTON PICTURES = KEYS applied; the bottom bar's X APPLY ... then names keys.
+0 log boot
+5000 press START 150
+8000 press START 150
+11000 press START 150
+14000 press START 150
+17000 press START 150
+20000 press START 150
+23000 press START 150
+26000 press START 150
+29000 press START 150
+32000 press START 150
+36000 snap 036_menu
+36500 press UP 120
+37200 press UP 120
+38000 press A 150
+40000 press UP 120
+40700 press A 150
+43000 snap 043_keys
+43500 press DOWN 120
+44200 press DOWN 120
+44900 press RIGHT 120
+45600 press X 150
+47000 press UP 120
+47700 press A 150
+50000 snap 050_keys_applied
+50500 press Y 150
+52000 press UP 120
+52700 press A 150
+55000 snap 055_defaults
+55500 quit

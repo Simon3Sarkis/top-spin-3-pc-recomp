@@ -39,7 +39,16 @@ void SetPcSettingsModel(rex::ui::SettingsModel* model,
 std::vector<PcPage> PcPages();
 
 // Picks choice `index` of row `key` (applied as the model does: now, or at the next start) and saves
-// it. False if there is no such row.
+// it; held instead while PcHold(true). False if there is no such row.
 bool PcChoose(const std::string& key, int index);
+
+// Pending changes, while a page is open (the settings model's HoldChanges): a choice is only shown
+// (PcPages) until PcApply applies every held choice, live where it can be, and saves them; PcRevert
+// drops them. PcRestoreDefaults: every PC setting back to its default, applied and saved.
+void PcHold(bool hold);
+bool PcHasPending();
+void PcApply();
+void PcRevert();
+void PcRestoreDefaults();
 
 }  // namespace ts3

@@ -529,7 +529,15 @@ if TS3Wrapped["{scene}"] ~= s then
   TS3Wrapped["{scene}"] = s
   local closed = s.__Action_{closed}
   s.__Action_{closed} = function(self, name, value)
+    -- The box's "closed" flag (attribute -350708155) is set by its buttons and cleared when a box opens;
+    -- both reach here, so only `true` is an answer (runs pa2, pa3: every box after the first reported
+    -- closed as it opened, with the last box's answer).
+    if name == "MessageBox_Closed" and TS3PcAsking then print("ts3:pc note box closed " .. tostring(value)) end
+    if name == "MessageBox_Closed" and value ~= true and value ~= 1 then
+      if TS3ExitAsked or TS3PcAsking then return end
+    end
     if name == "MessageBox_Closed" and TS3ExitAsked then return TS3ExitAnswered() end
+    if name == "MessageBox_Closed" and TS3PcAsking and TS3PcAnswered then return TS3PcAnswered() end
     return closed(self, name, value)
   end
 end
@@ -665,7 +673,8 @@ if not TS3PcReady then
       local row = "|ButtonOption" .. r
       local vl = cc[row .. "|ValueList"]
       saved[r] = {crc = cc[row .. "|ValueLeft"].textCRC, items = vl.Items, sel = vl.curSel,
-                  selchange = vl.SelChange, up = vl.Up, down = vl.Down, b = vl.BButton}
+                  selchange = vl.SelChange, up = vl.Up, down = vl.Down, b = vl.BButton,
+                  x = vl.XButton, y = vl.YButton}
     end
     TS3PcOptSaved = saved
   end
@@ -687,11 +696,18 @@ if not TS3PcReady then
       vl.Up = v.up
       vl.Down = v.down
       vl.BButton = v.b
+      vl.XButton = v.x
+      vl.YButton = v.y
       if v.crc then cc[row .. "|ValueLeft"].textCRC = v.crc end
     end
     TS3Pc.filling = false
     TS3PcOptSaved = nil
     print("ts3:pcv clear")
+  end
+  -- The bottom bar's button help on a page (the host draws it over the stock "B BACK").
+  local function help()
+    local h = ctl()["|BottomBar|ButtonHelp"]
+    if h then print("ts3:pcv " .. hex(h) .. " {X} APPLY   {Y} DEFAULTS   {B} BACK") end
   end
   local function hint()
     local data = TS3Pc.page.rows[TS3Pc.top + TS3Pc.f]
@@ -770,6 +786,7 @@ if not TS3PcReady then
     SetActiveControl(catRow(k) .. "|Interaction", GetMasterPad())
   end
   function TS3PcExit()
+    print("ts3:pc hold 0")
     restoreOpt()
     restoreMain()
     TS3Pc.on = false
@@ -798,21 +815,40 @@ if not TS3PcReady then
         vl.Up = "TS3PcMove(-1)"
         vl.Down = "TS3PcMove(1)"
         vl.BButton = "TS3PcBack()"
+        vl.XButton = "TS3PcApplyAsk()"
+        vl.YButton = "TS3PcDefaultsAsk()"
       else
         cc[row].visibility = false
       end
     end
+    -- A change is held until Apply (X); leaving with changes asks (TS3PcBack).
+    print("ts3:pc hold 1")
+    print("ts3:pc load")
+    if TS3PcData and TS3PcData[TS3Pc.cat] then
+      page = TS3PcData[TS3Pc.cat]
+      TS3Pc.page = page
+    end
     fill()
     SetActiveControl("|ButtonOption" .. SLOTS[1] .. "|ValueList", GetMasterPad())
     hint()
+    help()
     print("ts3:pc page " .. TS3Pc.cat .. " (" .. TS3Pc.gen .. ")")
   end
   -- B on a PC page: the stock back action of the row (run by the game for that control: the slide
   -- back to the main rows), then the categories' focus and name once the slide is over (the game
   -- focuses OPTIONS' row and names the bar last). Back from a value row runs none of the Lua steps of
   -- back from the OPTIONS rows (__Action_110 ...: run pcs6a).
+  -- B on a page: with changes not applied, the game's message box asks "Apply these settings?"
+  -- first (TS3PcAsk); No puts the old settings back.
   function TS3PcBack()
+    if not TS3Pc.on or not TS3Pc.page or TS3PcAsking or TS3Pc.answering then return end
+    print("ts3:pc pending")
+    if TS3PcPending then return TS3PcAsk("leave") end
+    return TS3PcBackNow()
+  end
+  function TS3PcBackNow()
     if not TS3Pc.on or not TS3Pc.page then return end
+    print("ts3:pc hold 0")
     local row = "|ButtonOption" .. SLOTS[TS3Pc.f] .. "|ValueList"
     local b = TS3PcOptSaved[SLOTS[TS3Pc.f]].b
     TS3Pc.page = nil
@@ -907,6 +943,86 @@ if not TS3PcReady then
     end
     TS3Pc.filling = false
     hint()
+    help()
+  end
+  -- The questions, in the game's own message box (as EXIT GAME's: database -788260004, PushLayer
+  -- "SMessageBox"), type 923135837 (two buttons, as the game's yes / no questions); the host draws
+  -- the port's question over the stock text (its |Message node: ts3:pcv), set by the box's own
+  -- step that names it (SMessageBox.__Action_26).
+  local QUESTIONS = {apply = "APPLY THESE SETTINGS?", leave = "APPLY THESE SETTINGS?",
+                     defaults = "RESTORE THE DEFAULT PC SETTINGS?"}
+  local DB = -788260004
+  local function boxText()
+    local mb = Scenes.SMessageBox
+    if mb == nil or mb.Controls == nil then return end
+    local m = mb.Controls["|Message"]
+    if m and TS3PcAsking then
+      TS3Pc.boxNode = hex(m)
+      print("ts3:pcv " .. TS3Pc.boxNode .. " " .. QUESTIONS[TS3PcAsking])
+    end
+  end
+  local function wrapBox()
+    local mb = Scenes.SMessageBox
+    if mb == nil or TS3PcBoxWrapped == mb then return end
+    TS3PcBoxWrapped = mb
+    local named = mb.__Action_26
+    mb.__Action_26 = function(self, a, b)
+      local r = named(self, a, b)
+      boxText()
+      return r
+    end
+  end
+  function TS3PcAsk(kind)
+    if not TS3Pc.on or not TS3Pc.page or TS3PcAsking or TS3Pc.answering then return end
+    TS3PcAsking = kind
+    ExecuteAttributeRequest(DB, 1, 1341862823):SetValueCKey(923135837)
+    ExecuteAttributeRequest(DB, 1, -1931541975):SetValueCKey(-952752284)
+    ExecuteAttributeRequest(DB, 1, 569766696):SetValueCKey(-247547348)
+    ExecuteAttributeRequest(DB, 1, -122764471):SetValueCKey(1224334358)
+    -- The box opens once the press is over: the press that asks would reach the box too (run pa1:
+    -- Y, B and the keyboard's keys closed it at once, answering NO).
+    local pc = TS3Pc
+    TS3PcLater = function()
+      if TS3Pc ~= pc or not TS3Pc.on or not TS3Pc.page then TS3PcAsking = nil return end
+      wrapBox()
+      print("ts3:pc note ask " .. kind)
+      PushLayer("SMessageBox")
+      wrapBox()
+      boxText()
+    end
+    print("ts3:pc later 250")
+  end
+  function TS3PcApplyAsk()
+    if not TS3Pc.on or not TS3Pc.page or TS3PcAsking or TS3Pc.answering then return end
+    print("ts3:pc pending")
+    if not TS3PcPending then print("ts3:pc note nothing to apply") return end
+    TS3PcAsk("apply")
+  end
+  function TS3PcDefaultsAsk() TS3PcAsk("defaults") end
+  -- The box closed (the scene's MessageBox_Closed, MenuActivateLua): the answer is acted on a moment
+  -- later, once the box is gone and the page has its focus back.
+  function TS3PcAnswered()
+    local kind = TS3PcAsking
+    TS3PcAsking = nil
+    local answer = ExecuteAttributeRequest(DB, 1, -1967890647):GetValueCKey()
+    -- YES / NO box (runs pa1, pa2): YES 1303016265, NO (focused first) -231863107, B 1371193412.
+    local yes = answer == 1303016265
+    if TS3Pc.boxNode then print("ts3:pcv del " .. TS3Pc.boxNode) TS3Pc.boxNode = nil end
+    print("ts3:pc note answer " .. kind .. " " .. tostring(answer) .. (yes and " (yes)" or " (no)"))
+    local pc = TS3Pc
+    pc.answering = true
+    TS3PcLater = function()
+      pc.answering = false
+      if TS3Pc ~= pc or not TS3Pc.on or not TS3Pc.page then return end
+      if kind == "leave" then
+        if yes then print("ts3:pc apply") else print("ts3:pc revert") end
+        return TS3PcBackNow()
+      end
+      if yes then print(kind == "apply" and "ts3:pc apply" or "ts3:pc defaults") end
+      TS3PcReload(0)
+      SetActiveControl("|ButtonOption" .. SLOTS[TS3Pc.f] .. "|ValueList", GetMasterPad())
+    end
+    print("ts3:pc later 300")
   end
   TS3PcHooks = {restoreOpt = restoreOpt, sceneName = sceneName, catRow = catRow}
 end
@@ -1166,6 +1282,11 @@ REX_HOOK_RAW(sub_82717490) {
           if (text == "ts3:pc off") {
             REXLOG_INFO("ts3 pc: closed");
           }
+        } else if (text.rfind("ts3:pcv del ", 0) == 0) {
+          const uint32_t node = uint32_t(std::strtoul(text.c_str() + 12, nullptr, 16));
+          std::lock_guard lock(g_pc_mutex);
+          g_pc_values.erase(node);
+          g_pc_values_any = !g_pc_values.empty();
         } else if (text.rfind("ts3:pcv ", 0) == 0) {
           const std::string rest = text.substr(8);
           const size_t space = rest.find(' ');
@@ -1186,6 +1307,19 @@ REX_HOOK_RAW(sub_82717490) {
           g_pc_later_at = std::chrono::steady_clock::now() +
                           std::chrono::milliseconds(std::atoi(text.c_str() + 13));
           g_pc_later_any = true;
+        } else if (text == "ts3:pc hold 1" || text == "ts3:pc hold 0") {
+          ts3::PcHold(text.back() == '1');
+        } else if (text == "ts3:pc pending") {
+          // Into the calling state now, as the pages' data (the Lua reads it next).
+          const bool pending = ts3::PcHasPending();
+          RunLua(ctx, base, L, pending ? "TS3PcPending = true" : "TS3PcPending = false");
+          REXLOG_INFO("ts3 pc: pending changes: {}", pending ? "yes" : "no");
+        } else if (text == "ts3:pc apply") {
+          ts3::PcApply();
+        } else if (text == "ts3:pc revert") {
+          ts3::PcRevert();
+        } else if (text == "ts3:pc defaults") {
+          ts3::PcRestoreDefaults();
         } else if (text.rfind("ts3:pc note ", 0) == 0) {
           REXLOG_INFO("ts3 pc: {}", text.substr(12));
         } else if (text.rfind("ts3:pc page ", 0) == 0) {
@@ -1651,6 +1785,11 @@ uint32_t PcValueText(uint8_t* base, uint32_t node) {
   std::string value;
   {
     std::lock_guard lock(g_pc_mutex);
+    // A text control's own node (the bottom bar's help, the message box's text), else a value list
+    // above the text.
+    if (auto it = g_pc_values.find(node); it != g_pc_values.end()) {
+      value = it->second;
+    }
     uint32_t up = node;
     for (int depth = 0; depth < 8 && value.empty(); ++depth) {
       if (!GuestReadable(base, up + 0x10, 4)) {
@@ -1668,15 +1807,36 @@ uint32_t PcValueText(uint8_t* base, uint32_t node) {
   if (value.empty()) {
     return 0;
   }
+  // {A} {B} {X} {Y}: the game's button pictures (its glyphs U+2123..U+2126), or the keys' names as the
+  // game's own prompts show them while the keyboard is in use (KeyPromptText; the port's copies are
+  // below 0x40000000, which it doesn't read: run pa5k).
+  const std::string& prompts = REXCVAR_GET(ts3_key_prompts);
+  const bool keys = prompts == "keyboard" || (prompts == "auto" && rex::input::KeyboardLastUsed(0));
+  std::u16string out;
+  for (size_t i = 0; i < value.size(); ++i) {
+    if (value[i] == '{' && i + 2 < value.size() && value[i + 2] == '}' &&
+        std::string_view("ABXY").contains(value[i + 1])) {
+      const uint16_t glyph = uint16_t(0x2123 + std::string_view("ABXY").find(value[i + 1]));
+      const std::string key = keys ? KeyPromptFor(glyph, false) : std::string();
+      if (key.empty()) {
+        out += char16_t(glyph);
+      } else {
+        out.append(key.begin(), key.end());
+      }
+      i += 2;
+    } else {
+      out += char16_t(static_cast<unsigned char>(value[i]));
+    }
+  }
   static std::mutex copies_mutex;
-  static std::unordered_map<std::string, uint32_t> copies;  // one guest copy per text, kept
+  static std::unordered_map<std::u16string, uint32_t> copies;  // one guest copy per text, kept
   std::lock_guard lock(copies_mutex);
-  if (auto it = copies.find(value); it != copies.end()) {
+  if (auto it = copies.find(out); it != copies.end()) {
     return it->second;
   }
-  const uint32_t guest = GuestCountedCopy(base, text, std::u16string(value.begin(), value.end()));
+  const uint32_t guest = GuestCountedCopy(base, text, out);
   if (guest && copies.size() < 4096) {
-    copies[value] = guest;
+    copies[out] = guest;
   }
   return guest;
 }
@@ -1707,7 +1867,7 @@ REX_HOOK_RAW(sub_822F6D60) {
     }
   }
   if (g_pc_values_any.load(std::memory_order_relaxed) && GuestReadable(base, node + 0x10, 0x28)) {
-    if (const uint32_t value = PcValueText(base, node)) {
+    if (uint32_t value = PcValueText(base, node)) {
       DrawTextSwapped(ctx, base, node, value);
       return;
     }

@@ -9,6 +9,9 @@ Stage A (1:1) is in progress.
 2. `a354084e` GPU: vertex fetch addresses use 29 bits, as the console's GPU
    (`gpu_vfetch_physical_address`, default true; false = old behaviour).
 3. `5d767865` Vulkan: texture exp_adjust from fetch constant word 3 (cherry-pick of Forza 3's `a3221785`).
+4. Forza 3's settings commits (branch `settings-model`), cherry-picked clean (NOTES 29): `ebdd5a58`
+   (= 645f8180, `RequestContextReset`), `5a048e1b` (= 9f207ebd, frame rate live), `1bff75b1` (= 53a5ff90,
+   the settings model's pending changes / Apply / Revert / `NeedsRestart`).
 
 Shared with the other sessions in `F:\Xbox 360 Recomps\_shared\SDK-FIXES.md`.
 
@@ -579,7 +582,8 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       rows back (a choice can change others).
     - **Live**: `screen_mode` BORDERLESS -> EXCLUSIVE -> BORDERLESS in `pcs2a` and `pcs17a` (log "PC
       SETTINGS: screen_mode = choice 2 / 1"); `sharpening` 4 -> 5 -> 4 (`pcs17a`, 060 shows 5). Rows that
-      wait for a restart say so; they become live with Forza 3's Apply / Yes-No / Restore defaults commit.
+      wait for a restart say so. Since NOTES 29 a change is held until Apply (X), and no row waits for a
+      restart.
     - **Back**: B on a page runs the row's stock back action (slide), then 0.9 s later puts the focus on
       the category and the name back (`TS3PcLater`, run by the host from the text draw; the game focuses
       and names last). Presses during that slide: Up / Down move the category, A opens it (`pcs17a`: B, DOWN
@@ -597,6 +601,37 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       there prints `ts3:settings` (overlay only with the test switch).
     - Not checked: mouse on the PC pages; a KEYBOARD AND MOUSE change in a match; controller rows on a
       real DualSense.
+
+29. **PC SETTINGS: pending changes, Apply, Restore defaults, no restarts (2026-12-19, coordinator's
+    order "settings part B"; builds `pa1`-`pa6`, proof run `pa6b`, `tests/input/pc_apply.txt`; SDK: the
+    three `settings-model` commits, cherry-picked clean).**
+    - **Held until Apply**: opening a page holds the changes (`SettingsModel::HoldChanges(true)`; the
+      KEYBOARD AND MOUSE cvars are held by the port, `topspin3_pc_settings.cpp`). A change shows on the
+      page and nothing else happens (log "resolution = choice 1 (held)").
+    - **X: Apply** (keyboard: X's key, A by default). With changes, the game's message box asks "APPLY THESE
+      SETTINGS?"; YES runs `ApplyChanges()` (applied now, saved). Without changes nothing opens (log
+      "nothing to apply"). The bottom bar shows `{X} APPLY {Y} DEFAULTS {B} BACK` in the game's button
+      pictures, or the keys' names while the keyboard is in use (`[A] APPLY [W] DEFAULTS [BACKSPACE] BACK`,
+      as the game's own prompts; `pa6k`).
+    - **B with changes**: the same question; YES applies, NO puts the old settings back (`RevertChanges()`),
+      then the page closes as before (`pa6b`: 2560 x 1440 kept after 1280 x 720 then B, NO).
+    - **Y: Restore defaults**, its own question ("RESTORE THE DEFAULT PC SETTINGS?"); YES =
+      `RestoreDefaults()` + `ApplyChanges()`, and the KEYBOARD AND MOUSE rows go to the shipped
+      `topspin3.toml`'s values (`mnk_mode` on, not the code default off: `pa2`).
+    - **The box** is EXIT GAME's (database -788260004, `PushLayer("SMessageBox")`) with type 923135837 (YES /
+      NO, NO focused first, as the game's own questions). The host draws the question over the stock text
+      (the box's `|Message` node, named by its `__Action_26`, wrapped). Answers in field -1967890647: YES
+      1303016265, NO -231863107, B 1371193412 (`pa2`, `pa3`). The box opens 250 ms after the press.
+    - **No restarts**: in game every row now applies at once (log "PC SETTINGS: rows that apply at the
+      next start: none", every `pa` run). The internal resolution is the render scale at the game's 720p
+      (`reset_gpu_context` = `RequestContextReset`): "render scale 2 applied now", then "GPU context
+      rebuilt in 2043 ms" (`pa6a`; 1737-2048 ms in `pa3`, `pa4`). The picture holds the last frame for
+      those ~2 s. Still needing a restart: nothing in these pages. The game's own 1080p mode is not offered
+      (NOTES 21), and the picture shape (`aspect_ratio`) has no row here (the game has no wide setup).
+    - Real OPTIONS afterwards: MPH, TV, YES, NORMAL, its stock bar; X and Y do nothing there (`pa6b` 094,
+      096). No access violations in `pa3`-`pa6b`; RTX 4090 in every log.
+    - Fixed on the way: EXIT GAME's question took a box's "closed" report with Value false (a box opening
+      clears the flag) as an answer; only `true` counts now (both questions).
 
 ## Test loop
 
@@ -636,6 +671,10 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
   - Fixing the focus in OPTIONS' GotFocus step (`__Action_77`) or in the back step (`__Action_110`): B
     on a value row runs neither (`pcs6a`).
   - `SetStringTableValue`: no visible change (`opts4`). An unknown MappingName empties the list (`optr1`).
+  - The questions (NOTES 29): opening the box in the press's own action: Y, B and the keyboard's keys
+    closed it at once (`pa1`). Clearing the box's "closed" flag before opening it: the change itself
+    reports "closed" (`pa3`); the menu now ignores Value false. Reading the bar text's copy with
+    `KeyPromptText`: the port's copies are below 0x40000000, which it doesn't read (`pa5k`).
   - ACHIEVEMENTS / CREDITS: re-showing the rows (visibility false then true) after OPTIONS opened (`pcs6a`);
     numbering the new nodes after the stock ones (game hangs, `of11a`).
 
