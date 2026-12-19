@@ -852,9 +852,22 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     | `offc1` | `vulkan_offline_pipelines = true` | 1818 libraries for 658 shaders, 28.0 s | 39 libraries "made while playing", 36 over 16 ms, 12.0 s in all (up to 288 ms) | 120 (13 / 6) |
     | `stockc1` | false (the port's recipe, NOTES 17) | 793 pipelines from the recipe, 0.45 s | 1 pipeline waited 4.6 ms at its first draw | 91 (10 / 1) |
     The port's own recipe already gives a cold start with one 4.6 ms pipeline wait in play. The offline path adds
-    28 s before the game and still builds pipeline libraries during play. The 39 come from 30 vertex
-    shaders (most: `3EF823BDAF8DF15C` 5, `00A0FE42E9D482A9` 3; `offc1.log` "made while playing"). Why the
-    preparation missed them: not analysed. So the switch stays off for Top Spin 3; the merge stays in, so later SDK work can be taken.
+    28 s before the game and still builds pipeline libraries during play. The 39 are 35 fragment-shader
+    (pixel) libraries, 3 fragment-output and 1 pre-rasterization (`offc1.log` "made while playing"; an
+    earlier reading here counted the vertex shader named on each line, wrongly). Why (SDK session): 35 were
+    pixel shaders drawn with mixed "centers and centroids" masks (7, 1FF, 7F, F, 3, 3F), and the offline path
+    predicted only none and all.
+    - **Second pair, SDK `offline-shaders` 75624758 (stored centroid masks, merged as `topspin3` adaa2391),
+      build `offc2`, same conditions, both run slots held (2026-12-19 10:37):**
+      | run | switch | before the game | built during play | hitch lines (>50 / >100 ms) |
+      |---|---|---|---|---|
+      | `offc2` | `vulkan_offline_pipelines = true` | 2171 libraries for 658 shaders, 9.3 s | 5 libraries, none over 16 ms (up to 4.2 ms: A8D1E41B, as the SDK session predicted, and trivial output parts) | 82 (9 / 1) |
+      | `stockc2` | false (the recipe) | 793 pipelines, 0.45 s | 1 pipeline waited 4.5 ms at its first draw | 134 (9 / 2) |
+    - So the fix works: in play the offline path is now as good as the recipe. It still adds 9 s before the
+      game against 0.45 s, so it stays off for Top Spin 3. Why 2171 libraries took 9.3 s where 1818 took
+      28.0 s in `offc1`: not known (the NVIDIA cache switch doesn't fully stop the driver's Vulkan cache, so
+      the second cold run may not have been fully cold). The hitch lines over 50 ms are mostly the game's
+      own waits (`wait_reg_mem`, "no commands") in loading, in all four runs. So the switch stays off for Top Spin 3; the merge stays in, so later SDK work can be taken.
 
 34. **OPTIONS: empty ACHIEVEMENTS / CREDITS fixed, ACHIEVEMENTS hidden (2026-12-19, night list item 2).**
     - **Cause of the empty rows (NOTES 28):**
