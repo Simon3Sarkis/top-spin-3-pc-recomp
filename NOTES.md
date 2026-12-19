@@ -394,6 +394,19 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       draw itself works and only the objects are missing. The fix is objects of their own (a copy of a stock
       copy's text objects, answered for the new keys in the pack search `sub_82811E28`), plus the bars.
       The switch stays off.
+    - Fourth look (2026-12-19 09:50, research switch `ts3_pause_rows_own`, off): objects of their own.
+      `sub_82811E28` (manager, key) returns the pack's object for CRC(key) or 0. For a new row's key
+      it now answers a copy of copy 0 / 1's object for the same node (in system heap memory; 544
+      bytes for BouttonText / ButtonA, 432 for Selector2, sized to the next object in the pack).
+      - `pown1` (build `interp3`, `pause_probe.txt`): the 8 copies are made, and the stock rows keep
+        their texts (RESUME MATCH, CAMERA TV, CAMERA FOLLOW YES, EXIT MATCH; `pause1`), unlike `pshare1`.
+        The two new rows still draw nothing.
+      - The objects start 3F800000 0 0 0 0 3F800000 (a matrix). 4 fields per object hold offsets
+        from themselves to elsewhere in the pack. `pown2` moves them so the copy points at the same data:
+        no change. So the draw needs more than the object: likely something kept per pack object
+        (an index or a built picture), not reached from the object itself.
+      - Next: find who reads the object returned by `sub_82814E10` / `sub_82811E28` for drawing (a
+        write watch on the copy), or make the rows another way (a second SInGame list).
     - The same cause emptied OPTIONS' ACHIEVEMENTS / CREDITS in the main menu (NOTES 28): fixed there by
       giving the new rows the objects of two Xbox LIVE sub-rows the PC build never shows (`ts3_pc_rows_keys`,
       NOTES 34).
@@ -767,23 +780,68 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       - menus at 32:9;
       - a real ultra-wide monitor.
 
-32. **Frame rate above 60 (coordinator's night list, item 7, 2026-12-19 06:20): not done tonight.** Asked for: a
-    fixed 60 Hz simulation step plus interpolated in-between frames, checked with a stopwatch at 60, 120, 144
-    and uncapped. What is known:
-    - The game's speed is mostly per frame (NOTES 12, 18, 23): 1.5x at 90 Hz, ~1.7x at 120, ~1.5-1.6x
-      uncapped at ~130 FPS (so part of it is real time). The players' animation steps a 1/60 constant
-      (0x820DF7CC); writing the real frame time there changed nothing (Tried and wrong, `rt1`).
-    - One function runs once per frame (`sub_82203288`, NOTES 18). It is a long chain of virtual update
-      and draw calls (more than 60 `bctrl` through object tables, read from the generated code), with no
-      single draw step that could be called again on its own.
-    - So "60 steps a second, frames in between" means: run that frame function at 60 Hz, and draw extra
-      frames from a state blended between two steps (the cameras, the players' bone palettes, the ball).
-      The draw state lives inside those calls and the GPU command stream, so there is no one place to blend
-      it. That is the engine rework NOTES 23 named, not a switch. The SDK has no frame interpolation of its
-      own (smooth-motion 47c73222: timer, variable refresh, rates that divide the display's).
-    - Stays as is: 60 Hz vblank, the console's speed; "frame rate above 60" not offered (PLAN 4b-7). Owner
-      item in MORNING.md: whether to spend a day on it (blend the camera and bone constants of two 60 Hz
-      frames when the GPU replays the second one), or leave 60.
+32. **Frame rate above 60: 120 frames a second at the game's own speed, by replaying each frame
+    (2026-12-19, night list item 7; SDK `frame_interpolation`, TS3 PC SETTINGS > PERFORMANCE > Frame rate,
+    off by default).**
+    - **Why not a higher rate.** The game steps a fixed amount per frame (NOTES 12, 18, 23): 1.5x at 90 Hz,
+      ~1.7x at 120. The players' 1/60 constant changed nothing (`rt1`). The once-a-frame function
+      (`sub_82203288`) is a chain of more than 60 virtual update / draw calls, with no draw step to call
+      again on its own. So the game keeps running at 60, and the extra frames come from the GPU side.
+    - **How (SDK, `src/graphics/command_processor.cpp`):**
+      - While on, the CP records each frame: every packet as it was in memory (indirect buffers inlined),
+        the register file at the frame's start, and every float-constant write (registers 0x4000-0x47FF),
+        with the writes before each draw counted.
+      - Each draw gets a key: its vertex / pixel shaders, index buffer address, index count and primitive
+        type. The k-th draw of a key in this frame matches the k-th in the frame before.
+      - At the frame's swap the CP replays the frame twice from its start registers:
+        - first with the matched draws' constants halfway between the two frames, then presents;
+        - then exactly, and presents again, half a guest frame (8.3 ms) after the guest's swap arrived.
+      - A draw whose constants jump (more than half their size: a cut, a new object) or are written in
+        another layout is drawn as in the frame itself. With more than 60 % of matched draws jumping (a
+        camera cut), or under 80 % matched, the frame is shown once.
+      - In a replay, fences, interrupts, waits, memory writes and the scratch writeback are skipped.
+      - The skid marks' vertices (the XPS window, NOTES 20) are rewritten between draws, so a replay at
+        the swap read only the last ones and drew dark wedges by the net (`interp1`, and `interpx` with
+        no blending). The recording now keeps the bytes each such upload read, and a replay uploads
+        those. No wedges in `interp2` / `interpx2` (`094_m02`).
+      - Presenter: told 2 outputs per frame. Frame pacing counts 120 then, and a guest output waits (up
+        to 20 ms) until the one before has been taken, so the in-between frame is never replaced unseen.
+        Before that, with a UI drawer on (the FPS counter), the two refreshes 4-6 ms apart could merge
+        into one paint.
+    - **Measured (build `interp2`, Roland Garros, `tests/input/interp_quick.txt`, 1280x720 window on the
+      144 Hz monitor, the FPS counter on for the capture):**
+      - Replay cost in play: 1195-1205 draws, 100 % matched, 28-94 drawn unblended. The blended replay
+        plus its present takes 2.6-5.1 ms, the exact one 1.7-4.0 ms (`[interp]` log lines).
+      - **The replay draws the same picture.** With `frame_interpolation_exact` (the in-between frame is
+        the frame itself), consecutive presents alternate between a 0.00-0.01 mean grey-level
+        difference (the same guest frame twice) and 0.30-0.52 (the next guest frame) (`interpx2`,
+        `present_capture_burst`, `work/burst_motion.py`).
+      - **Motion per present halved.** Blended, in play: consecutive presents differ by 0.27-0.30, two
+        apart by 0.48-0.53 (`interp2`, second burst). In the 30 FPS close-up the in-between pictures
+        alternate low / high (1.9 / 5.6, 3.2 / 6.2, 4.3 / 7.4). Nothing wrong seen in the 24 pictures.
+      - **Stopwatch: the game's speed is unchanged** (`interp_timing`, build `interp2`,
+        `set_timing.txt`, both run slots held so the PC was otherwise idle; `work/scorestrip3.py`,
+        `work/snaps/interp_strip.png` against `speed60`):
+        - At 20 s both runs show 0-0 in games and 0-15. At 240 s both show 3-1 in games at the same
+          point. At 120 s `interp_timing` shows 2-0; `speed60` shows 2 games by 160 s (the scoreboard
+          is only up between points). The 90 / 120 Hz runs of NOTES 23 were a set ahead by 140 s.
+        - The game's own frame rate is as at 60: 60 in play, 30 in close-ups (`tools/fps_by_snap.py`).
+        - Presents: 8.33 ms apart on average in 600-swap windows (120 a second) in menus and play, 16.7
+          in 30 FPS close-ups. The spread is sd 0.6-0.8 ms in menus and ~3 ms in play: the in-between
+          frame goes out once its replay is done (~4.5 ms after the guest's swap), the frame itself
+          8.3 ms after the swap. With FIFO each takes its own refresh, so the display shows them a
+          refresh apart (6.9 ms at 144 Hz, where 120 can't be even anyway). Not seen on a 120 Hz display.
+    - **A whole route** with it on (`interp_explore`, build `pown2`, `explore_match.txt`, 28 snaps:
+      main menu, setup screens, venue, close-ups, play, replays prompt): nothing wrong seen.
+    - **Display gate.** Below 100 Hz (the compositor's rate) it stays off and logs it once: at 60 Hz
+      every second present would wait for a refresh and slow the game. Not checked on a 60 Hz display.
+    - **PC SETTINGS > PERFORMANCE > Frame rate: 60 (CONSOLE) / 120 (SMOOTHED)** (`frame_interpolation`,
+      applies at once). It replaces the SDK's frame-rate row, whose rates above 60 only play fast here.
+    - Not done: the ball and players are blended like everything else (their constants), not
+      separately; replays in the swap add ~4-9 ms of GPU work per frame (fine on the RTX 4090; weaker
+      GPUs untested); half a frame (8.3 ms) more delay than at 60.
+    - Tests: `tests/input/interp_quick.txt` (match_quick with the log and two 12-present bursts). The
+      burst capture (`present_capture_burst`, SDK) needs `present_capture_interval_ms` and a UI drawer.
 
 33. **Offline shaders (SDK `offline-shaders`) merged and measured: kept off (2026-12-19, night list item 6).**
     Merge `5c87b250` (SDK-FIXES). Cold pair on the 4090, `match_quick`, empty SDK cache each, NVIDIA's cache
@@ -793,10 +851,10 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     |---|---|---|---|---|
     | `offc1` | `vulkan_offline_pipelines = true` | 1818 libraries for 658 shaders, 28.0 s | 39 libraries "made while playing", 36 over 16 ms, 12.0 s in all (up to 288 ms) | 120 (13 / 6) |
     | `stockc1` | false (the port's recipe, NOTES 17) | 793 pipelines from the recipe, 0.45 s | 1 pipeline waited 4.6 ms at its first draw | 91 (10 / 1) |
-    The port's own recipe already gives a cold start with no pipeline builds in play. The offline path adds
-    28 s before the game and still builds pipeline libraries during play. These are combinations its
-    preparation doesn't derive (vertex shaders `1AC1975D...`, `85E15464...`, `6C9D20AD...` with the UI pixel
-    shaders). So the switch stays off for Top Spin 3; the merge stays in, so later SDK work can be taken.
+    The port's own recipe already gives a cold start with one 4.6 ms pipeline wait in play. The offline path adds
+    28 s before the game and still builds pipeline libraries during play. The 39 come from 30 vertex
+    shaders (most: `3EF823BDAF8DF15C` 5, `00A0FE42E9D482A9` 3; `offc1.log` "made while playing"). Why the
+    preparation missed them: not analysed. So the switch stays off for Top Spin 3; the merge stays in, so later SDK work can be taken.
 
 34. **OPTIONS: empty ACHIEVEMENTS / CREDITS fixed, ACHIEVEMENTS hidden (2026-12-19, night list item 2).**
     - **Cause of the empty rows (NOTES 28):**
@@ -823,7 +881,15 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       - First try: the hidden row left a gap (`ach2`, `ach3`). Setting `translateY` on the control at
         activation did nothing. The layout node is `ButtonOption_8` (underscore, not the control's name),
         so the layout chunk now gives it `ButtonOption_7`'s PositioningInfo (y -131.3, from -153.3).
-        Result: run `ach4`.
+      - `ach5` (build `ach4`, `options_rows.txt`): CREDITS sits right under DEFAULT CPU LEVEL, with no
+        gap (`045_down5`). (`ach4` itself never ran: its user data folder name was taken.)
+    - **Mouse on the PC pages** (`pm4`, build `ach4`, `pc_mouse.txt`, `--ts3_menu_mouse_log=true`):
+      - Pointing at DISPLAY (window 0.40, 0.594) and clicking opens the DISPLAY page (`048_display_page`).
+      - GRAPHICS (0.40, 0.634) opens the GRAPHICS page (`055_graphics_page`).
+      - A click on TEXTURE FILTERING steps its value from GAME DEFAULT to 2X. The log has
+        `texture_filtering = choice 1 (held)`.
+      - Escape asks "APPLY THESE SETTINGS?" (`063_question`). A on NO puts it back ("changes put back").
+      - pm1 / pm2 hovered nothing on the categories page: the old test pointer (0.575) was on a row's edge.
 
 ## Test loop
 

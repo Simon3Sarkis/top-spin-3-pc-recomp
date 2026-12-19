@@ -118,7 +118,8 @@ audio recordings.
    unlimited) at the right game speed: the game's speed follows its frame rate (NOTES 12), so the
    simulation step must come from real time, proven by stopwatching serve/rally at each rate.
    Status: a 90/120 Hz video mode runs the game at 90/120 FPS but 1.5x/1.7x fast (NOTES 23): a
-   fixed step per frame. Above 60 needs a 60 Hz simulation plus interpolated frames; not started.
+   fixed step per frame. Done another way: 120 frames a second at the game's 60 by replaying each
+   frame, once blended halfway (option, off by default, 100 Hz displays and up; NOTES 32).
 5. Ask the owner to play where eyes are needed.
 6. **Round 3 (owner's additions ~19:30): settings and native input.** Shared SDK parts come from Forza 3
    (settings: pending / Apply (X) / Restore defaults / everything live) and GRAW 2 (input layer: device
@@ -142,7 +143,8 @@ audio recordings.
    the middle (NOTES 31, `aspect_ratio` / PC SETTINGS > DISPLAY > Picture shape).
 10. **Pause menu rows** (night list item 3): the draw works when the new rows are given objects; they
     still need objects of their own (NOTES 22, third look).
-11. **Frame rate above 60** (night list item 7): not started; the design is in NOTES 32.
+11. **Frame rate above 60** (night list item 7): done as an option, 120 (smoothed), game speed
+    unchanged by stopwatch (NOTES 32). Left: a look on a 120 Hz display and a weaker GPU.
 
 ## 5. Stage B: native PC port (after the gate)
 

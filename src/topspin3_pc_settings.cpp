@@ -84,6 +84,7 @@ struct CvarRow {
   const char* cvar;
   const char* label;
   std::vector<std::pair<const char*, const char*>> choices;  // {shown, cvar value}
+  const char* page = nullptr;  // a model page ("Performance"), or KEYBOARD AND MOUSE
 };
 
 const std::vector<CvarRow>& CvarRows() {
@@ -91,6 +92,10 @@ const std::vector<CvarRow>& CvarRows() {
       {"mnk_mode", "Keyboard controls", {{"Off", "false"}, {"On", "true"}}},
       {"ts3_menu_mouse", "Mouse in menus", {{"Off", "false"}, {"On", "true"}}},
       {"ts3_key_prompts", "Button pictures", {{"Device in use", "auto"}, {"Keys", "keyboard"}, {"Xbox", "pad"}, {"PlayStation", "playstation"}, {"Switch", "nintendo"}}},
+      // The game steps a fixed amount per frame (NOTES 23): above 60 it only plays fast, so instead
+      // of the SDK's frame-rate row, 60 game frames a second with an in-between frame drawn for each
+      // (NOTES 32; needs a 120 Hz or faster display).
+      {"frame_interpolation", "Frame rate", {{"60 (console)", "false"}, {"120 (smoothed)", "true"}}, "Performance"},
   };
   return rows;
 }
@@ -140,32 +145,9 @@ void SetPcSettingsModel(rex::ui::SettingsModel* model,
 std::vector<PcPage> PcPages() {
   std::vector<PcPage> pages;
   const auto rows = ModelRows();
-  for (const PageName& name : kPages) {
-    PcPage page;
-    page.title = name.title;
-    for (const auto& row : rows) {
-      if (row.page != name.model || row.choices.empty()) {
-        continue;
-      }
-      PcRow r;
-      r.key = row.key;
-      r.label = ForGame(LabelFor(row));
-      for (const std::string& c : row.choices) {
-        r.choices.push_back(ForGame(c));
-      }
-      r.index = std::clamp(row.index, 0, int(r.choices.size()) - 1);
-      r.restart = row.restart;
-      page.rows.push_back(std::move(r));
-    }
-    if (!page.rows.empty()) {
-      pages.push_back(std::move(page));
-    }
-  }
-  PcPage keys;
-  keys.title = kKeysTitle;
-  for (const CvarRow& c : CvarRows()) {
+  auto add_cvar_row = [](PcPage& page, const CvarRow& c) {
     if (!rex::cvar::GetFlagInfo(c.cvar)) {
-      continue;
+      return;
     }
     PcRow r;
     r.key = c.cvar;
@@ -183,7 +165,40 @@ std::vector<PcPage> PcPages() {
         r.index = int(i);
       }
     }
-    keys.rows.push_back(std::move(r));
+    page.rows.push_back(std::move(r));
+  };
+  for (const PageName& name : kPages) {
+    PcPage page;
+    page.title = name.title;
+    for (const auto& row : rows) {
+      if (row.page != name.model || row.choices.empty() || row.key == "frame_rate") {
+        continue;
+      }
+      PcRow r;
+      r.key = row.key;
+      r.label = ForGame(LabelFor(row));
+      for (const std::string& c : row.choices) {
+        r.choices.push_back(ForGame(c));
+      }
+      r.index = std::clamp(row.index, 0, int(r.choices.size()) - 1);
+      r.restart = row.restart;
+      page.rows.push_back(std::move(r));
+    }
+    for (const CvarRow& c : CvarRows()) {
+      if (c.page && std::string_view(c.page) == name.model) {
+        add_cvar_row(page, c);
+      }
+    }
+    if (!page.rows.empty()) {
+      pages.push_back(std::move(page));
+    }
+  }
+  PcPage keys;
+  keys.title = kKeysTitle;
+  for (const CvarRow& c : CvarRows()) {
+    if (!c.page) {
+      add_cvar_row(keys, c);
+    }
   }
   if (!keys.rows.empty()) {
     pages.push_back(std::move(keys));
