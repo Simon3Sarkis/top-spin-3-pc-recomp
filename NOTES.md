@@ -471,8 +471,8 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
       on this 2560x1440 display; later start, title, borderless 2560x1440, shortcuts, faked driver ->
       update window -> match as in entry 24. The scripted play run had 180 frames over 36 ms, all "no
       commands" (the game's own thread late) from the menus on, against 8 in entry 24's run: GRAW's runs
-      at the same time are the likely cause, not checked yet (to do: the same run with `mnk_mode` on and
-      off on a quiet PC). Folder install (the project's extracted game/ -> work/inst4): caution line shown
+      at the same time are the likely cause. Checked 20:37-20:41 on a quiet PC (run lock, no other game
+      running), build `kb1`, `match_quick`: `mnk_mode` on 11 frames over 36 ms, off 10, so not the keyboard. Folder install (the project's extracted game/ -> work/inst4): caution line shown
       (`inst4/00_choose`), 96 files copied, 5 s.
     - **Keyboard and mouse** (config/topspin3.runtime.toml, switch `mnk_mode`, on): the SDK's keyboard pad
       into player 1 next to any controller. Layout from Top Spin 2 PC (S safe/flat, D topspin, A slice, W
