@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <vector>
 
 namespace rex::ui {
 class Window;
@@ -20,6 +21,13 @@ bool SaveGameIcon(const uint8_t* base, const std::filesystem::path& user_data_ro
 
 // A multi-size .ico (16..256 px, for the shortcuts) from the saved title image. False on failure.
 bool WriteShortcutIcon(const std::filesystem::path& png_path, const std::filesystem::path& ico_path);
+
+// A multi-size .ico from a PNG's bytes. False on failure.
+bool WriteIconFromPng(const std::vector<uint8_t>& png, const std::filesystem::path& ico_path);
+
+// The title image (a PNG) from a default.xex file as it is on the disc (decrypted and unpacked here, no
+// game run). Empty if not found.
+std::vector<uint8_t> TitleImageFromXex(const std::vector<uint8_t>& xex);
 
 // Shows the saved icon on the window and the taskbar. Call on the UI thread.
 void ApplyGameIcon(rex::ui::Window* window, const std::filesystem::path& user_data_root);

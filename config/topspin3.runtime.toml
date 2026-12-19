@@ -37,3 +37,33 @@ show_fps_counter = false
 
 # Controllers through SDL (Xbox and other pads); same as FIFA Street 3.
 input_backend = "sdl"
+
+# Keyboard play (owner's native-PC ask, 2026-12-18; off = the console's controller only: mnk_mode = false).
+# The SDK's keyboard pad goes into player 1 next to any controller. Layout from Top Spin 2 PC (2006): shot
+# keys under the left hand (S safe/flat, D topspin, A slice, W lob, Q the shot modifier), the arrow keys to
+# move. Top Spin 3's own buttons (its tutorial text): three shot buttons flat / lift / slice, a lob button,
+# the two risk-shot triggers (accuracy, power), the left stick to move and aim, the right stick for stick
+# shots. Every key can be changed in the player's topspin3.user.toml (keybind_*).
+mnk_mode = true
+keybind_a = 'S,Return,Space,LMB'       # flat shot (A); menus: select (also left click)
+keybind_b = 'D,Backspace,RMB'          # topspin / lift shot (B); menus: back (also right click)
+keybind_x = 'A'                        # slice (X)
+keybind_y = 'W'                        # lob (Y)
+keybind_left_trigger = 'Q'             # accuracy risk shot (LT)
+keybind_right_trigger = 'E'            # power risk shot (RT)
+keybind_left_shoulder = 'Z'
+keybind_right_shoulder = 'C'
+keybind_lstick_up = 'Up'               # move and aim
+keybind_lstick_down = 'Down'
+keybind_lstick_left = 'Left'
+keybind_lstick_right = 'Right'
+keybind_lstick_press = 'F'
+keybind_rstick_up = 'I,Numpad8'        # stick shots (right stick)
+keybind_rstick_down = 'K,Numpad2'
+keybind_rstick_left = 'J,Numpad4'
+keybind_rstick_right = 'L,Numpad6'
+keybind_rstick_press = 'O,Numpad5'
+keybind_dpad_up = 'Shift+Up,WheelUp'   # menus: the mouse wheel moves through lists
+keybind_dpad_down = 'Shift+Down,WheelDown'
+keybind_back = 'Tab'
+keybind_start = 'Escape'               # pause

@@ -448,6 +448,49 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
       (the compile took 0.5 s because the driver had these pipelines), the window icon on the
       installed copy (set from `userdata\topspin3_icon.png` as before, not looked at).
 
+25. **Installer details and keyboard / mouse (owner's additions ~19:30, round 3; builds `setup_src`,
+    `kb1` = SDK d1bf389d).**
+    - **SDK d18569e9 (native setup, for every game):** `Options::disc_icon` / `Options::icon` put the
+      game's icon on the setup window (title bar, taskbar, and left of the name in the window); a slot
+      takes an extracted folder (Browse accepts its default.xex; `DiscImageBytes` / `ExtractDiscImage`
+      copy a folder); `DiscCheck::note` shows an accepted disc with a caution line. Settings overlay:
+      `frame_rate_recommended` (default 60) labels that rate "60 FPS (Recommended)".
+    - **Game side:** the icon comes from the picked disc's own default.xex, read without running the
+      game (`TitleImageFromXex`: retail-key AES, the XEX's LZX blocks, then the same XDBF title-image
+      search as before). Disc check wording: the tested dump "Ready ... version 0.0.0.1, the version this
+      port was made from"; another dump or a folder with that same game program is accepted with a
+      "not tested" caution; another version: "This isn't Top Spin 3 version 0.0.0.1 (USA, Europe), the
+      version this port was made from (this one is x.x.x.x). It can't be installed."; another game: "This
+      isn't Top Spin 3 ... It can't be installed." The install writes `draw_resolution_scale_x/y` into
+      the new `topspin3.user.toml` from the primary display's height: ceil(h / 720 - 0.15), 1..4
+      (800 -> 1x, 1080 -> 2x, 1440 -> 2x, 1600 -> 3x, 2160 -> 3x, 2880 -> 4x). Play on the Done page starts
+      the installed game (entry 24).
+    - **Measured** (20:08-20:12, run lock held; GRAW ran its own tests at the same time without the lock,
+      its logs `mrg1` / `mrg120u` written 20:11 / 20:12): ISO install into work/inst3 in 20 s, window
+      with the game's icon and "Ready" (`inst3/setup/00_choose`); user.toml `draw_resolution_scale_x = 2`
+      on this 2560x1440 display; later start, title, borderless 2560x1440, shortcuts, faked driver ->
+      update window -> match as in entry 24. The scripted play run had 180 frames over 36 ms, all "no
+      commands" (the game's own thread late) from the menus on, against 8 in entry 24's run: GRAW's runs
+      at the same time are the likely cause, not checked yet (to do: the same run with `mnk_mode` on and
+      off on a quiet PC). Folder install (the project's extracted game/ -> work/inst4): caution line shown
+      (`inst4/00_choose`), 96 files copied, 5 s.
+    - **Keyboard and mouse** (config/topspin3.runtime.toml, switch `mnk_mode`, on): the SDK's keyboard pad
+      into player 1 next to any controller. Layout from Top Spin 2 PC (S safe/flat, D topspin, A slice, W
+      lob, Q modifier; arrows to move) on Top Spin 3's own buttons (its tutorial text: flat / lift /
+      slice, lob, accuracy and power risk-shot triggers, left stick move and aim, right stick stick
+      shots): S = A (flat), D = B (topspin), A = X (slice), W = Y (lob), Q = LT (accuracy), E = RT (power),
+      arrows = left stick, I/J/K/L or numpad 8/4/2/6 = right stick, Z / C = LB / RB, Escape = START, Tab =
+      BACK; menus also Return / Space / left click = A, Backspace / right click = B, mouse wheel = d-pad
+      up / down. SDK d1bf389d: wheel notches and side buttons as keys, and an input-script `key` command
+      for tests. Test `kb1` (`tests/input/keyboard_match.txt`, keys only): Escape passed the title,
+      Return went through every menu into the live match, Escape opened the PAUSE MENU (`105_resumed`).
+      The arrow / D presses fell during the point's end cut-scene: movement and swing not shown yet.
+    - **Not done yet:** the mouse pointer picking the game's own menu items (hover selects; the plan: the
+      rows' screen rectangles from their RUI nodes, and the template's OnActivate, which moves the focus,
+      NOTES 22); Escape as "back" in menus (it is START, which pauses in a match); keyboard prompts in the
+      game's prompt style (its button glyphs are characters in its own font: U+2123-2125 the three shot
+      buttons, U+2126 lob, U+212E / U+212F the triggers, U+214B / U+214C the sticks).
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).

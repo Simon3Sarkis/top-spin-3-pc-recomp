@@ -76,7 +76,7 @@ rex::ui::LauncherDialog::GameCheck CheckXex(const std::vector<uint8_t>& xex) {
   }
   const std::string sha1 = Sha1Hex(xex);
   if (xex.size() == kXexSize && sha1 == kXexSha1) {
-    return {true, "Ready: Top Spin 3 (USA, Europe), the disc this port was made and tested with."};
+    return {true, "Ready: Top Spin 3 (USA, Europe) version 0.0.0.1, the version this port was made from."};
   }
   uint32_t title_id, version;
   ReadExecutionInfo(xex, title_id, version);
@@ -85,15 +85,15 @@ rex::ui::LauncherDialog::GameCheck CheckXex(const std::vector<uint8_t>& xex) {
               "SHA-1 {}",
               title_id, version, xex.size(), sha1);
   if (title_id != kTitleId) {
-    return {false, fmt::format("This isn't Top Spin 3 (title {:08X}). Select your Top Spin 3 disc "
-                               "image.",
+    return {false, fmt::format("This isn't Top Spin 3 (title {:08X}). It can't be installed. Select "
+                               "your Top Spin 3 disc image or game folder.",
                                title_id)};
   }
-  return {false,
-          fmt::format("This Top Spin 3 disc (version {:08X}) isn't supported yet: only the USA / "
-                      "Europe disc has been checked. Its code may differ from the one this port "
-                      "was made from.",
-                      version)};
+  // Xbox 360 version words: major 4 bits, minor 4, build 16, revision 8.
+  return {false, fmt::format("This isn't Top Spin 3 version 0.0.0.1 (USA, Europe), the version this port "
+                             "was made from (this one is {}.{}.{}.{}). It can't be installed: the port's "
+                             "code is made from that one version's program.",
+                             version >> 28, (version >> 24) & 15, (version >> 8) & 0xFFFF, version & 0xFF)};
 }
 
 }  // namespace
@@ -128,45 +128,56 @@ std::filesystem::path FindGame(const std::filesystem::path& exe_dir) {
   return isos.empty() ? std::filesystem::path() : isos.front();
 }
 
-rex::ui::LauncherDialog::GameCheck CheckGame(const std::filesystem::path& path) {
+std::vector<uint8_t> ReadGameXex(const std::filesystem::path& path, std::string* error) {
   std::error_code ec;
-  if (path.empty() || !std::filesystem::exists(path, ec)) {
-    return {false,
-            "The game can't be found. Select your Top Spin 3 disc image (.iso) or extracted game "
-            "folder."};
-  }
   std::vector<uint8_t> xex;
+  if (path.empty() || !std::filesystem::exists(path, ec)) {
+    *error = "The game can't be found. Select your Top Spin 3 disc image (.iso) or extracted game folder.";
+    return {};
+  }
   if (std::filesystem::is_directory(path, ec)) {
     const auto xex_path = path / "default.xex";
     FILE* f = rex::filesystem::OpenFile(xex_path, "rb");
     if (!f) {
-      return {false,
-              "This folder has no default.xex. Select the folder the game was extracted to, or "
-              "the disc image."};
+      *error = "This folder has no default.xex. Select the folder the game was extracted to, or the disc image.";
+      return {};
     }
     xex.resize(size_t(std::filesystem::file_size(xex_path, ec)));
     xex.resize(std::fread(xex.data(), 1, xex.size(), f));
     std::fclose(f);
-    return CheckXex(xex);
+    return xex;
   }
   rex::filesystem::DiscImageDevice device("\\Device\\LauncherCheck", path);
   if (!device.Initialize()) {
-    return {false, "This file isn't an Xbox 360 game disc image."};
+    *error = "This file isn't an Xbox 360 game disc image.";
+    return {};
   }
   rex::filesystem::Entry* entry = device.ResolvePath("default.xex");
   if (!entry) {
-    return {false, "This disc image has no Xbox 360 game executable."};
+    *error = "This disc image has no Xbox 360 game executable.";
+    return {};
   }
   rex::filesystem::File* file = nullptr;
   if (XFAILED(entry->Open(0x80000000 /* GENERIC_READ */, &file)) || !file) {
-    return {false, "This disc image couldn't be read."};
+    *error = "This disc image couldn't be read.";
+    return {};
   }
   xex.resize(entry->size());
   size_t read = 0;
   const bool ok = !XFAILED(file->ReadSync(std::span<uint8_t>(xex), 0, &read)) && read == xex.size();
   file->Destroy();
   if (!ok) {
-    return {false, "This disc image couldn't be read."};
+    *error = "This disc image couldn't be read.";
+    return {};
+  }
+  return xex;
+}
+
+rex::ui::LauncherDialog::GameCheck CheckGame(const std::filesystem::path& path) {
+  std::string error;
+  const std::vector<uint8_t> xex = ReadGameXex(path, &error);
+  if (xex.empty()) {
+    return {false, error.empty() ? std::string("The game's program couldn't be read.") : error};
   }
   return CheckXex(xex);
 }

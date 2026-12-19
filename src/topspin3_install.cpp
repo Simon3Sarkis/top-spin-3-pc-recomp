@@ -18,6 +18,8 @@
 
 #include "topspin3_install.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -124,6 +126,80 @@ std::string ReadGpuFile(const fs::path& dir) {
   return line;
 }
 
+// The disc check as the window shows it: refused (another game or version), ready (the tested dump), or
+// ready with a "not tested" note (another dump or an extracted folder with the same game program).
+setup::DiscCheck CheckForSetup(const fs::path& p) {
+  const auto check = CheckGame(p);
+  if (!check.ok) {
+    return {false, check.message};
+  }
+  std::error_code ec;
+  if (fs::is_directory(p, ec)) {
+    return {true,
+            "An extracted game folder. Its game program is Top Spin 3 version 0.0.0.1, the version this port was "
+            "made from, so it should work; folders aren't tested.",
+            true};
+  }
+  if (fs::file_size(p, ec) != kDiscSize) {
+    return {true,
+            "Not the recommended dump. Its game program is Top Spin 3 version 0.0.0.1, the version this port was "
+            "made from, so it should work; this dump isn't tested.",
+            true};
+  }
+  return {true, check.message};
+}
+
+// The game's title image from the picked disc's default.xex, as an .ico for the setup window.
+fs::path DiscIcon(const fs::path& disc) {
+  std::string error;
+  const std::vector<uint8_t> png = TitleImageFromXex(ReadGameXex(disc, &error));
+  std::error_code ec;
+  const fs::path ico = fs::temp_directory_path(ec) / "topspin3_setup.ico";
+  if (png.empty() || ec || !WriteIconFromPng(png, ico)) {
+    REXLOG_WARN("Setup: no title image in the disc's default.xex");
+    return {};
+  }
+  return ico;
+}
+
+// The internal resolution that matches the display: the exact multiple of 720 lines, else the next one
+// above it (drawn larger and scaled down); a display up to ~10% taller than a step stays on it (Steam
+// Deck 800 -> 1x, 1080 -> 2x, 1440 -> 2x, 1600 -> 3x, 2160 -> 3x, 2880 -> 4x).
+int ScaleForDisplay(int height) {
+  return std::clamp(int(std::ceil(double(height) / 720.0 - 0.15)), 1, 4);
+}
+
+// First install: the player's settings start with the internal resolution that matches their display
+// (the console's 720p is the shipped default). Kept if they already set it.
+void WriteDisplayDefaults(const fs::path& install) {
+  const fs::path file = install / "topspin3.user.toml";
+  std::string text;
+  if (FILE* f = rex::filesystem::OpenFile(file, "rb")) {
+    char buffer[4096];
+    size_t n;
+    while ((n = fread(buffer, 1, sizeof(buffer), f)) > 0) {
+      text.append(buffer, n);
+    }
+    fclose(f);
+  }
+  if (text.find("draw_resolution_scale_x") != std::string::npos) {
+    return;
+  }
+  DEVMODEW mode{};
+  mode.dmSize = sizeof(mode);
+  if (!EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &mode) || !mode.dmPelsHeight) {
+    return;
+  }
+  const int scale = ScaleForDisplay(int(mode.dmPelsHeight));
+  if (FILE* f = rex::filesystem::OpenFile(file, "ab")) {
+    fprintf(f, "%sdraw_resolution_scale_x = %d\ndraw_resolution_scale_y = %d\n",
+            text.empty() || text.back() == '\n' ? "" : "\n", scale, scale);
+    fclose(f);
+  }
+  REXLOG_INFO("Setup: display {}x{} at {} Hz -> internal resolution {}x ({}x{})", mode.dmPelsWidth,
+              mode.dmPelsHeight, mode.dmDisplayFrequency, scale, 1280 * scale, 720 * scale);
+}
+
 fs::path InstalledCache(const fs::path& install) {
   return install / "userdata" / "cache";
 }
@@ -171,7 +247,7 @@ std::vector<setup::Step> MakeSteps(const setup::Choices& c, const fs::path& exe_
   const fs::path disc = c.discs[0];
   steps.push_back({"Checking the disc", 0.05, [=](setup::StepContext& ctx) {
                      ctx.Detail(rex::path_to_utf8(disc.filename()));
-                     const auto check = CheckGame(disc);
+                     const auto check = CheckForSetup(disc);
                      ctx.Progress(1.0);
                      return check.ok ? std::string() : check.message;
                    }});
@@ -192,6 +268,7 @@ std::vector<setup::Step> MakeSteps(const setup::Choices& c, const fs::path& exe_
                      if (!fs::exists(exe, ec)) {
                        return std::string("The program (topspin3.exe) isn't in the install folder.");
                      }
+                     WriteDisplayDefaults(install);
                      // Saves, settings, shaders and logs stay in the install folder (one folder to keep or
                      // delete).
                      if (!fs::exists(install / "portable.txt", ec)) {
@@ -260,6 +337,7 @@ bool RunShaderUpdate(const fs::path& exe_dir, const char* intro) {
   update.run_at_once = true;
   update.play_when_done = true;
   update.preset.install_dir = exe_dir;
+  update.icon = exe_dir / kIcon;
   update.make_steps = [exe_dir](const setup::Choices&) { return std::vector<setup::Step>{ShaderStep(exe_dir)}; };
   const setup::Outcome outcome = setup::Run(update, nullptr);
   return outcome != setup::Outcome::kClosed;
@@ -301,12 +379,13 @@ bool RunSetup(const fs::path& exe_dir, const fs::path& cache_root, bool scripted
 
   setup::Options options;
   options.game_name = kGameName;
-  options.intro = "Installs the game from your own disc image. The disc image is only read.";
-  options.discs.push_back({"Disc image", kDiscName, kDiscSize, kDiscSha1, false, ""});
-  options.check_disc = [](size_t, const fs::path& p) {
-    const auto check = CheckGame(p);
-    return setup::DiscCheck{check.ok, check.message};
-  };
+  options.intro = "Installs the game from your own disc image or game folder. It is only read.";
+  options.discs.push_back({"Disc image or game folder", kDiscName, kDiscSize, kDiscSha1, false, ""});
+  options.check_disc = [](size_t, const fs::path& p) { return CheckForSetup(p); };
+  options.disc_icon = [](size_t, const fs::path& p) { return DiscIcon(p); };
+  if (marker > 0) {
+    options.icon = exe_dir / kIcon;
+  }
   options.space_needed = [](const setup::Choices& c) {
     uint64_t bytes = uint64_t(1024) << 20;  // shaders, saves, logs
     if (!c.discs.empty() && !c.discs[0].empty()) {

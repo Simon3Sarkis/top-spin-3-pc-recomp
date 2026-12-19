@@ -15,6 +15,7 @@
 #include <rex/filesystem.h>
 #include <rex/logging.h>
 #include <rex/platform.h>
+#include <rex/system/lzx.h>
 #include <rex/ui/window_sdl.h>
 #if REX_PLATFORM_WIN32
 #include <rex/ui/native_setup.h>
@@ -33,6 +34,16 @@
 #pragma clang diagnostic pop
 #endif
 
+// AES for the disc's default.xex (as the SDK's xex_module.cpp).
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Weverything"
+#endif
+#include "../third_party/rexglue-sdk/thirdparty/crypto/rijndael-alg-fst.c"
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
+
 namespace ts3 {
 
 namespace {
@@ -46,8 +57,8 @@ uint32_t Be32(const uint8_t* p) {
 
 // XDBF: 'XDBF', version, table size, used entries, free table size, used free entries; then
 // entries {u16 namespace, u64 id, u32 offset, u32 size}, the free table (8 bytes each), the data.
-std::vector<uint8_t> FindTitleImage(const uint8_t* image) {
-  for (uint32_t at = 0; at + 24 <= kImageSize; at += 4) {
+std::vector<uint8_t> FindTitleImage(const uint8_t* image, size_t image_size = kImageSize) {
+  for (size_t at = 0; at + 24 <= image_size; at += 4) {
     const uint8_t* d = image + at;
     if (std::memcmp(d, "XDBF", 4)) {
       continue;
@@ -63,7 +74,7 @@ std::vector<uint8_t> FindTitleImage(const uint8_t* image) {
       const uint64_t id = uint64_t(Be32(e + 2)) << 32 | Be32(e + 6);
       const uint32_t offset = Be32(e + 10), size = Be32(e + 14);
       if (ns == 2 && id == 0x8000 && size >= 8 && size < 1u << 20 &&
-          at + data_start + offset + size <= kImageSize &&
+          at + data_start + offset + size <= image_size &&
           !std::memcmp(d + data_start + offset, "\x89PNG", 4)) {
         const uint8_t* png = d + data_start + offset;
         return {png, png + size};
@@ -83,7 +94,102 @@ bool WriteFile(const std::filesystem::path& path, const void* data, size_t size)
   return ok;
 }
 
+// The XEX2 image (decrypted with the retail key, unpacked): what the console loads at 0x82000000.
+// Empty if this XEX is laid out in a way this doesn't read.
+std::vector<uint8_t> XexImage(const std::vector<uint8_t>& xex) {
+  static const uint8_t kRetailKey[16] = {0x20, 0xB1, 0x85, 0xA5, 0x9D, 0x28, 0xFD, 0xC3,
+                                         0x40, 0x58, 0x3F, 0xBB, 0x08, 0x96, 0xBF, 0x91};
+  if (xex.size() < 24 || std::memcmp(xex.data(), "XEX2", 4)) {
+    return {};
+  }
+  const uint8_t* d = xex.data();
+  const uint32_t header_size = Be32(d + 8), security = Be32(d + 16), count = Be32(d + 20);
+  uint32_t format = 0;
+  for (uint32_t i = 0; i < count && 24 + size_t(i) * 8 + 8 <= xex.size(); ++i) {
+    if (Be32(d + 24 + i * 8) == 0x000003FF) {
+      format = Be32(d + 24 + i * 8 + 4);
+    }
+  }
+  if (!format || format + 8 > xex.size() || security + 0x160 > xex.size() || header_size >= xex.size()) {
+    return {};
+  }
+  const uint32_t info_size = Be32(d + format);
+  const uint16_t encryption = uint16_t(d[format + 4] << 8 | d[format + 5]);
+  const uint16_t compression = uint16_t(d[format + 6] << 8 | d[format + 7]);
+  const uint32_t image_size = Be32(d + security + 4);
+  if (image_size == 0 || image_size > (64u << 20) || format + info_size > xex.size()) {
+    return {};
+  }
+  std::vector<uint8_t> data(d + header_size, d + xex.size());
+  if (encryption == 1) {
+    uint32_t rk[4 * (MAXNR + 1)];
+    uint8_t session[16];
+    int nr = rijndaelKeySetupDec(rk, kRetailKey, 128);
+    rijndaelDecrypt(rk, nr, d + security + 0x150, session);
+    nr = rijndaelKeySetupDec(rk, session, 128);
+    uint8_t iv[16] = {}, block[16];
+    for (size_t at = 0; at + 16 <= data.size(); at += 16) {
+      std::memcpy(block, &data[at], 16);
+      rijndaelDecrypt(rk, nr, block, &data[at]);
+      for (int i = 0; i < 16; ++i) {
+        data[at + i] ^= iv[i];
+      }
+      std::memcpy(iv, block, 16);
+    }
+  } else if (encryption != 0) {
+    return {};
+  }
+  std::vector<uint8_t> image(image_size, 0);
+  if (compression == 1) {  // basic: (data, zeros) blocks
+    size_t from = 0, to = 0;
+    for (uint32_t at = format + 8; at + 8 <= format + info_size; at += 8) {
+      const uint32_t size = Be32(d + at), zeros = Be32(d + at + 4);
+      if (from + size > data.size() || to + size > image.size()) {
+        return {};
+      }
+      std::memcpy(&image[to], &data[from], size);
+      from += size;
+      to += size + zeros;
+    }
+    return image;
+  }
+  if (compression != 2) {
+    return {};
+  }
+  // normal: blocks of [next block size, next block hash, chunks of [size BE16, bytes]...], then LZX.
+  const uint32_t window = Be32(d + format + 8);
+  uint32_t block_size = Be32(d + format + 12);
+  std::vector<uint8_t> packed;
+  size_t at = 0;
+  while (block_size && at + block_size <= data.size()) {
+    const size_t next = at + block_size;
+    const uint32_t next_size = Be32(&data[at]);
+    size_t p = at + 24;
+    while (p + 2 <= next) {
+      const size_t chunk = size_t(data[p]) << 8 | data[p + 1];
+      p += 2;
+      if (!chunk || p + chunk > next) {
+        break;
+      }
+      packed.insert(packed.end(), data.begin() + p, data.begin() + p + chunk);
+      p += chunk;
+    }
+    at = next;
+    block_size = next_size;
+  }
+  if (packed.empty() ||
+      lzx_decompress(packed.data(), packed.size(), image.data(), image.size(), window, nullptr, 0) != 0) {
+    return {};
+  }
+  return image;
+}
+
 }  // namespace
+
+std::vector<uint8_t> TitleImageFromXex(const std::vector<uint8_t>& xex) {
+  const std::vector<uint8_t> image = XexImage(xex);
+  return image.empty() ? std::vector<uint8_t>() : FindTitleImage(image.data(), image.size());
+}
 
 std::filesystem::path IconPath(const std::filesystem::path& user_data_root, const char* extension) {
   return user_data_root / (std::string("topspin3_icon") + extension);
@@ -138,8 +244,11 @@ std::vector<uint8_t> ReadAll(const std::filesystem::path& path) {
 }  // namespace
 
 bool WriteShortcutIcon(const std::filesystem::path& png_path, const std::filesystem::path& ico_path) {
+  return WriteIconFromPng(ReadAll(png_path), ico_path);
+}
+
+bool WriteIconFromPng(const std::vector<uint8_t>& png, const std::filesystem::path& ico_path) {
 #if REX_PLATFORM_WIN32
-  const std::vector<uint8_t> png = ReadAll(png_path);
   int w = 0, h = 0, n = 0;
   stbi_uc* pixels =
       png.empty() ? nullptr : stbi_load_from_memory(png.data(), int(png.size()), &w, &h, &n, 4);
@@ -152,7 +261,7 @@ bool WriteShortcutIcon(const std::filesystem::path& png_path, const std::filesys
   REXLOG_INFO("ts3: shortcut icon {} ({}x{} title image)", ok ? "made" : "not made", w, h);
   return ok;
 #else
-  (void)png_path;
+  (void)png;
   (void)ico_path;
   return false;
 #endif

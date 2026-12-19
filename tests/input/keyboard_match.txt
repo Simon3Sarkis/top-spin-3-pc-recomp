@@ -1,0 +1,51 @@
+# Keyboard only (mnk_mode, the shipped layout): match_quick with keys instead of the pad. Escape = START,
+# Return = A in the menus; in the match the arrows move, D serves (topspin), Escape pauses.
+0 log boot
+5000 key Escape 150
+8000 key Escape 150
+11000 key Escape 150
+14000 key Escape 150
+17000 key Escape 150
+20000 key Escape 150
+23000 key Escape 150
+26000 key Escape 150
+29000 key Escape 150
+32000 key Escape 150
+36000 snap 036_menu
+36100 key Return 150
+40000 snap 040_mode
+40100 key Return 150
+44000 snap 044_assign
+44100 key Return 150
+48000 snap 048_positions
+48100 key Return 150
+52000 snap 052_player1
+52100 key Return 150
+56000 snap 056_player1b
+56100 key Return 150
+60000 snap 060_player2
+60100 key Return 150
+64000 snap 064_player2b
+64100 key Return 150
+68000 snap 068_court
+68100 key Return 150
+72000 snap 072_after_court
+72100 key Return 150
+76000 snap 076_x1
+76100 key Return 150
+80000 snap 080_x2
+80100 key Return 150
+84000 snap 084_m00
+84100 key Return 150
+89000 snap 089_m01
+89100 key Return 150
+94000 snap 094_m02
++1000 key Right 1500
++1600 snap 097_moved_right
++400 key D 700
++1500 snap 099_served
++2000 key Escape 150
++1500 snap 103_paused
++500 key Escape 150
++1500 snap 105_resumed
++500 quit
