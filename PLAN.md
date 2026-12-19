@@ -125,12 +125,15 @@ audio recordings.
    (settings: pending / Apply (X) / Restore defaults / everything live) and GRAW 2 (input layer: device
    switching, prompt sets, controllers, paddles): cherry-pick when they land (SDK-FIXES.md). Top Spin 3's
    own side:
-   - Keyboard layout: done (NOTES 25, `mnk_mode` on, Top Spin 2 PC keys). To check: a rally by keyboard;
-     keyboard on vs off frame check on a quiet PC.
-   - Mouse in menus: done for the main menu, popups and option pages (NOTES 26, `ts3_menu_mouse`). To
-     check: pause menu, player / court pickers, message boxes.
-   - Keyboard prompts: done (NOTES 27, `ts3_key_prompts` auto). To check: switching back with a real pad,
-     the tutorials, Escape closing the pause menu, a missed P press after the serve.
+   - Keyboard layout: done (NOTES 25, `mnk_mode` on, Top Spin 2 PC keys). A rally by keyboard: checked
+     (NOTES 35, `plan6a`). To check: keyboard on vs off frame check on a quiet PC.
+   - Mouse in menus: done for the main menu, popups, option pages and the pause menu (NOTES 26, 35).
+     Message boxes: click = Enter (OK), right click = Backspace (CANCEL). Not done: the player and venue
+     pickers (carousels, no focus mark to follow; keys and pad pick).
+   - Keyboard prompts: done (NOTES 27, `ts3_key_prompts` auto). Checked: Escape opens and closes the pause
+     menu; the missed P after the serve is the game ignoring START there (a pad START too, NOTES 35).
+     Escape on a message box = CANCEL (NOTES 35). To check: switching back with a real pad, the
+     tutorials (need a career save path).
 7. **Performance overlay (owner 2026-12-19), the game's side:** done (NOTES 30). SDK perf-overlay taken;
    Top Spin 3's HUD areas, top-left corner, scoreboard theme and the game's Enigmatic_22 font from
    `Core.arc`; Off / Basic / Advanced in PC SETTINGS > DISPLAY. OPTIONS > ACHIEVEMENTS hidden
@@ -141,10 +144,12 @@ audio recordings.
    at start and still builds 39 libraries during play.
 9. **Ultra-wide** (night list item 9): Hor+ camera, sides filled, the match HUD at the edges, menus in
    the middle (NOTES 31, `aspect_ratio` / PC SETTINGS > DISPLAY > Picture shape).
-10. **Pause menu rows** (night list item 3): the draw works when the new rows are given objects; they
-    still need objects of their own (NOTES 22, third look).
+10. **Pause menu rows** (night list item 3): not shown. Only the pack's own objects draw (NOTES 22, fifth
+    look); copies, relocated copies and copies added to the pack's table (stops the game) all fail.
+    Next: borrow objects of a row the pause menu never shows.
 11. **Frame rate above 60** (night list item 7): done as an option, 120 (smoothed), game speed
-    unchanged by stopwatch (NOTES 32). Left: a look on a 120 Hz display and a weaker GPU.
+    unchanged by stopwatch (NOTES 32). Overlay, HUD and menus checked at 16:9 and 21:9. Open: one court
+    fly-over at 21:9 shows a cyan band and thin lines (NOTES 32). Left: a 120 Hz display, a weaker GPU.
 
 ## 5. Stage B: native PC port (after the gate)
 

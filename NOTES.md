@@ -407,6 +407,27 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
         (an index or a built picture), not reached from the object itself.
       - Next: find who reads the object returned by `sub_82814E10` / `sub_82811E28` for drawing (a
         write watch on the copy), or make the rows another way (a second SInGame list).
+      - `pown3` (build `pown3`, 2026-12-19 11:28): copies taken at the stock object's first lookup,
+        before the game claims it (0 "no first-lookup copy" warnings). Stock rows fine, new rows absent:
+        the claim was not it.
+    - Fifth look (2026-12-19 12:00, research switch `ts3_pause_rows_swap`, off; build `esc1`, run
+      `pswap1`): the other way round. Stock copies 0 / 1 get the heap copies and the new rows 4 / 5 get
+      the pack's own objects (16 swaps logged). `pause1`: rows 1-2 (RESUME MATCH, CAMERA) lose their
+      texts (the TV value stays), and **PC SETTINGS and EXIT GAME draw**, with "SETTING" (the template's
+      value text) in the value column, at rows 5 and 6, under the panel (it stays 4 rows tall, no white
+      bars). So a pack object draws wherever it is used, and a copy outside the pack never does: the draw
+      goes through the pack (its entry table or the 36-byte records at pack+24), not through the object
+      the lookup hands out.
+    - Sixth look (12:14, research switch `ts3_pause_rows_table`, off; build `esc3`, run `ptab1`): the
+      copies added to the entry table. The table (59 entries) moves to heap memory with room for more
+      (entries are offsets from themselves) and the 8 copies become entries 59-66 with their sources' types
+      (ED7E778D, 142F399B). 1.5 s later the game reads guest 0x40FD6C74 and stops (access violations in
+      sub_823653D0 / sub_82379940, no pause picture). So the table's place or length is assumed elsewhere
+      (pack+24's records, or offsets from the pack). **Tried and wrong**: kept off.
+    - Where it stands: the two rows work (focus, popups, quit) and draw only with pack objects, which the
+      stock rows need themselves. Left to try: give the new rows the pack objects of a template copy the
+      pause menu never shows (as `ts3_pc_rows_keys` did for OPTIONS, NOTES 34), or build a pack with the
+      rows baked in (the game's own pack format, from `Core.arc`).
     - The same cause emptied OPTIONS' ACHIEVEMENTS / CREDITS in the main menu (NOTES 28): fixed there by
       giving the new rows the objects of two Xbox LIVE sub-rows the PC build never shows (`ts3_pc_rows_keys`,
       NOTES 34).
@@ -840,6 +861,23 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     - Not done: the ball and players are blended like everything else (their constants), not
       separately; replays in the swap add ~4-9 ms of GPU work per frame (fine on the RTX 4090; weaker
       GPUs untested); half a frame (8.3 ms) more delay than at 60.
+    - **Overlay, HUD and menus with it on (2026-12-19 11:38, build `pown3`, runs `iov169` 2560x1440 16:9
+      fullscreen and `iov219` 1680x720 21:9 windowed; `--show_fps_counter_detail=1`, a present captured
+      every 6 s, 17 each):** the overlay (top left), menus (SELECT MODE, PLAYER SELECTION with its
+      footer), the HUD (score box, P1 marker, CPU1 tag) and the replay banner draw as at 60, in place at
+      both shapes; no doubled or torn HUD and no stray triangles in the 34 pictures. The counter reads
+      120 FPS / 8.3 ms in menus at both; in play the captured moments read 60-120 (the capture itself is a
+      2560x1440 write in that paint, so these are not timing; `interp_timing` is). In `iov169`, 29 of 30
+      logged frames were 100% matched, 0 jumped.
+    - **Open fault: a court fly-over at 21:9** (runs `iov219`, `iwipe2`, 1680x720 windowed). In one random
+      intro shot (the FedEx side, the game at 30 FPS there), 18 of 88 consecutive presents (`iwipe2`,
+      `present_b0043`-`b0073`) show a cyan band across the picture, a split where the lower part shows
+      another place, long thin yellow lines from the top left, and a cyan quad by the net. They come in both
+      kinds of present (in-between and exact). Not seen at 16:9 (`iov169`, 17 pictures, sparse) nor in
+      `iwipe1` / `iwipe3` (other shots: the shot and the weather are random, so `iwipe3` with interpolation
+      off is no comparison). Tried: a key drawn a different number of times kept unblended
+      (`work/sdk_pairing_guard.diff`, build `esc3`): no change in `iwipe2`, taken back out. Next: the
+      same shot with interpolation off (a fixed weather / shot), then the replay's render-target state.
     - Tests: `tests/input/interp_quick.txt` (match_quick with the log and two 12-present bursts). The
       burst capture (`present_capture_burst`, SDK) needs `present_capture_interval_ms` and a UI drawer.
 
@@ -903,6 +941,39 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
         `texture_filtering = choice 1 (held)`.
       - Escape asks "APPLY THESE SETTINGS?" (`063_question`). A on NO puts it back ("changes put back").
       - pm1 / pm2 hovered nothing on the categories page: the old test pointer (0.575) was on a row's edge.
+
+35. **PLAN 6 checks: keyboard and mouse in the match (2026-12-19, coordinator's list).** Build `pown3`, keys and
+    mouse only (`tests/input/plan6_checks.txt`, `--ts3_menu_mouse_log`), run `plan6a`:
+    - **Pause menu by mouse: works.** Hover CAMERA moves the focus (`142_hover_camera`); a click steps it
+      TV -> TV CLOSE (`144_click_camera`); a click on EXIT MATCH opens the game's warning box
+      (`146` / `148_exit_box`).
+    - **Player and venue pickers: the mouse does nothing.** A hover over another player (`051_hover_player`)
+      or venue (`067_hover_venue`) leaves the focus. The pointer code follows the game's row menus (their
+      focus glyph); the pickers are carousels without one. Keys and pad pick as before.
+    - **Message box by mouse:** the warning box ("[ENTER] OK [BACKSPACE] CANCEL") has no rows. A left click
+      there is the A key (OK), a right click B (CANCEL), as bound.
+    - **Escape on that box did nothing** (`152_box_escape`, `154`): Escape is B only while a row list is shown,
+      START elsewhere. First fix (build `esc1`: no list, a B prompt and no START prompt anywhere in the
+      frame) did nothing in `plan6b` (`119_box_escape`, `121`): the dimmed pause menu behind the box keeps
+      its "START RESUME" footer. Second (build `esc3`): one text with a B prompt and no START prompt
+      (the box's "A OK  B CANCEL" footer): seen (`plan6c`, "a B prompt without START"), still nothing, as
+      the dimmed pause menu's focus mark still counts as a list with a START prompt. Third (build
+      `esc4`): such a text makes Escape B even with a list shown (it appears only on the mode popup, the
+      player picker's footer and this box, never in the pause menu or in play, `plan6c` log). **Works**
+      (`plan6d`): Escape on the box goes back to the pause menu (`119_box_escape`), Escape again resumes
+      (`121_escape_again`).
+    - **A rally by keyboard:** arrows and D / S / A / W shots once a second for 16 s. The point lasted the
+      whole stretch, with P1 hitting (`r02`-`r11`: serve, the ball over the net, P1's follow-through); the
+      CPU won it (0-15 -> 0-30).
+    - **P 2 s after the serve: missed again** (`103_p_after_serve`, fourth run), while Escape 2 s later
+      paused (`105_escape`). The bindings are right (P is START only, `keybind_start = 'Escape,P'`). Run
+      `plan6b` (build `esc1`): a **pad** START at the same moment, 2 s after the serve, is ignored too
+      (`100_pad_start_after_serve`, `103_later`: no pause), and Escape 3.5 s later pauses (`105_escape1`).
+      So the game itself takes no START at that moment (pad or key alike); the keys are not at fault.
+      Nothing changed (to compare on the console: is START ignored right after a serve?).
+    - **Escape closing the pause menu: works** (`plan6b`: Escape pauses `105_escape1`, Escape closes
+      `108_escape2`, Escape pauses again `111_escape3`). Down x3 + Enter opens the EXIT MATCH box (`117_box`).
+    - **The tutorials' prompts:** not run tonight (Top Spin School needs a career save path, `tour_school.txt`).
 
 ## Test loop
 

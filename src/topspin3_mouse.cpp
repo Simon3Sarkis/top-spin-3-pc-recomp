@@ -9,7 +9,8 @@
 //     is there (the game moves, animates and sounds as with a pad);
 //   - left click on a row -> the same, then A; right click -> B (a binding in the config);
 //   - Escape -> B while a list is shown (back), START otherwise (pause in a match) and on screens that
-//     prompt START (the pause menu's RESUME: Escape closes it again);
+//     prompt START (the pause menu's RESUME: Escape closes it again); also B wherever a text prompts B
+//     and not START (a message box's CANCEL, also over the pause menu);
 //   - wheel -> d-pad up / down (bindings in the config).
 // Needs the SDK keyboard driver (mnk_mode); nothing changes when the switch is off.
 
@@ -224,6 +225,7 @@ void Loop() {
   float last_px = -1, last_py = -1;
   bool taken = false;
   bool escape_taken = false;
+  int64_t back_prompt_seen = -100000;  // a B prompt and no START prompt drawn (a box's CANCEL)
   ListView list;                // the last list seen
   int64_t list_seen = -100000;
   uint64_t list_frame = 0, last_frame = 0;
@@ -286,6 +288,16 @@ void Loop() {
       } else {
         stable_frames = 0;
       }
+      // A box's footer: one text with a B prompt and no START prompt (the dimmed pause menu behind it
+      // keeps its "START RESUME" footer, run plan6b).
+      const bool back = std::any_of(texts.begin(), texts.end(),
+                                    [](const DrawnText& t) { return t.back_prompt && !t.start_prompt; });
+      if (back) {
+        if (REXCVAR_GET(ts3_menu_mouse_log) && now - back_prompt_seen > 1000) {
+          REXLOG_INFO("ts3 mouse: a B prompt without START on screen");
+        }
+        back_prompt_seen = now;
+      }
       if (REXCVAR_GET(ts3_menu_mouse_log)) {
         std::string glyphs;
         for (size_t i = 0; i < texts.size(); ++i) {
@@ -310,7 +322,10 @@ void Loop() {
     const bool take = has_list || (taken && (lmb || esc));
     // Escape is back in a row menu, but stays START where the screen prompts START (the pause menu's
     // RESUME), so Escape opens and closes the pause menu; a held Escape keeps its role until let go.
-    const bool take_escape = esc ? escape_taken : (has_list && !list.start_prompt);
+    // A text prompting B and not START (a box's CANCEL, a popup's or picker's BACK; never the pause
+    // menu's footer or play, run plan6c): Escape is B, also over the dimmed pause menu behind a box.
+    const bool back_box = now - back_prompt_seen < 500;
+    const bool take_escape = esc ? escape_taken : ((has_list && !list.start_prompt) || back_box);
     if (take != taken) {
       mnk::TakeKey("LMB", take);
       taken = take;
@@ -326,6 +341,9 @@ void Loop() {
       list = {};
       click_pending = false;
       target = -1;
+      if (esc_edge && escape_taken) {
+        press(X_INPUT_GAMEPAD_B, now);  // a box's CANCEL
+      }
       continue;
     }
 

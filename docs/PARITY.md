@@ -43,12 +43,14 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | PC menus | PC SETTINGS + EXIT GAME in the main menu (`ts3_pc_menu_rows`, on; off = console) | works; OPTIONS' rows all keep their text (`ts3_pc_rows_keys`); ACHIEVEMENTS hidden (`ts3_hide_achievements`; console: shown) | `rows5`..`rows12`, `ach1` (NOTES 28, 34) |
 | PC menus | PC SETTINGS pages drawn by the game (its rows, slide, arrows, bar) | 6 pages, live changes, back and forth | `pcs17a` (NOTES 28) |
 | PC menus | PC SETTINGS Apply / leave / Restore defaults in the game's YES / NO box | held until X + YES; B asks, NO reverts; Y restores; no restart rows (render scale: ~2 s frozen picture while the GPU state is rebuilt) | `pa6b`, `pa6k` (NOTES 29) |
-| PC menus | The same two rows in the pause menu | work but not drawn yet | `pause4`, `pausel1` |
+| PC menus | The same two rows in the pause menu | work but not drawn yet; only pack objects draw (swap test), table entries stop the game | `pause4`, `pausel1`, `pswap1`, `ptab1` (NOTES 22) |
 | Shaders | Cold start, whole tour: shaders built during play | 0 in 11 chunks; 0 held frames | `xps_*` (NOTES 17) |
 | Frame rate | Uncapped game speed | ~1.6x fast; console rate (vsync 60) stays the default | `basefree`, `rtfree`, `speed60` |
 | Frame rate | 120 (smoothed), `frame_interpolation` (option, off; 100 Hz displays and up): each frame replayed blended, then as is | 120 presents a second; same score at 20 s / 240 s as `speed60`; exact replay identical (0.00 diff), motion per present halved; no wedges | `interp_timing`, `interpx2`, `interp2` (NOTES 32) |
 | Input | Keyboard play (`mnk_mode`, on): Top Spin 2 PC keys on the console's buttons | menus to match and pause by keys | `kb1`, `fin3_keys` (NOTES 25) |
-| Input | Mouse in the game's menus (`ts3_menu_mouse`, on; off = pad-only as on the console) | hover moves the focus, click picks, Escape back | `mouse4`, `fin3_mouse` (NOTES 26) |
+| Input | Mouse in the game's menus (`ts3_menu_mouse`, on; off = pad-only as on the console) | hover moves the focus, click picks, Escape back; pause menu too; not the player / venue pickers | `mouse4`, `fin3_mouse`, `plan6a` (NOTES 26, 35) |
+| Input | Escape on a message box (CANCEL) and in the pause menu (open / close) | works; START 2 s after a serve is ignored by the game (pad too) | `plan6b`, `plan6d` (NOTES 35) |
+| Frame rate | 120 (smoothed) with the overlay, at 16:9 and 21:9 | overlay, HUD, menus right; one 21:9 fly-over shot shows a cyan band and thin lines (open) | `iov169`, `iov219`, `iwipe2` (NOTES 32) |
 | Input | Key names in the game's prompts while the keyboard is in use (`ts3_key_prompts` auto; pad = console) | footers and pause menu | `kp7`, `fin2_keys` (NOTES 27) |
 | Display | Internal resolution set from the display on install (console: 720p) | 1440p -> 2x | `inst3` (NOTES 25) |
 | Display | Picture shape (`aspect_ratio`, 16:9 = console): 21:9 / 32:9 Hor+, the 2D layer kept in shape, sides filled | court and crowd wider, scoreboard and markers in shape, match HUD at the edges, menus centred | `wide2`, `wide3`, `wide329` (NOTES 31) |

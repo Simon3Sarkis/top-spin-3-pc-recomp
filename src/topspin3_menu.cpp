@@ -1548,6 +1548,12 @@ int MainMenuButtonKey(int made) {
 // objects (shared with RESUME and the next row) to see whether a row with objects draws at all.
 REXCVAR_DEFINE_BOOL(ts3_pause_rows_share, false, "Top Spin 3/Debug",
                     "Research: the pause menu's new rows use stock copies 0 / 1's baked text");
+REXCVAR_DEFINE_BOOL(ts3_pause_rows_table, false, "Top Spin 3/Debug",
+                    "Research (with ts3_pause_rows_own): the copies are added to the pack's entry table (a "
+                    "longer table in heap memory), to see whether the draw walks that table (NOTES 22)");
+REXCVAR_DEFINE_BOOL(ts3_pause_rows_swap, false, "Top Spin 3/Debug",
+                    "Research (with ts3_pause_rows_own): the stock rows get the copies and the new rows the "
+                    "pack's own objects, to see whether a pack object's address is what draws");
 REXCVAR_DEFINE_BOOL(ts3_pause_rows_own, false, "Top Spin 3/Debug",
                     "Research: the pause menu's new rows get copies of stock copies 0 / 1's baked text "
                     "objects (their own, made in guest memory)");
@@ -1608,11 +1614,64 @@ REX_HOOK_RAW(sub_82814E10) {
 // rows' texts then have objects of their own instead of driving the stock rows' (NOTES 22).
 std::mutex g_clone_mutex;
 std::map<std::string, uint32_t> g_clones;
+// Copies 0 / 1's objects as the pack has them, taken at their first lookup (before the caller
+// claims them: a copy taken later carries the stock row's claim and draws nothing, `pown1`).
+std::map<std::string, std::vector<uint8_t>> g_pristine;
+std::map<std::string, uint32_t> g_stock_object;  // ts3_pause_rows_swap: copies 0 / 1's pack objects
+uint32_t g_clones_pack = 0;
+uint32_t g_pack_end = 0;    // the pack's end before any entry was added (ts3_pause_rows_table)
+uint32_t g_new_table = 0, g_new_capacity = 0;
+
+// ts3_pause_rows_table: add `object` to the pack's entry table as an entry of `type`. The first time,
+// the table moves to heap memory with room for more (entries are offsets from themselves).
+void AddPackEntry(uint8_t* base, uint32_t pack, uint32_t object, uint32_t type) {
+  const uint32_t table = pack + REX_LOAD_U32(pack);
+  const uint32_t count = REX_LOAD_U32(pack + 4);
+  if (table != g_new_table) {
+    const uint32_t capacity = count + 64;
+    const uint32_t fresh = rex::system::kernel_memory()->SystemHeapAlloc(capacity * 8, 0x80);
+    if (!fresh) {
+      return;
+    }
+    for (uint32_t i = 0; i < count; ++i) {
+      const uint32_t old_entry = table + i * 8, new_entry = fresh + i * 8;
+      REX_STORE_U32(new_entry, old_entry + REX_LOAD_U32(old_entry) - new_entry);
+      REX_STORE_U32(new_entry + 4, REX_LOAD_U32(old_entry + 4));
+    }
+    REX_STORE_U32(pack, fresh - pack);
+    g_new_table = fresh;
+    g_new_capacity = capacity;
+    REXLOG_INFO("ts3 pause rows (table): {} entries moved {:08X} -> {:08X}", count, table, fresh);
+  }
+  if (count >= g_new_capacity) {
+    return;
+  }
+  const uint32_t entry = g_new_table + count * 8;
+  REX_STORE_U32(entry, object - entry);
+  REX_STORE_U32(entry + 4, type);
+  REX_STORE_U32(pack + 4, count + 1);
+  REXLOG_INFO("ts3 pause rows (table): entry {} = {:08X} type {:08X}", count, object, type);
+}
+
+uint32_t PackEntryType(uint8_t* base, uint32_t pack, uint32_t object) {
+  const uint32_t table = pack + REX_LOAD_U32(pack);
+  const uint32_t count = REX_LOAD_U32(pack + 4);
+  for (uint32_t i = 0; i < count && i < 100000; ++i) {
+    const uint32_t entry = table + i * 8;
+    if (entry + REX_LOAD_U32(entry) == object) {
+      return REX_LOAD_U32(entry + 4);
+    }
+  }
+  return 0xFFFFFFFF;
+}
 
 // The end of the pack's last object (for relocating copies).
 uint32_t PackEnd(uint8_t* base, uint32_t pack) {
   const uint32_t table = pack + REX_LOAD_U32(pack);
   const uint32_t count = REX_LOAD_U32(pack + 4);
+  if (g_pack_end && table == g_new_table) {
+    return g_pack_end;
+  }
   uint32_t end = table + count * 8;
   for (uint32_t i = 0; i < count && i < 100000; ++i) {
     const uint32_t entry = table + i * 8;
@@ -1628,7 +1687,7 @@ uint32_t PackObjectSize(uint8_t* base, uint32_t pack, uint32_t object) {
   for (uint32_t i = 0; i < count && i < 100000; ++i) {
     const uint32_t entry = table + i * 8;
     const uint32_t at = entry + REX_LOAD_U32(entry);
-    if (at > object && (!next || at < next)) {
+    if (at > object && at - object < 0x100000 && (!next || at < next)) {
       next = at;
     }
   }
@@ -1638,7 +1697,7 @@ uint32_t PackObjectSize(uint8_t* base, uint32_t pack, uint32_t object) {
 REX_HOOK_RAW(sub_82811E28) {
   const uint32_t manager = ctx.r3.u32, key_at = ctx.r4.u32;
   __imp__sub_82811E28(ctx, base);
-  if (ctx.r3.u32 || !REXCVAR_GET(ts3_pause_rows_own)) {
+  if (!REXCVAR_GET(ts3_pause_rows_own)) {
     return;
   }
   const uint32_t pack = REX_LOAD_U32(manager + 0x488);
@@ -1648,6 +1707,46 @@ REX_HOOK_RAW(sub_82811E28) {
   const std::string key = GuestString(base, key_at, 96);
   if (key.rfind("TIGSettingButton_", 0) != 0) {
     return;
+  }
+  {
+    std::lock_guard lock(g_clone_mutex);
+    if (g_clones_pack != pack) {  // a new match: a new pack
+      g_clones_pack = pack;
+      g_pack_end = 0;
+      g_new_table = 0;
+      g_clones.clear();
+      g_pristine.clear();
+      g_stock_object.clear();
+    }
+    if (ctx.r3.u32) {
+      // A stock object: keep it as the pack has it, the first time it is asked for.
+      if (!g_pristine.count(key)) {
+        const uint32_t size = PackObjectSize(base, pack, ctx.r3.u32);
+        if (size && size <= 0x10000) {
+          g_pristine[key].assign(base + ctx.r3.u32, base + ctx.r3.u32 + size);
+        }
+      }
+      const size_t u = key.find('_', 17);
+      const int n = std::atoi(key.c_str() + 17);
+      const int per = u != std::string::npos && key.compare(u, std::string::npos, "_BouttonText") == 0 ? 2 : 1;
+      if (REXCVAR_GET(ts3_pause_rows_swap) && u != std::string::npos && n < 2 * per && g_pristine.count(key)) {
+        // The stock row gets a copy; the pack object is kept for the new row.
+        if (auto it = g_clones.find(key); it != g_clones.end()) {
+          ctx.r3.u64 = it->second;
+          return;
+        }
+        const auto& bytes = g_pristine[key];
+        const uint32_t clone = rex::system::kernel_memory()->SystemHeapAlloc(uint32_t(bytes.size()), 0x80);
+        if (clone) {
+          std::memcpy(base + clone, bytes.data(), bytes.size());
+          g_stock_object[key] = ctx.r3.u32;
+          g_clones[key] = clone;
+          REXLOG_INFO("ts3 pause rows (swap): stock '{}' gets a copy {:08X} of {:08X}", key, clone, ctx.r3.u32);
+          ctx.r3.u64 = clone;
+        }
+      }
+      return;
+    }
   }
   const size_t under = key.find('_', 17);
   if (under == std::string::npos) {
@@ -1667,6 +1766,15 @@ REX_HOOK_RAW(sub_82811E28) {
   }
   // The stock object: the same call for the source key, in a scratch string on the guest stack.
   const std::string source = fmt::format("TIGSettingButton_{}{}", n - 4 * per_copy, key.substr(under));
+  if (REXCVAR_GET(ts3_pause_rows_swap)) {
+    std::lock_guard lock(g_clone_mutex);
+    if (auto it = g_stock_object.find(source); it != g_stock_object.end()) {
+      REXLOG_INFO("ts3 pause rows (swap): new '{}' gets the pack object {:08X} of '{}'", key, it->second, source);
+      g_clones[key] = it->second;
+      ctx.r3.u64 = it->second;
+      return;
+    }
+  }
   const uint32_t scratch = ctx.r1.u32 - 0x400;
   for (size_t i = 0; i <= source.size(); ++i) {
     REX_STORE_U8(scratch + uint32_t(i), i < source.size() ? uint8_t(source[i]) : 0);
@@ -1689,10 +1797,22 @@ REX_HOOK_RAW(sub_82811E28) {
     ctx.r3.u64 = 0;
     return;
   }
-  std::memcpy(base + clone, base + object, size);
+  {
+    std::lock_guard lock(g_clone_mutex);
+    auto it = g_pristine.find(source);
+    if (it != g_pristine.end() && it->second.size() == size) {
+      std::memcpy(base + clone, it->second.data(), size);
+    } else {
+      std::memcpy(base + clone, base + object, size);
+      REXLOG_WARN("ts3 pause rows: no first-lookup copy of '{}'; copying it as it is now", source);
+    }
+  }
   // Relocate: a field holding an offset from itself to elsewhere in the pack keeps pointing there; a
   // field holding the address of a place in the object points into the copy.
   const uint32_t pack_end = PackEnd(base, pack);
+  if (!g_pack_end) {
+    g_pack_end = pack_end;
+  }
   uint32_t relative = 0, absolute = 0;
   for (uint32_t at = 0; at + 4 <= size; at += 4) {
     const uint32_t v = REX_LOAD_U32(object + at);
@@ -1715,6 +1835,9 @@ REX_HOOK_RAW(sub_82811E28) {
   {
     std::lock_guard lock(g_clone_mutex);
     g_clones[key] = clone;
+    if (REXCVAR_GET(ts3_pause_rows_table)) {
+      AddPackEntry(base, pack, clone, PackEntryType(base, pack, object));
+    }
   }
   ctx.r3.u64 = clone;
 }
@@ -1819,8 +1942,10 @@ void ReportTextDraw(uint8_t* base, uint32_t node, uint32_t context) {
     t.first_char = c0;
     if (const uint32_t length = GuestReadable(base, text - 12, 4) ? REX_LOAD_U32(text - 12) : 0;
         length >= 2 && length < 256 && GuestReadable(base, text, length * 2)) {
-      for (uint32_t i = 0; i < length && !t.start_prompt; ++i) {
-        t.start_prompt = REX_LOAD_U16(text + i * 2) == 0x212B;
+      for (uint32_t i = 0; i < length; ++i) {
+        const uint16_t c = REX_LOAD_U16(text + i * 2);
+        t.start_prompt = t.start_prompt || c == 0x212B;
+        t.back_prompt = t.back_prompt || c == 0x2124;
       }
     }
   }

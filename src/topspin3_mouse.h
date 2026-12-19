@@ -14,6 +14,7 @@ struct DrawnText {
   bool a_button = false;                 // that glyph marks the focus: A (U+2123) or left/right (U+214D)
   uint16_t first_char = 0;
   bool start_prompt = false;             // a prompt with the START glyph (U+212B), e.g. the pause menu's RESUME
+  bool back_prompt = false;              // a prompt with the B glyph (U+2124), e.g. a box's CANCEL
   std::vector<uint32_t> ancestors;       // parent node, its parent, ...
 };
 

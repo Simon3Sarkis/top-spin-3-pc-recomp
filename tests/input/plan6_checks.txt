@@ -1,0 +1,109 @@
+# PLAN 6 checks, keys and mouse only (mnk_mode, ts3_menu_mouse): pickers by mouse (hover), P 2 s after the serve,
+# Escape closing the pause menu, a keyboard rally (D / S / A shots every second, arrows), the pause menu by mouse
+# (hover, click a value, EXIT MATCH) and its YES / NO box by mouse.
+0 log boot
+5000 key P 150
+8000 key P 150
+11000 key P 150
+14000 key P 150
+17000 key P 150
+20000 key P 150
+23000 key P 150
+26000 key P 150
+29000 key P 150
+32000 key P 150
+36000 snap 036_menu
+36100 key Return 150
+40000 snap 040_mode
+40100 key Return 150
+44000 snap 044_assign
+44100 key Return 150
+48000 snap 048_positions
+48100 key Return 150
+50000 set ts3_menu_mouse_log true
+50500 pointer 0.25 0.45
+51900 snap 051_hover_player
+52000 snap 052_player1
+52100 key Return 150
+56000 snap 056_player1b
+56100 key Return 150
+60000 snap 060_player2
+60100 key Return 150
+64000 snap 064_player2b
+64100 key Return 150
+66500 pointer 0.33 0.84
+67900 snap 067_hover_venue
+68000 snap 068_court
+68100 key Return 150
+72000 snap 072_after_court
+72100 key Return 150
+76000 snap 076_x1
+76100 key Return 150
+80000 snap 080_x2
+80100 key Return 150
+84000 snap 084_m00
+84100 key Return 150
+89000 snap 089_m01
+89100 key Return 150
+94000 snap 094_m02
++1000 key Right 1500
++1600 snap 097_moved
++400 key D 700
++2000 key P 150
++1500 snap 103_p_after_serve
++500 key Escape 150
++1500 snap 105_escape
++300 key Right 400
++300 key D 300
++300 key Left 400
++300 key S 300
++300 key Right 400
++300 key D 300
++100 snap r02
++300 key Left 400
++300 key A 300
++300 key Right 400
++300 key D 300
++300 key Left 400
++300 key S 300
++100 snap r05
++300 key Right 400
++300 key D 300
++300 key Left 400
++300 key W 300
++300 key Right 400
++300 key D 300
++100 snap r08
++300 key Left 400
++300 key S 300
++300 key Right 400
++300 key D 300
++300 key Left 400
++300 key A 300
++100 snap r11
++300 key Right 400
++300 key D 300
++300 key Left 400
++300 key S 300
++300 key Right 400
++300 key D 300
++100 snap r14
++300 key Left 400
++300 key D 300
++1500 key P 150
++1500 snap 140_paused
++300 pointer 0.40 0.522
++1500 snap 142_hover_camera
++200 key LMB 100
++1500 snap 144_click_camera
++300 pointer 0.40 0.619
++1500 snap 146_hover_exit
++200 key LMB 100
++2000 snap 148_exit_box
++300 pointer 0.50 0.60
++1500 snap 150_box_hover
++300 key Escape 150
++1500 snap 152_box_escape
++300 key Escape 150
++1500 snap 154_pause_escape
++500 quit
