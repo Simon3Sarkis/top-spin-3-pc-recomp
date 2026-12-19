@@ -18,6 +18,9 @@ std::filesystem::path IconPath(const std::filesystem::path& user_data_root, cons
 // and writes both files when they're missing. Base: guest memory; the image is at 0x82000000.
 bool SaveGameIcon(const uint8_t* base, const std::filesystem::path& user_data_root);
 
+// A multi-size .ico (16..256 px, for the shortcuts) from the saved title image. False on failure.
+bool WriteShortcutIcon(const std::filesystem::path& png_path, const std::filesystem::path& ico_path);
+
 // Shows the saved icon on the window and the taskbar. Call on the UI thread.
 void ApplyGameIcon(rex::ui::Window* window, const std::filesystem::path& user_data_root);
 

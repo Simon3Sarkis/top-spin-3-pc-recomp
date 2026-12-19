@@ -14,7 +14,11 @@
 
 #include <rex/filesystem.h>
 #include <rex/logging.h>
+#include <rex/platform.h>
 #include <rex/ui/window_sdl.h>
+#if REX_PLATFORM_WIN32
+#include <rex/ui/native_setup.h>
+#endif
 
 #define STB_IMAGE_STATIC
 #define STB_IMAGE_IMPLEMENTATION
@@ -119,6 +123,39 @@ bool SaveGameIcon(const uint8_t* base, const std::filesystem::path& user_data_ro
   REXLOG_INFO("ts3: game icon {} ({}x{}) from the player's default.xex", ok ? "saved" : "not saved",
               w, h);
   return ok;
+}
+
+namespace {
+std::vector<uint8_t> ReadAll(const std::filesystem::path& path) {
+  std::vector<uint8_t> data;
+  if (FILE* f = rex::filesystem::OpenFile(path, "rb")) {
+    data.resize(1u << 20);
+    data.resize(std::fread(data.data(), 1, data.size(), f));
+    std::fclose(f);
+  }
+  return data;
+}
+}  // namespace
+
+bool WriteShortcutIcon(const std::filesystem::path& png_path, const std::filesystem::path& ico_path) {
+#if REX_PLATFORM_WIN32
+  const std::vector<uint8_t> png = ReadAll(png_path);
+  int w = 0, h = 0, n = 0;
+  stbi_uc* pixels =
+      png.empty() ? nullptr : stbi_load_from_memory(png.data(), int(png.size()), &w, &h, &n, 4);
+  if (!pixels) {
+    return false;
+  }
+  const std::vector<uint8_t> rgba(pixels, pixels + size_t(w) * h * 4);
+  stbi_image_free(pixels);
+  const bool ok = rex::ui::setup::WriteIcon(rgba, w, h, ico_path);
+  REXLOG_INFO("ts3: shortcut icon {} ({}x{} title image)", ok ? "made" : "not made", w, h);
+  return ok;
+#else
+  (void)png_path;
+  (void)ico_path;
+  return false;
+#endif
 }
 
 void ApplyGameIcon(rex::ui::Window* window, const std::filesystem::path& user_data_root) {

@@ -1,8 +1,8 @@
 // topspin3 - setup: where the game is, the player's settings file, and the disc check.
 //
-// The player picks their Top Spin 3 disc image once; it is read in place (no extraction). The
-// choice and the settings go to topspin3.user.toml next to the exe. Releases would ship
-// topspin3.toml only, so a new version unpacked over an old one keeps the player's file.
+// The setup window (topspin3_install) checks the player's disc image with CheckGame and extracts it
+// into game\ next to the installed exe. The settings go to topspin3.user.toml next to the exe.
+// Releases would ship topspin3.toml only, so a new version unpacked over an old one keeps the player's file.
 // Based on FIFA Street 3's launcher; the difference: other discs are refused, not just warned
 // about, as config/supported-discs.json says ("Other images are refused until checked").
 
@@ -27,10 +27,6 @@
 #include <rex/system/xtypes.h>
 
 #include "../third_party/rexglue-sdk/thirdparty/crypto/TinySHA1.hpp"
-
-REXCVAR_DEFINE_BOOL(launcher, true, "Top Spin 3",
-                    "Show the setup window (game disc image, shader preparation, settings) before "
-                    "the game starts. Set to false after the first setup; scripted runs skip it.");
 
 namespace ts3 {
 

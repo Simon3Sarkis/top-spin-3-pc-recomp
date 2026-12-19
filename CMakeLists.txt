@@ -28,6 +28,7 @@ endif()
 set(TS3_SOURCES
     src/main.cpp
     src/topspin3_icon.cpp
+    src/topspin3_install.cpp
     src/topspin3_launcher.cpp
     src/topspin3_probe.cpp
     src/topspin3_menu.cpp
