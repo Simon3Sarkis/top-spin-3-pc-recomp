@@ -31,10 +31,17 @@ native Windows program, built with a fork of the
 - Shaders are ready ahead of time, with no builds during play. A new graphics driver redoes them at
   start.
 - The internal resolution goes up to 4x (3x is 4K) without seams.
-- The keyboard plays the game. The mouse picks items in the game's own menus. While you use them, the
-  game's prompts name your keys. Controllers beyond Xbox wait for the shared input layer.
-- It runs at the console's 60 FPS. Uncapped, the game runs too fast. PC SETTINGS and EXIT GAME in the
-  main menu are behind a switch; the pause-menu copies aren't drawn yet.
+- The keyboard plays the game. The mouse picks items in the game's own menus, the pause menu and the
+  player and venue pickers. While you use them, the game's prompts name your keys, in the menus, the
+  career and Top Spin School (the few pad buttons that are pictures in the game's art stay).
+  Controllers beyond Xbox wait for the shared input layer.
+- It runs at the console's 60 FPS. "120 (smoothed)" in PC SETTINGS draws an in-between frame (game
+  speed unchanged); uncapped, the game runs too fast.
+- Ultra-wide (21:9) and a performance overlay are options.
+- PC SETTINGS and EXIT GAME are in the main menu. In the pause menu they are behind a switch: they
+  work, but the panel has no white bars for them (the game's art has one per stock row).
+- Final check (cold cache, boot to a match, defaults, 16:9 and 21:9): no shader builds in play; the
+  only long frames are the game's own loading (NOTES 37).
 
 Details are in [PLAN.md](PLAN.md), [NOTES.md](NOTES.md) and [docs/PARITY.md](docs/PARITY.md).
 

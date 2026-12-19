@@ -1079,6 +1079,19 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     - Left as they are: the venue load at 72 s and the menu changes are the game's own work (the guest submits
       nothing / waits on itself). To compare: how long the console's venue load hitches there.
 
+37. **Final check, cold, boot to match, every setting at its default (2026-12-19 18:46, owner's finish list
+    item 4; build `final1` = main 003c7ba, SDK c8760109; both slots; `tests/input/cold_match.txt`; each run
+    on its own empty cache, the driver's cache off).** `final169`: defaults (borderless 16:9). `final219`:
+    the same at 21:9 windowed 1680x720. Both reach the match and play its 60 s to the end (snaps p100-p160).
+    - Shaders: 0 builds or translations of 5 ms or more, 0 held frames, in both (as `hcold1`).
+    - Frames over 33 ms: 413 / 437 in 25 / 24 of 80 two-second windows: the game's 30 FPS scenes (as
+      `hcold1`, 415 in 24). Over 50 ms: boot (85 ms at 16:9), menu changes (56-71 ms), the venue load
+      (114-168 ms at 16:9, 124 ms at 21:9; `hcold1` 114 ms), all "no commands" / `wait_reg_mem`: the
+      game's own loading. In play, nothing over 56 ms.
+    - 21:9 windowed: one 2.1 s present at 5 s, before the logos (the window being made; 1.8 / 1.9 s in
+      `flyon2` / `iov219` too). The game's pictures at 21:9 are its 2560x720 frame, as in every 21:9 run.
+    - Not covered: 120 (smoothed) (off by default; NOTES 32), the pause rows (off; NOTES 22).
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).

@@ -12,7 +12,12 @@ Template: FIFA Street 3 (`F:\Fifa Street 3`). Three stages, in this order, never
 Method: static recompilation of `default.xex` (PowerPC) to C++ with the owner's ReXGlue SDK fork,
 branch `topspin3` (from `fifastreet3`, local only) in `third_party/rexglue-sdk`.
 
-## 1. Where we are (2026-12-17)
+## 1. Where we are (2026-12-17; 2026-12-19 final check: NOTES 37)
+
+On 2026-12-19 (owner's finish list): the 21:9 fly-over band at 120 (smoothed) is fixed (SDK 009f34db);
+the FPS counter reads 120 there (c8760109); prompts name keys in the career and Top Spin School; the mouse
+works on the pickers; the pause rows stay off (no bars: the panel's art is one mesh per row, NOTES 22).
+A cold boot-to-match at defaults, 16:9 and 21:9, has no shader builds in play (NOTES 37).
 
 | Item | State |
 |---|---|
