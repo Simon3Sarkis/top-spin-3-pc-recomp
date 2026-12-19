@@ -1548,6 +1548,10 @@ int MainMenuButtonKey(int made) {
 // objects (shared with RESUME and the next row) to see whether a row with objects draws at all.
 REXCVAR_DEFINE_BOOL(ts3_pause_rows_share, false, "Top Spin 3/Debug",
                     "Research: the pause menu's new rows use stock copies 0 / 1's baked text");
+REXCVAR_DEFINE_BOOL(ts3_pause_rows_borrow, false, "Top Spin 3/Debug",
+                    "Research (with ts3_pause_rows_own): the new rows' labels get the pack objects of the "
+                    "arrows RESUME MATCH / EXIT MATCH never show, their focus mark and bar EXIT MATCH's, "
+                    "and no value text (NOTES 22)");
 REXCVAR_DEFINE_BOOL(ts3_pause_rows_table, false, "Top Spin 3/Debug",
                     "Research (with ts3_pause_rows_own): the copies are added to the pack's entry table (a "
                     "longer table in heap memory), to see whether the draw walks that table (NOTES 22)");
@@ -1765,7 +1769,22 @@ REX_HOOK_RAW(sub_82811E28) {
     }
   }
   // The stock object: the same call for the source key, in a scratch string on the guest stack.
-  const std::string source = fmt::format("TIGSettingButton_{}{}", n - 4 * per_copy, key.substr(under));
+  std::string source = fmt::format("TIGSettingButton_{}{}", n - 4 * per_copy, key.substr(under));
+  const bool borrow = REXCVAR_GET(ts3_pause_rows_borrow);
+  if (borrow) {
+    // Copy 4 (PC SETTINGS) and 5 (EXIT GAME): the label takes a hidden arrow of RESUME MATCH's row
+    // (copy 0) / EXIT MATCH's row (copy 3); the value text none; the focus mark and bar EXIT MATCH's.
+    const int copy = n / per_copy;
+    if (per_copy == 2) {
+      if (n % 2) {
+        ctx.r3.u64 = 0;
+        return;
+      }
+      source = fmt::format("TArrowsLeftRight_{}_LeftArrow", copy == 4 ? 0 : 3);
+    } else {
+      source = fmt::format("TIGSettingButton_3{}", key.substr(under));
+    }
+  }
   if (REXCVAR_GET(ts3_pause_rows_swap)) {
     std::lock_guard lock(g_clone_mutex);
     if (auto it = g_stock_object.find(source); it != g_stock_object.end()) {
@@ -1786,6 +1805,14 @@ REX_HOOK_RAW(sub_82811E28) {
   __imp__sub_82811E28(ctx, base);
   ctx.r1.u64 = saved_r1;
   const uint32_t object = ctx.r3.u32;
+  if (borrow) {
+    REXLOG_INFO("ts3 pause rows (borrow): '{}' gets '{}' {:08X} (type {:08X})", key, source, object,
+                object ? PackEntryType(base, pack, object) : 0);
+    std::lock_guard lock(g_clone_mutex);
+    g_clones[key] = object;
+    ctx.r3.u64 = object;
+    return;
+  }
   const uint32_t size = object ? PackObjectSize(base, pack, object) : 0;
   if (!object || !size || size > 0x10000) {
     REXLOG_WARN("ts3 pause rows: no object to copy for '{}' (source {:08X}, {} bytes)", key, object, size);
@@ -1946,6 +1973,8 @@ void ReportTextDraw(uint8_t* base, uint32_t node, uint32_t context) {
         const uint16_t c = REX_LOAD_U16(text + i * 2);
         t.start_prompt = t.start_prompt || c == 0x212B;
         t.back_prompt = t.back_prompt || c == 0x2124;
+        t.x_prompt = t.x_prompt || c == 0x2125;
+        t.y_prompt = t.y_prompt || c == 0x2126;
       }
     }
   }

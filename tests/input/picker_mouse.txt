@@ -1,0 +1,49 @@
+# Mouse on the player and venue pickers (carousels): click a player right / left of the centre (steps), the
+# centre player (A), the venue strip's right / left arrows, the venue picture (A). Keys elsewhere.
+0 log boot
+5000 key P 150
+8000 key P 150
+11000 key P 150
+14000 key P 150
+17000 key P 150
+20000 key P 150
+23000 key P 150
+26000 key P 150
+29000 key P 150
+32000 key P 150
+36000 snap 036_menu
+36100 key Return 150
+40000 snap 040_mode
+40100 key Return 150
+44000 snap 044_assign
+44100 key Return 150
+48000 snap 048_positions
+48100 key Return 150
+50000 set ts3_menu_mouse_log true
+50000 set ts3_menu_mouse_log true
+52000 snap 052_player1
+52300 pointer 0.676 0.50
+52500 key LMB 100
+53900 snap 053_click_right
+54100 pointer 0.33 0.50
+54300 key LMB 100
+55700 snap 055_click_left
+55900 pointer 0.50 0.50
+56100 key LMB 100
+58000 snap 058_center_click
+58100 key Return 150
+62000 snap 062_player2
+62100 key Return 150
+66000 snap 066_player2b
+66100 key Return 150
+70000 snap 070_venue
+70300 pointer 0.781 0.711
+70500 key LMB 100
+71900 snap 071_arrow_right
+72100 pointer 0.2125 0.711
+72300 key LMB 100
+73700 snap 073_arrow_left
+73900 pointer 0.50 0.35
+74100 key LMB 100
+76000 snap 076_picture_click
+77000 quit

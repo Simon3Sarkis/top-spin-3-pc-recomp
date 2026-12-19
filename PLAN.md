@@ -128,8 +128,9 @@ audio recordings.
    - Keyboard layout: done (NOTES 25, `mnk_mode` on, Top Spin 2 PC keys). A rally by keyboard: checked
      (NOTES 35, `plan6a`). To check: keyboard on vs off frame check on a quiet PC.
    - Mouse in menus: done for the main menu, popups, option pages and the pause menu (NOTES 26, 35).
-     Message boxes: click = Enter (OK), right click = Backspace (CANCEL). Not done: the player and venue
-     pickers (carousels, no focus mark to follow; keys and pad pick).
+     Message boxes: click = Enter (OK), right click = Backspace (CANCEL). Player and venue pickers: click a
+     player or the venue arrows to step, the centre player or the venue picture to pick (NOTES 35). Not
+     done: clicking a venue icon.
    - Keyboard prompts: done (NOTES 27, `ts3_key_prompts` auto). Checked: Escape opens and closes the pause
      menu; the missed P after the serve is the game ignoring START there (a pad START too, NOTES 35).
      Escape on a message box = CANCEL (NOTES 35). To check: switching back with a real pad, the
@@ -146,9 +147,9 @@ audio recordings.
    at start and still builds 39 libraries during play.
 9. **Ultra-wide** (night list item 9): Hor+ camera, sides filled, the match HUD at the edges, menus in
    the middle (NOTES 31, `aspect_ratio` / PC SETTINGS > DISPLAY > Picture shape).
-10. **Pause menu rows** (night list item 3): not shown. Only the pack's own objects draw (NOTES 22, fifth
-    look); copies, relocated copies and copies added to the pack's table (stops the game) all fail.
-    Next: borrow objects of a row the pause menu never shows.
+10. **Pause menu rows** (night list item 3): the texts draw with borrowed objects (the stock rows' hidden
+    arrows, `ts3_pause_rows_borrow`, NOTES 22 seventh look), stock rows intact. Left: the panel's white bars
+    and the footer line for the two new rows (layout), then on by default.
 11. **Frame rate above 60** (night list item 7): done as an option, 120 (smoothed), game speed
     unchanged by stopwatch (NOTES 32). Overlay, HUD and menus checked at 16:9 and 21:9. Open: one court
     fly-over at 21:9 shows a cyan band and thin lines (NOTES 32). Left: a 120 Hz display, a weaker GPU.

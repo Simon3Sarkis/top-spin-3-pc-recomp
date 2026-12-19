@@ -11,7 +11,11 @@
 //   - Escape -> B while a list is shown (back), START otherwise (pause in a match) and on screens that
 //     prompt START (the pause menu's RESUME: Escape closes it again); also B wherever a text prompts B
 //     and not START (a message box's CANCEL, also over the pause menu);
-//   - wheel -> d-pad up / down (bindings in the config).
+//   - wheel -> d-pad up / down (bindings in the config);
+//   - the player and venue pickers (carousels, no focus mark; told apart by their footers: RANDOM (Y),
+//     and INFO (X) on the player picker): a click on a player k places from the centre steps the
+//     carousel k times, on the centre player A; on the venue strip's arrows left / right, on the
+//     venue picture A.
 // Needs the SDK keyboard driver (mnk_mode); nothing changes when the switch is off.
 
 #include "topspin3_mouse.h"
@@ -226,6 +230,9 @@ void Loop() {
   bool taken = false;
   bool escape_taken = false;
   int64_t back_prompt_seen = -100000;  // a B prompt and no START prompt drawn (a box's CANCEL)
+  int64_t carousel_seen = -100000;     // a RANDOM (Y) prompt drawn
+  bool carousel_players = false;       // and INFO (X): the player picker, else the venue picker
+  int steps = 0;                       // carousel steps still to press (< 0 left)
   ListView list;                // the last list seen
   int64_t list_seen = -100000;
   uint64_t list_frame = 0, last_frame = 0;
@@ -292,6 +299,12 @@ void Loop() {
       // keeps its "START RESUME" footer, run plan6b).
       const bool back = std::any_of(texts.begin(), texts.end(),
                                     [](const DrawnText& t) { return t.back_prompt && !t.start_prompt; });
+      const bool y = std::any_of(texts.begin(), texts.end(), [](const DrawnText& t) { return t.y_prompt; });
+      if (y) {
+        carousel_seen = now;
+        carousel_players =
+            std::any_of(texts.begin(), texts.end(), [](const DrawnText& t) { return t.x_prompt; });
+      }
       if (back) {
         if (REXCVAR_GET(ts3_menu_mouse_log) && now - back_prompt_seen > 1000) {
           REXLOG_INFO("ts3 mouse: a B prompt without START on screen");
@@ -318,8 +331,9 @@ void Loop() {
     g_menu_shown.store(has_list, std::memory_order_relaxed);
     const bool lmb = mnk::KeyDown("LMB");
     const bool esc = mnk::KeyDown("Escape");
-    // Keys the game takes while a menu list is up (and while they are still held).
-    const bool take = has_list || (taken && (lmb || esc));
+    const bool carousel = !has_list && now - carousel_seen < 500;
+    // Keys the game takes while a menu list or a picker is up (and while they are still held).
+    const bool take = has_list || carousel || (taken && (lmb || esc));
     // Escape is back in a row menu, but stays START where the screen prompts START (the pause menu's
     // RESUME), so Escape opens and closes the pause menu; a held Escape keeps its role until let go.
     // A text prompting B and not START (a box's CANCEL, a popup's or picker's BACK; never the pause
@@ -343,6 +357,42 @@ void Loop() {
       target = -1;
       if (esc_edge && escape_taken) {
         press(X_INPUT_GAMEPAD_B, now);  // a box's CANCEL
+      }
+      if (!carousel) {
+        steps = 0;
+        continue;
+      }
+      float cpx = 0, cpy = 0, caspect = 16.0f / 9.0f;
+      if (lmb_edge && mnk::PointerInWindow(&cpx, &cpy, &caspect)) {
+        const float window_h_units =
+            caspect > 16.0f / 9.0f ? 480.0f : 480.0f * (16.0f / 9.0f) / caspect;
+        const float u = (cpx - 0.5f) * window_h_units * caspect;
+        const float v = (0.5f - cpy) * window_h_units;
+        if (carousel_players) {
+          // The players stand about 125 units apart, from y +175 (heads) to -160 (the name bar).
+          if (v > -160.0f && v < 190.0f) {
+            const int k = std::clamp(int(std::lround(u / 125.0f)), -4, 4);
+            if (k == 0) {
+              steps = 0;
+              press(X_INPUT_GAMEPAD_A, now);
+            } else {
+              steps = k;
+            }
+          }
+        } else if (v > -145.0f && v < -55.0f && std::fabs(u) > 228.0f && std::fabs(u) < 275.0f) {
+          steps = u < 0 ? -1 : 1;  // the strip's arrows
+        } else if (v > -40.0f && v < 180.0f && std::fabs(u) < 280.0f) {
+          steps = 0;
+          press(X_INPUT_GAMEPAD_A, now);  // the venue picture
+        }
+        if (REXCVAR_GET(ts3_menu_mouse_log)) {
+          REXLOG_INFO("ts3 mouse: {} picker click at {:.0f},{:.0f}: {} steps",
+                      carousel_players ? "player" : "venue", u, v, steps);
+        }
+      }
+      if (steps && !release_at && now >= quiet_until) {
+        press(steps < 0 ? rex::input::X_INPUT_GAMEPAD_DPAD_LEFT : rex::input::X_INPUT_GAMEPAD_DPAD_RIGHT, now);
+        steps += steps < 0 ? 1 : -1;
       }
       continue;
     }

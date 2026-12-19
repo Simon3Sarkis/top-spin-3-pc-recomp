@@ -428,6 +428,16 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       stock rows need themselves. Left to try: give the new rows the pack objects of a template copy the
       pause menu never shows (as `ts3_pc_rows_keys` did for OPTIONS, NOTES 34), or build a pack with the
       rows baked in (the game's own pack format, from `Core.arc`).
+    - Seventh look (2026-12-19 14:04, research switch `ts3_pause_rows_borrow`, off; build `pick1`, run `pborrow1`):
+      borrowed objects. SInGame's pack has objects only for its 4 rows, but every row carries left / right
+      arrows (TArrowsLeftRight) and RESUME MATCH's and EXIT MATCH's are never shown. The new rows' labels
+      take those (`TArrowsLeftRight_0_LeftArrow` for PC SETTINGS, `_3_LeftArrow` for EXIT GAME, both text
+      objects, type ED7E778D), their value texts none, their focus mark and bar EXIT MATCH's (only one row
+      has the focus). `pause1`: **RESUME MATCH, CAMERA TV, CAMERA FOLLOW YES, EXIT MATCH all keep their texts,
+      and PC SETTINGS and EXIT GAME draw** in the right places, no "SETTING". Left: the panel and its white
+      bars still end at EXIT MATCH (the bars are the scene's own meshes, SInGame_0_MapInGame*), so the new
+      rows sit on the court under the panel and the "START RESUME  B BACK" line crosses PC SETTINGS.
+      Next: two more bars and the panel / footer moved down in the layout.
     - The same cause emptied OPTIONS' ACHIEVEMENTS / CREDITS in the main menu (NOTES 28): fixed there by
       giving the new rows the objects of two Xbox LIVE sub-rows the PC build never shows (`ts3_pc_rows_keys`,
       NOTES 34).
@@ -953,9 +963,16 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     - **Pause menu by mouse: works.** Hover CAMERA moves the focus (`142_hover_camera`); a click steps it
       TV -> TV CLOSE (`144_click_camera`); a click on EXIT MATCH opens the game's warning box
       (`146` / `148_exit_box`).
-    - **Player and venue pickers: the mouse does nothing.** A hover over another player (`051_hover_player`)
+    - **Player and venue pickers: the mouse did nothing.** A hover over another player (`051_hover_player`)
       or venue (`067_hover_venue`) leaves the focus. The pointer code follows the game's row menus (their
-      focus glyph); the pickers are carousels without one. Keys and pad pick as before.
+      focus glyph); the pickers are carousels without one. **Added (build `pick1`, run `picker1`,
+      `tests/input/picker_mouse.txt`):** the pickers are told by their footers (RANDOM = Y prompt; INFO = X
+      prompt only on the player picker). Player picker: a click on a player k places from the centre
+      (125 units a place) steps the carousel k times, on the centre player A. Venue picker: a click on the
+      strip's arrows steps left / right, on the venue picture A. Checked: right of centre -> Maria
+      Sharapova (`053`), left -> Roger Federer (`055`), centre -> the outfit screen (`058`); venue right arrow
+      -> US Open (`071`), left arrow -> Roland Garros (`073`), the picture -> GAME SETTINGS (`076`). Not done:
+      a click on a venue icon (which icon has the focus isn't in the drawn texts).
     - **Message box by mouse:** the warning box ("[ENTER] OK [BACKSPACE] CANCEL") has no rows. A left click
       there is the A key (OK), a right click B (CANCEL), as bound.
     - **Escape on that box did nothing** (`152_box_escape`, `154`): Escape is B only while a row list is shown,

@@ -15,6 +15,8 @@ struct DrawnText {
   uint16_t first_char = 0;
   bool start_prompt = false;             // a prompt with the START glyph (U+212B), e.g. the pause menu's RESUME
   bool back_prompt = false;              // a prompt with the B glyph (U+2124), e.g. a box's CANCEL
+  bool x_prompt = false;                 // a prompt with the X glyph (U+2125), e.g. the player picker's INFO
+  bool y_prompt = false;                 // a prompt with the Y glyph (U+2126), e.g. the pickers' RANDOM
   std::vector<uint32_t> ancestors;       // parent node, its parent, ...
 };
 
