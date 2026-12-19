@@ -981,6 +981,28 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       `108_escape2`, Escape pauses again `111_escape3`). Down x3 + Enter opens the EXIT MATCH box (`117_box`).
     - **The tutorials' prompts:** not run tonight (Top Spin School needs a career save path, `tour_school.txt`).
 
+36. **Hitch hunt, boot to play, cold and warm (2026-12-19 13:12, owner's day list; build `ovl1` = main 25ee0b1,
+    both run slots held).** `tests/input/cold_match.txt`: match_quick (boot, menus, venue, game settings, the court
+    intro skipped, the match) then 60 s of play with A every 5 s and a snap every 10 s; `--log_hitch_ms=25`,
+    `--log_first_use_pipelines`. `hcold1`: empty SDK cache, the NVIDIA driver cache off for the process; `hwarm1`:
+    the same cache again.
+    - **Shaders: nothing in play.** One pipeline line in the whole cold run: "early pipeline not ready at its first
+      draw: built on the GPU thread in 5.0 ms", at boot (t = 0). None warm.
+    - **792 (cold) / 870 (warm) frames over 25 ms, nearly all 33-35 ms:** the game's own 30 FPS scenes (the court
+      fly-overs 72-89 s, the replays and close-ups between points, 110-155 s), paced by its own vblank wait
+      (wait_reg_mem ~29 ms a frame). As the game runs them; not changed.
+    - **Over 40 ms (cold 11, warm 14):**
+      | when (script time) | frames | what the GPU thread waited for | reading |
+      |---|---|---|---|
+      | boot (t 0) | 1, 83-85 ms | no commands 66-72 | the game starting |
+      | menu changes (5, 29, 36, 40, 48 s, after a press) | 1 each, 40-70 ms | wait_reg_mem 38-68 | the game loading the next screen |
+      | game settings OK -> the match loads (72.1 s) | 6-7 in 0.6 s, 54-116 ms | no commands 60-94 | the game loading the venue (no commands submitted) |
+      | in play, 110.5 / 120.5 / 140.5 / 150.5 s | 1 each, 43-55 ms | either | each 5 ms after a test `snap` (the picture copy): the test's own |
+      Cold and warm alike, so none of these is a shader or cache. In play (94-162 s), apart from the frames
+      right after a snap: one frame over 35.1 ms in both runs (cold, 37.7 ms at 125.0 s, an A press).
+    - Left as they are: the venue load at 72 s and the menu changes are the game's own work (the guest submits
+      nothing / waits on itself). To compare: how long the console's venue load hitches there.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).
