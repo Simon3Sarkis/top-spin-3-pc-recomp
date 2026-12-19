@@ -758,6 +758,12 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       do nothing). Until the `perf-overlay` branch is taken, it still opens the view. Whether hiding it also
       fixes the empty ACHIEVEMENTS / CREDITS rows (NOTES 28, open) is to be tried then.
 
+    - SDK fixes taken 2026-12-19 12:52 (perf-overlay 870a7a2a degree sign, da0c6063 FPS bounded by the
+      last second's frames, switch `guest_frame_rate_bounded` on; `topspin3` 677c6bd2, main 25ee0b1). Run
+      `ovl219` (build `ovl1`, match_quick, 1680x720 21:9 windowed, Advanced, a present every 3 s, 32
+      pictures): 1 FPS / 1000 ms at 4 s (the boot stall), then 56-60 FPS, 30 FPS in the court fly-overs
+      (the game's own rate there); no reading in the thousands. The temperature reads "38°C" with the ring.
+
 31. **Wide pictures: 16:10, 21:9, 32:9 (2026-12-19, night list item 9; `src/topspin3_widescreen.cpp`).**
     The switch is `aspect_ratio`: 16:9 is the console; the others are auto, 16:10, 21:9 and 32:9. It is in
     PC SETTINGS > DISPLAY > Picture shape and applies at once. This is Forza 3's method (SDK cherry-picks,
