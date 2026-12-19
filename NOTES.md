@@ -925,6 +925,12 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       copy is now drawn as the frame left it (pages the CPU rewrote stay invalid for the next real draw).
       Measured (build `frz1`): `flyon2` 0 of 316, with the same FedEx-side shot in 17 pictures (81.3-83.9 s);
       16:9 `flyon169` 0 (one detector hit is the venue screen's cyan seats).
+    - **FPS counter at 120 (smoothed) fixed (SDK perf-overlay `40129b55`, picked as `c8760109`,
+      `guest_frame_stats_presented`, default on; build `fps1`, 2026-12-19 16:38, one slot,
+      `tests/input/cold_match.txt`, a 4K present picture every second):** in play (96-156 s) all 16 pictures
+      looked at read 115-120 FPS / 8.3-8.7 ms (`fpsp1`); with the switch off, same build (`fpsp0`), 3 of 16
+      read 59-60 FPS / 16.6-16.9 ms and the rest 110-119. The counters now count the frames that reach the
+      screen.
     - Tests: `tests/input/interp_quick.txt` (match_quick with the log and two 12-present bursts). The
       burst capture (`present_capture_burst`, SDK) needs `present_capture_interval_ms` and a UI drawer.
 
