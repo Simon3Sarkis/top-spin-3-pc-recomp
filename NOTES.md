@@ -554,6 +554,46 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
       pause menu (the sequence shifted), switching back to pad pictures when a real controller is used
       (scripts have no device), the tutorials' sentences.
 
+28. **PC SETTINGS drawn by the game (2026-12-19, coordinator's order "native, like Forza 3 and Knights
+    Contract"; builds `pcs1`-`pcs17`, proof run `pcs17a`, `tests/input/pc_settings.txt`; SDK unchanged).**
+    PC SETTINGS in the main menu no longer opens the SDK overlay (kept only behind `ts3_pc_settings_overlay`,
+    Debug, off). The pages are the game's own row sets in `SMainMenu`, driven by port Lua (`kPcSettingsLua`
+    in `src/topspin3_menu.cpp`) with `rex::ui::SettingsModel` behind them (`src/topspin3_pc_settings.cpp`,
+    no ImGui):
+    - **Categories** (DISPLAY, GRAPHICS, PERFORMANCE, AUDIO, CONTROLLER, KEYBOARD AND MOUSE): the main
+      menu's rows relabelled ('{0}' text), the others hidden (a hidden row takes no room, `optr1`), bar
+      name "PC SETTINGS". They end at OPTIONS' row (Button8): back from OPTIONS the game focuses that row.
+    - **A page**: the OPTIONS row set opened by OPTIONS' own action (`$SMainMenu.A6234`: the slide,
+      panel, arrows, B BACK are the game's). Slots ButtonOption2, 4, 5, 6 (label `ValueLeft`, list
+      `ValueList`); up to four rows show, more scroll (GRAPHICS has five). The bar names the page and
+      adds "(APPLIES AT THE NEXT START)" on rows that need a restart.
+    - **Values**: a list's items are placeholders (MappingName of a stock string no OPTIONS list uses:
+      `CamTV` / `CamZoom`); the host draws the setting's choice over the value text (`ts3:pcv <node>
+      <text>`, swapped into node+0x34 at the draw). Left / right is the game's own list change; its
+      SelChange (SPEED UNITS' action, wrapped: `__Action_54`) reports the new index and the port applies it
+      at once (`SettingsModel::Choose` + `SaveAll`, or the cvar + `topspin3.user.toml`), then reads all
+      rows back (a choice can change others).
+    - **Live**: `screen_mode` BORDERLESS -> EXCLUSIVE -> BORDERLESS in `pcs2a` and `pcs17a` (log "PC
+      SETTINGS: screen_mode = choice 2 / 1"); `sharpening` 4 -> 5 -> 4 (`pcs17a`, 060 shows 5). Rows that
+      wait for a restart say so; they become live with Forza 3's Apply / Yes-No / Restore defaults commit.
+    - **Back**: B on a page runs the row's stock back action (slide), then 0.9 s later puts the focus on
+      the category and the name back (`TS3PcLater`, run by the host from the text draw; the game focuses
+      and names last). Presses during that slide: Up / Down move the category, A opens it (`pcs17a`: B, DOWN
+      200 ms later, A 700 ms later reached PERFORMANCE). B on the categories restores the main menu.
+    - Real OPTIONS after the PC pages: its rows and values as before (MPH, TV, YES, NORMAL; `pcs17a`
+      088 / 089). No access violations in any `pcs` run.
+    - `ts3_pc_menu_rows` is now **on** by default.
+    - **Open bug (not from the pages):** with the PC rows on, the real OPTIONS page shows ACHIEVEMENTS and
+      CREDITS as empty space. Their texts are drawn at the right places (`of10d`, `ts3_text_log`), but they
+      can't be seen. It happens before any PC page (`of10b`), and the rows-off build shows them (`optp3`).
+      Not the spacing change (`of13a`), not the template names (`of12a`). New nodes numbered after the
+      stock ones (no renumbering) hang the game at the main menu (`of11a`). They are the last two TButton
+      instances in the graph; the cause is open. Switch: `ts3_pc_menu_rows=false` brings them back.
+    - Pause menu: unchanged (`ts3_pc_pause_rows`, off; the rows still aren't drawn, NOTES 22). PC SETTINGS
+      there prints `ts3:settings` (overlay only with the test switch).
+    - Not checked: mouse on the PC pages; a KEYBOARD AND MOUSE change in a match; controller rows on a
+      real DualSense.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).
@@ -580,6 +620,20 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
   `scan_code_ptrs.py`, `pick_missed.py` (missed functions).
 
 ## Tried and wrong
+
+- PC SETTINGS pages (2026-12-19, NOTES 28):
+  - A port function as a value list's SelChange: never called (`optr1`, `pcs1a`). Stock action wrapped instead.
+  - Refilling a list with the same MappingName: the items keep their first texts (`pcs3a`, every page
+    showed DISPLAY's values). The placeholder `MainOptionDefaultCameraTV`: DEFAULT CAMERA's stock text
+    "TV" showed through (`pcs7a`).
+  - Swapping the drawn string alone: the draw keeps a built picture until node+0x6C says the text changed
+    (`pcs8a`); the host now sets that flag.
+  - Focusing a hidden row: no focus, A then hit EXIT GAME (`pcs2a`).
+  - Fixing the focus in OPTIONS' GotFocus step (`__Action_77`) or in the back step (`__Action_110`): B
+    on a value row runs neither (`pcs6a`).
+  - `SetStringTableValue`: no visible change (`opts4`). An unknown MappingName empties the list (`optr1`).
+  - ACHIEVEMENTS / CREDITS: re-showing the rows (visibility false then true) after OPTIONS opened (`pcs6a`);
+    numbering the new nodes after the stock ones (game hangs, `of11a`).
 
 - Game speed from the animation constant (2026-12-18): writing the real frame time over the 1/60 s
   constant at 0x820DF7CC before each frame's update (the only 1/60 float in the image; 6 readers,

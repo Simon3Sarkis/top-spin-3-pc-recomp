@@ -11,6 +11,8 @@
 //                 ud = {func, nresults} it is lua_pcall (inlined in the game)
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -37,12 +39,13 @@
 #include "generated/default/topspin3_init.h"
 #include "topspin3_menu.h"
 #include "topspin3_mouse.h"
+#include "topspin3_pc_settings.h"
 
 REXCVAR_DEFINE_BOOL(ts3_lua_trace, false, "Top Spin 3",
                     "Research: log the Lua states and chunk names the game loads, and each scene "
                     "that activates")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
-REXCVAR_DEFINE_BOOL(ts3_pc_menu_rows, false, "Top Spin 3",
+REXCVAR_DEFINE_BOOL(ts3_pc_menu_rows, true, "Top Spin 3",
                     "PC SETTINGS and EXIT GAME rows in the main menu (under OPTIONS) and the pause "
                     "menu (under EXIT MATCH): the game's own buttons, text and OK / CANCEL popup. "
                     "Off = the console's rows")
@@ -51,6 +54,9 @@ REXCVAR_DEFINE_BOOL(ts3_pc_pause_rows, false, "Top Spin 3",
                     "Work in progress: the same two rows in the in-match pause menu. They work (focus, "
                     "popup, quit) but the game doesn't draw them yet (NOTES 22)")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+REXCVAR_DEFINE_BOOL(ts3_pc_settings_overlay, false, "Top Spin 3/Debug",
+                    "Test only: PC SETTINGS opens the SDK's settings overlay instead of the pages the game "
+                    "draws");
 REXCVAR_DEFINE_STRING(ts3_lua_layout, "", "Top Spin 3",
                       "Research: 'chunk name:@file' runs the file's Lua in a layout chunk's state "
                       "right after the chunk ran (before the game reads its SceneData)")
@@ -64,6 +70,36 @@ namespace {
 
 std::mutex g_mutex;
 ts3::MenuActions g_actions;  // under g_mutex
+
+// PC SETTINGS pages: the text each of the OPTIONS value lists shows (its node -> the choice), set by
+// the port's Lua (print "ts3:pcv <node> <text>"); the draw hook writes it over the placeholder.
+std::mutex g_pc_mutex;
+std::unordered_map<uint32_t, std::string> g_pc_values;  // under g_pc_mutex
+std::atomic<bool> g_pc_values_any{false};
+// TS3PcLater, due then in that state (under g_pc_mutex).
+std::atomic<bool> g_pc_later_any{false};
+uint32_t g_pc_later_state = 0;
+std::chrono::steady_clock::time_point g_pc_later_at;
+
+// The pages' data for the port's Lua: TS3PcData = {{title=, rows={{key=, label=, index=, restart=,
+// choices={...}}}}}. The texts are the game's capitals (no quotes or backslashes).
+std::string PcDataLua() {
+  std::string lua = "TS3PcData = {";
+  for (const ts3::PcPage& page : ts3::PcPages()) {
+    lua += fmt::format("{{title=\"{}\", rows={{", page.title);
+    for (const ts3::PcRow& row : page.rows) {
+      lua += fmt::format("{{key=\"{}\", label=\"{}\", index={}, restart={}, choices={{", row.key, row.label,
+                         row.index, row.restart ? "true" : "false");
+      for (const std::string& c : row.choices) {
+        lua += fmt::format("\"{}\",", c);
+      }
+      lua += "}},";
+    }
+    lua += "}},";
+  }
+  lua += "}";
+  return lua;
+}
 std::set<uint32_t> g_states;
 // The Lua state the UI scenes were loaded into (the last state a chunk named like a scene went to).
 uint32_t g_ui_state = 0;
@@ -79,16 +115,26 @@ std::string GuestString(uint8_t* base, uint32_t address, size_t max = 200) {
 // Runs `code` with lua_dostring in state `L` on this guest thread. Returns the status.
 uint32_t RunLua(PPCContext& ctx, uint8_t* base, uint32_t L, const std::string& code) {
   const auto r1 = ctx.r1, r3 = ctx.r3, r4 = ctx.r4;
-  const uint32_t frame = (uint32_t(code.size()) + 1 + 64 + 15) & ~15u;
+  // Short code goes on the guest stack; longer (the PC SETTINGS pages, ~10 KB) on the heap.
+  const bool heap = code.size() > 2048;
+  const uint32_t frame = heap ? 64 : (uint32_t(code.size()) + 1 + 64 + 15) & ~15u;
   ctx.r1.u64 = r1.u32 - frame;
   REX_STORE_U32(ctx.r1.u32, r1.u32);
-  const uint32_t text = ctx.r1.u32 + 48;
+  const uint32_t text =
+      heap ? rex::system::kernel_memory()->SystemHeapAlloc(uint32_t(code.size()) + 1) : ctx.r1.u32 + 48;
+  if (!text) {
+    ctx.r1 = r1;
+    return 98;
+  }
   std::memcpy(base + text, code.c_str(), code.size() + 1);
   ctx.r3.u64 = L;
   ctx.r4.u64 = text;
   sub_8272CCA0(ctx, base);
   const uint32_t status = ctx.r3.u32;
   ctx.r1 = r1, ctx.r3 = r3, ctx.r4 = r4;
+  if (heap) {
+    rex::system::kernel_memory()->SystemHeapFree(text);
+  }
   return status;
 }
 
@@ -527,6 +573,375 @@ currentScene = old
                                   : std::string()));
 }
 
+// PC SETTINGS drawn by the game (owner's priority 3, NOTES 28): port Lua for SMainMenu, run each time
+// it activates, after MenuActivateLua. Two of the game's own row sets are used, nothing is added:
+//   - the categories page is the main menu's rows, relabelled (DISPLAY, GRAPHICS ...), the rows not
+//     needed hidden (a hidden row takes no room: the rest close up, run optr1). The categories end at
+//     OPTIONS (Button8): back from OPTIONS the game focuses that row (a hidden one takes no focus: run
+//     pcs2a). B on a page runs the row's stock back action (the slide) and, 0.9 s later, puts the
+//     focus on the category left and the bar's name back (TS3PcLater, run by the host from the text
+//     draw: the game focuses and names last, runs pcs4a-pcs9a); a page opened meanwhile cancels it;
+//   - a category's page is the OPTIONS row set (ButtonOption2, 4, 5, 6: label `ValueLeft`, value list
+//     `ValueList` with the game's arrows), opened by OPTIONS' own action, so the panel, the slide, the
+//     arrows and the button bar are the game's. Up to four rows show; more scroll. Rows 1, 7, 8 are
+//     hidden.
+// The value lists' items stand for the setting's choices (a placeholder text, MappingName of a stock
+// string; the host draws the choice there: ts3:pcv). An item's text is built once, when it is first
+// drawn after its MappingName changed (run pcs3a: every page showed the first page's values), so each
+// refill of a list swaps between two placeholder names (names no stock list uses: run pcs7a) and the
+// items are built again with the choices of the moment; the host also sets the text's "changed" flag
+// when the string it draws there changes (DrawTextSwapped). Setting a list's items or curSel runs its
+// SelChange action, and the stock ones write the game's own options (run optp3: __Action_54 ...), so
+// SelChange is the port's before items change, and the stock items are back before it is restored.
+// Port functions take the control as a first argument when a value list calls them (run optq1); a
+// port function as SelChange is never called (runs optr1, pcs1a), so every shown list's SelChange is
+// SPEED UNITS' own ($SMainMenu.SelChange6337, whose Lua step is __Action_54, run optp3), and the port
+// wraps that step: on a PC page it reports the change instead of writing the game's option.
+const char kPcSettingsLua[] = R"LUA(
+TS3Pc = {on = false, alt = {}, shown = {}}
+TS3PcMainSaved = nil
+TS3PcOptSaved = nil
+if not TS3PcReady then
+  TS3PcReady = true
+  local SCENENAME = "|BottomBar|SceneName"
+  local TEXT = 250728533
+  local SLOTS = {2, 4, 5, 6}
+  local OTHER = {1, 7, 8}
+  -- Stock string names no OPTIONS list uses (the pause menu's camera names): a stock item of the same
+  -- name would keep its stock text (run pcs7a: ANTI-ALIASING showed TV).
+  local PLACEHOLDERS = {"CamTV", "CamZoom"}
+  local function ctl() return Scenes.SMainMenu.Controls end
+  -- Category i is main row catRow(i): the last one is OPTIONS' row (Button8).
+  local function catRow(i) return "|Button" .. (8 - table.getn(TS3PcData) + i) end
+  local function num(a, b) return tonumber(b) or tonumber(a) or 0 end
+  local function hex(t) return string.sub(tostring(t.Node), 11) end
+  local function sceneName(text)
+    local sn = ctl()[SCENENAME]
+    if sn == nil then return end
+    sn.textCRC = TEXT
+    SetTextValue(SCENENAME, text)
+  end
+  local function saveMain()
+    if TS3PcMainSaved then return end
+    local cc = ctl()
+    local saved = {}
+    for i = 1, 10 do
+      local row = "|Button" .. i
+      if cc[row] then
+        local it = cc[row .. "|Interaction"]
+        local tx = cc[row .. "|BouttonText"]
+        saved[i] = {crc = tx.textCRC, up = it.Up, down = it.Down, a = it.AButton, b = it.BButton}
+      end
+    end
+    saved.optionsA = cc["|Button8|Interaction"].AButton
+    saved.scene = cc[SCENENAME] and cc[SCENENAME].textCRC
+    TS3PcMainSaved = saved
+  end
+  local function restoreMain()
+    local saved = TS3PcMainSaved
+    if not saved then return end
+    local cc = ctl()
+    for i = 1, 10 do
+      local v = saved[i]
+      if v then
+        local row = "|Button" .. i
+        cc[row].visibility = true
+        local it = cc[row .. "|Interaction"]
+        it.Up = v.up
+        it.Down = v.down
+        it.AButton = v.a
+        it.BButton = v.b
+        if v.crc and v.crc ~= TEXT then cc[row .. "|BouttonText"].textCRC = v.crc end
+      end
+    end
+    if saved.scene and cc[SCENENAME] then cc[SCENENAME].textCRC = saved.scene end
+    TS3PcMainSaved = nil
+  end
+  local function saveOpt()
+    if TS3PcOptSaved then return end
+    local cc = ctl()
+    local saved = {}
+    for _, r in ipairs(SLOTS) do
+      local row = "|ButtonOption" .. r
+      local vl = cc[row .. "|ValueList"]
+      saved[r] = {crc = cc[row .. "|ValueLeft"].textCRC, items = vl.Items, sel = vl.curSel,
+                  selchange = vl.SelChange, up = vl.Up, down = vl.Down, b = vl.BButton}
+    end
+    TS3PcOptSaved = saved
+  end
+  local function restoreOpt()
+    local saved = TS3PcOptSaved
+    if not saved then return end
+    local cc = ctl()
+    TS3Pc.filling = true
+    for _, r in ipairs({1, 2, 4, 5, 6, 7, 8}) do cc["|ButtonOption" .. r].visibility = true end
+    for _, r in ipairs(SLOTS) do
+      local row = "|ButtonOption" .. r
+      local v = saved[r]
+      local vl = cc[row .. "|ValueList"]
+      vl.SelChange = saved[2].selchange
+      vl.Items = v.items
+      vl.curSel = v.sel
+      vl.dirty = true
+      vl.SelChange = v.selchange
+      vl.Up = v.up
+      vl.Down = v.down
+      vl.BButton = v.b
+      if v.crc then cc[row .. "|ValueLeft"].textCRC = v.crc end
+    end
+    TS3Pc.filling = false
+    TS3PcOptSaved = nil
+    print("ts3:pcv clear")
+  end
+  local function hint()
+    local data = TS3Pc.page.rows[TS3Pc.top + TS3Pc.f]
+    local text = "PC SETTINGS - " .. TS3Pc.page.title
+    if data and data.restart then text = text .. "  (APPLIES AT THE NEXT START)" end
+    sceneName(text)
+  end
+  local function setItems(vl, data, k)
+    TS3Pc.alt[k] = 3 - (TS3Pc.alt[k] or 1)
+    local name = PLACEHOLDERS[TS3Pc.alt[k]]
+    local items = {}
+    for i = 1, table.getn(data.choices) do items[i] = {Id = 3000 + i, MappingName = name} end
+    vl.Items = items
+    TS3Pc.shown[k] = table.concat(data.choices, "|")
+    vl.curSel = data.index
+    vl.dirty = true
+  end
+  local function fill()
+    local cc = ctl()
+    TS3Pc.filling = true
+    for k = 1, TS3Pc.nvis do
+      local row = "|ButtonOption" .. SLOTS[k]
+      local data = TS3Pc.page.rows[TS3Pc.top + k]
+      cc[row .. "|ValueLeft"].textCRC = TEXT
+      SetTextValue(row .. "|ValueLeft", data.label)
+      local vl = cc[row .. "|ValueList"]
+      print("ts3:pcv " .. hex(vl) .. " " .. data.choices[data.index + 1])
+      setItems(vl, data, k)
+    end
+    TS3Pc.filling = false
+  end
+  function TS3PcSettings()
+    if currentScene ~= Scenes.SMainMenu then print("ts3:settings") return end
+    TS3PcData = nil
+    print("ts3:pc load")
+    if TS3PcData == nil or table.getn(TS3PcData) == 0 then return end
+    saveMain()
+    TS3Pc.on = true
+    TS3Pc.cat = 1
+    TS3PcShowCats()
+  end
+  function TS3PcShowCats()
+    local cc = ctl()
+    local n = table.getn(TS3PcData)
+    for i = 1, 10 do
+      local row = "|Button" .. i
+      local k = i - (8 - n)
+      if cc[row] then
+        if k >= 1 and k <= n then
+          cc[row].visibility = true
+          cc[row .. "|BouttonText"].textCRC = TEXT
+          SetTextValue(row .. "|BouttonText", TS3PcData[k].title)
+          local it = cc[row .. "|Interaction"]
+          it.Up = "TS3PcCatMove(-1)"
+          it.Down = "TS3PcCatMove(1)"
+          it.AButton = TS3PcMainSaved.optionsA
+          it.BButton = "TS3PcExit()"
+        else
+          cc[row].visibility = false
+        end
+      end
+    end
+    sceneName("PC SETTINGS")
+    SetActiveControl(catRow(TS3Pc.cat) .. "|Interaction", GetMasterPad())
+    print("ts3:pc page 0")
+  end
+  function TS3PcCatMove(a, b)
+    if not TS3Pc.on then return end
+    local n = table.getn(TS3PcData)
+    local k = TS3Pc.cat + num(a, b)
+    if k < 1 then k = n end
+    if k > n then k = 1 end
+    TS3Pc.cat = k
+    -- On the way back from a page the focus goes on the category once the slide is over.
+    if TS3Pc.backing then return end
+    SetActiveControl(catRow(k) .. "|Interaction", GetMasterPad())
+  end
+  function TS3PcExit()
+    restoreOpt()
+    restoreMain()
+    TS3Pc.on = false
+    print("ts3:pc off")
+    SetActiveControl("|Button9|Interaction", GetMasterPad())
+  end
+  function TS3PcShowPage()
+    TS3Pc.backing = false
+    TS3Pc.gen = (TS3Pc.gen or 0) + 1
+    saveOpt()
+    local cc = ctl()
+    local page = TS3PcData[TS3Pc.cat]
+    TS3Pc.page = page
+    TS3Pc.top = 0
+    TS3Pc.f = 1
+    local n = table.getn(page.rows)
+    TS3Pc.nvis = n
+    if n > 4 then TS3Pc.nvis = 4 end
+    for _, r in ipairs(OTHER) do cc["|ButtonOption" .. r].visibility = false end
+    for k = 1, 4 do
+      local row = "|ButtonOption" .. SLOTS[k]
+      if k <= TS3Pc.nvis then
+        cc[row].visibility = true
+        local vl = cc[row .. "|ValueList"]
+        vl.SelChange = TS3PcOptSaved[2].selchange
+        vl.Up = "TS3PcMove(-1)"
+        vl.Down = "TS3PcMove(1)"
+        vl.BButton = "TS3PcBack()"
+      else
+        cc[row].visibility = false
+      end
+    end
+    fill()
+    SetActiveControl("|ButtonOption" .. SLOTS[1] .. "|ValueList", GetMasterPad())
+    hint()
+    print("ts3:pc page " .. TS3Pc.cat .. " (" .. TS3Pc.gen .. ")")
+  end
+  -- B on a PC page: the stock back action of the row (run by the game for that control: the slide
+  -- back to the main rows), then the categories' focus and name once the slide is over (the game
+  -- focuses OPTIONS' row and names the bar last). Back from a value row runs none of the Lua steps of
+  -- back from the OPTIONS rows (__Action_110 ...: run pcs6a).
+  function TS3PcBack()
+    if not TS3Pc.on or not TS3Pc.page then return end
+    local row = "|ButtonOption" .. SLOTS[TS3Pc.f] .. "|ValueList"
+    local b = TS3PcOptSaved[SLOTS[TS3Pc.f]].b
+    TS3Pc.page = nil
+    TS3Pc.backing = true
+    TS3Pc.gen = (TS3Pc.gen or 0) + 1
+    local gen, pc = TS3Pc.gen, TS3Pc
+    print("ts3:pc note back from page " .. TS3Pc.cat .. " (" .. gen .. ")")
+    print("ts3:pcv clear")
+    -- A press during the slide: Up/Down move the category (focused here), A opens it (its page keeps
+    -- the OPTIONS rows' saved state), B leaves PC SETTINGS.
+    TS3PcLater = function()
+      -- Nothing to do if a page was opened (or the menu built again) since (run pcs14a: A 700 ms
+      -- after B opened GRAPHICS, then this step put the categories back over it).
+      if TS3Pc ~= pc or TS3Pc.gen ~= gen or TS3Pc.page then
+        print("ts3:pc note later step skipped")
+        return
+      end
+      TS3Pc.backing = false
+      TS3PcHooks.restoreOpt()
+      if not TS3Pc.on then return end
+      TS3PcHooks.sceneName("PC SETTINGS")
+      SetActiveControl(TS3PcHooks.catRow(TS3Pc.cat) .. "|Interaction", GetMasterPad())
+      -- An A pressed during the slide is held by the game and lands on the row focused here: its page
+      -- opens inside this call and the focus set here wins over the page's (run pcs16a: B then left
+      -- PC SETTINGS from the PERFORMANCE page). The page's row gets it back.
+      if TS3Pc.page then
+        print("ts3:pc note a page opened as the categories came back")
+        SetActiveControl("|ButtonOption" .. SLOTS[TS3Pc.f] .. "|ValueList", GetMasterPad())
+        return
+      end
+      print("ts3:pc page 0")
+    end
+    print("ts3:pc later 900")
+    SetControlAction(row, b)
+  end
+  function TS3PcMove(a, b)
+    -- During the slide back the page's row still has the focus: Up/Down move the category.
+    if TS3Pc.on and TS3Pc.backing then return TS3PcCatMove(a, b) end
+    if not TS3Pc.on or not TS3Pc.page then return end
+    local n = table.getn(TS3Pc.page.rows)
+    local f = TS3Pc.f + num(a, b)
+    local top = TS3Pc.top
+    if f < 1 then
+      if top > 0 then top = top - 1 f = 1 else top = n - TS3Pc.nvis f = TS3Pc.nvis end
+    elseif f > TS3Pc.nvis then
+      if top + TS3Pc.nvis < n then top = top + 1 f = TS3Pc.nvis else top = 0 f = 1 end
+    end
+    TS3Pc.f = f
+    if top ~= TS3Pc.top then
+      TS3Pc.top = top
+      fill()
+    end
+    SetActiveControl("|ButtonOption" .. SLOTS[f] .. "|ValueList", GetMasterPad())
+    hint()
+  end
+  -- A value list changed: the row whose list no longer shows the setting's choice.
+  function TS3PcSel(a, b)
+    if not TS3Pc.on or TS3Pc.filling or not TS3Pc.page then return end
+    local cc = ctl()
+    for k = 1, TS3Pc.nvis do
+      local data = TS3Pc.page.rows[TS3Pc.top + k]
+      local vl = cc["|ButtonOption" .. SLOTS[k] .. "|ValueList"]
+      local sel = vl.curSel
+      if sel ~= nil and sel ~= data.index then
+        print("ts3:pc choose " .. data.key .. " " .. sel)
+        TS3PcReload(k)
+        return
+      end
+    end
+  end
+  -- The settings as they are now (a choice can change another row's choices: monitor, refresh rate).
+  -- `changed`: the slot the player changed; its items are built again (the new item may have been
+  -- drawn before the change reached the port: run pcs4a, SHARPENING kept showing 4).
+  function TS3PcReload(changed)
+    print("ts3:pc load")
+    if TS3PcData == nil or TS3PcData[TS3Pc.cat] == nil then return end
+    local cc = ctl()
+    TS3Pc.page = TS3PcData[TS3Pc.cat]
+    TS3Pc.filling = true
+    for k = 1, TS3Pc.nvis do
+      local data = TS3Pc.page.rows[TS3Pc.top + k]
+      local vl = cc["|ButtonOption" .. SLOTS[k] .. "|ValueList"]
+      if data then
+        print("ts3:pcv " .. hex(vl) .. " " .. data.choices[data.index + 1])
+        if k == changed or TS3Pc.shown[k] ~= table.concat(data.choices, "|") then
+          setItems(vl, data, k)
+        elseif vl.curSel ~= data.index then
+          vl.curSel = data.index
+          vl.dirty = true
+        end
+      end
+    end
+    TS3Pc.filling = false
+    hint()
+  end
+  TS3PcHooks = {restoreOpt = restoreOpt, sceneName = sceneName, catRow = catRow}
+end
+local s = Scenes.SMainMenu
+if TS3PcWrapped ~= s then
+  TS3PcWrapped = s
+  -- SPEED UNITS' SelChange step (every list's on a PC page): the port's while a page is open or its
+  -- rows are being filled or put back.
+  local speed = s.__Action_54
+  s.__Action_54 = function(self, a, b)
+    if TS3Pc.filling then return end
+    if TS3Pc.on and TS3Pc.page then return TS3PcSel() end
+    if TS3PcOptSaved then return end
+    return speed(self, a, b)
+  end
+
+  -- OPTIONS' open action, last step (sets the bottom bar's name): a category opened from PC SETTINGS.
+  local opened = s.__Action_177
+  s.__Action_177 = function(self, a, b)
+    local r = opened(self, a, b)
+    if TS3Pc.on and TS3Pc.cat then
+      TS3PcShowPage()
+    end
+    return r
+  end
+  -- Back from OPTIONS to the main rows, last step (the bottom bar's name).
+  local back = s.__Action_110
+  s.__Action_110 = function(self, a, b)
+    local r = back(self, a, b)
+    TS3PcHooks.restoreOpt()
+    return r
+  end
+end
+)LUA";
+
 // Replaces the string constant that follows the constant `key` in a Lua 5.0 chunk (big-endian,
 // 4-byte size_t: type 4, size with the NUL, bytes) with `value`. False if it isn't there.
 bool ReplaceStringAfter(std::vector<uint8_t>& chunk, const std::string& key,
@@ -720,6 +1135,65 @@ REX_HOOK_RAW(sub_82717490) {
         ctx.r3.u64 = 0;
         return;
       }
+      if (text.rfind("ts3:pc", 0) == 0) {
+        if (text == "ts3:pc load") {
+          // The pages' data, into the calling state now (the Lua waits for it).
+          if (REXCVAR_GET(ts3_pc_settings_overlay)) {
+            std::function<void()> open;
+            {
+              std::lock_guard lock(g_mutex);
+              open = g_actions.open_pc_settings;
+            }
+            if (open) {
+              open();
+            }
+          } else {
+            const uint32_t status = RunLua(ctx, base, L, PcDataLua());
+            if (status != 0) {
+              REXLOG_WARN("ts3 pc: the pages' data failed ({})", status);
+            }
+          }
+        } else if (text.rfind("ts3:pc choose ", 0) == 0) {
+          const std::string rest = text.substr(14);
+          const size_t space = rest.rfind(' ');
+          if (space != std::string::npos) {
+            ts3::PcChoose(rest.substr(0, space), std::atoi(rest.c_str() + space + 1));
+          }
+        } else if (text == "ts3:pcv clear" || text == "ts3:pc off") {
+          std::lock_guard lock(g_pc_mutex);
+          g_pc_values.clear();
+          g_pc_values_any = false;
+          if (text == "ts3:pc off") {
+            REXLOG_INFO("ts3 pc: closed");
+          }
+        } else if (text.rfind("ts3:pcv ", 0) == 0) {
+          const std::string rest = text.substr(8);
+          const size_t space = rest.find(' ');
+          if (space != std::string::npos) {
+            const uint32_t node = uint32_t(std::strtoul(rest.substr(0, space).c_str(), nullptr, 16));
+            std::lock_guard lock(g_pc_mutex);
+            if (g_pc_values[node] != rest.substr(space + 1)) {
+              REXLOG_INFO("ts3 pc: value {:08X} '{}'", node, rest.substr(space + 1));
+            }
+            g_pc_values[node] = rest.substr(space + 1);
+            g_pc_values_any = true;
+          }
+        } else if (text.rfind("ts3:pc later ", 0) == 0) {
+          // Run TS3PcLater in this state after that many milliseconds (from the text draw, which runs
+          // on this guest thread between the UI's Lua steps).
+          std::lock_guard lock(g_pc_mutex);
+          g_pc_later_state = L;
+          g_pc_later_at = std::chrono::steady_clock::now() +
+                          std::chrono::milliseconds(std::atoi(text.c_str() + 13));
+          g_pc_later_any = true;
+        } else if (text.rfind("ts3:pc note ", 0) == 0) {
+          REXLOG_INFO("ts3 pc: {}", text.substr(12));
+        } else if (text.rfind("ts3:pc page ", 0) == 0) {
+          REXLOG_INFO("ts3 pc: page {}", text.substr(12));
+        }
+        ctx.r3.u64 = 0;
+        return;
+      }
       if (text.rfind("ts3:", 0) == 0) {
         std::function<void()> action;
         {
@@ -780,7 +1254,11 @@ REX_HOOK_RAW(sub_822DEF58) {
   if (REXCVAR_GET(ts3_pc_menu_rows) && g_ui_state) {
     for (const auto& patch : kMenuPatches) {
       if (name == patch.scene && PatchEnabled(patch)) {
-        const uint32_t status = RunLua(ctx, base, g_ui_state, MenuActivateLua(patch));
+        std::string code = MenuActivateLua(patch);
+        if (std::string(patch.scene) == "SMainMenu") {
+          code += kPcSettingsLua;
+        }
+        const uint32_t status = RunLua(ctx, base, g_ui_state, code);
         if (status != 0) {
           REXLOG_WARN("ts3 menu: the PC rows' actions in {} failed ({})", name, status);
         }
@@ -1033,6 +1511,8 @@ std::string KeyPromptFor(uint16_t glyph, bool sentence) {
 
 // A copy of the game's text (guest UTF-16BE at `text`) with its button glyphs as key names, in guest
 // memory; 0 if it has none. Copies are kept per text address and contents.
+uint32_t GuestCountedCopy(uint8_t* base, uint32_t like, const std::u16string& out);
+
 uint32_t KeyPromptText(uint8_t* base, uint32_t text) {
   if (!GuestReadable(base, text, 2)) {
     return 0;
@@ -1091,7 +1571,57 @@ uint32_t KeyPromptText(uint8_t* base, uint32_t text) {
   // The game's strings are counted: 16 bytes before the characters hold its allocator, the length,
   // the capacity and a reference count (run txt6). The copy gets the same, its count pinned high so
   // nothing frees it.
-  if (!GuestReadable(base, text - 16, 16)) {
+  const uint32_t guest = GuestCountedCopy(base, text, out);
+  if (!guest) {
+    return 0;
+  }
+  if (copies.size() > 2048) {
+    copies.clear();
+  }
+  copies[text] = {std::move(source), guest};
+  return guest;
+}
+// Draws text node `node` with the string `swap` in place of its own. The draw keeps a built picture of
+// a text (its render object, node+0x68) and builds it again only while node+0x6C is 1 (the "text
+// changed" flag the game sets, cleared by the draw: sub_822F6D60 at 822F6EDC / 822F6FC0), so the flag
+// is set whenever the string drawn for the node is not the one drawn last.
+std::mutex g_swap_mutex;
+std::unordered_map<uint32_t, uint32_t> g_swapped;  // node -> string drawn last; nodes ever swapped
+std::atomic<bool> g_swapped_any{false};
+
+void MarkIfChanged(uint8_t* base, uint32_t node, uint32_t now, bool swapping) {
+  if (!REX_LOAD_U32(node + 0x68)) {
+    return;  // no built picture: the draw lays the text out each time
+  }
+  std::lock_guard lock(g_swap_mutex);
+  auto it = g_swapped.find(node);
+  if (it == g_swapped.end()) {
+    if (!swapping) {
+      return;
+    }
+    if (g_swapped.size() > 8192) {
+      g_swapped.clear();
+    }
+    g_swapped.emplace(node, now);
+    g_swapped_any = true;
+    REX_STORE_U8(node + 0x6C, 1);
+  } else if (it->second != now) {
+    it->second = now;
+    REX_STORE_U8(node + 0x6C, 1);
+  }
+}
+
+void DrawTextSwapped(PPCContext& ctx, uint8_t* base, uint32_t node, uint32_t swap) {
+  const uint32_t own = REX_LOAD_U32(node + 0x34);
+  MarkIfChanged(base, node, swap, true);
+  REX_STORE_U32(node + 0x34, swap);
+  __imp__sub_822F6D60(ctx, base);
+  REX_STORE_U32(node + 0x34, own);
+}
+
+// A copy of the game's counted string at `like` (its header: run txt6) holding `out`, or 0.
+uint32_t GuestCountedCopy(uint8_t* base, uint32_t like, const std::u16string& out) {
+  if (!GuestReadable(base, like - 16, 16)) {
     return 0;
   }
   const uint32_t size = 16 + uint32_t(out.size() + 1) * 2;
@@ -1100,7 +1630,7 @@ uint32_t KeyPromptText(uint8_t* base, uint32_t text) {
     return 0;
   }
   const uint32_t guest = block + 16;
-  REX_STORE_U32(block, REX_LOAD_U32(text - 16));
+  REX_STORE_U32(block, REX_LOAD_U32(like - 16));
   REX_STORE_U32(block + 4, uint32_t(out.size()));
   REX_STORE_U32(block + 8, uint32_t(out.size()));
   REX_STORE_U32(block + 12, 0x10000000);
@@ -1108,12 +1638,49 @@ uint32_t KeyPromptText(uint8_t* base, uint32_t text) {
     REX_STORE_U16(guest + uint32_t(i) * 2, uint16_t(out[i]));
   }
   REX_STORE_U16(guest + uint32_t(out.size()) * 2, 0);
-  if (copies.size() > 2048) {
-    copies.clear();
-  }
-  copies[text] = {std::move(source), guest};
   return guest;
 }
+
+// PC SETTINGS: the choice a value list of the open page shows, for a text under it (the list's item
+// text is six nodes below the list, run optq1), as a game string; 0 for any other text.
+uint32_t PcValueText(uint8_t* base, uint32_t node) {
+  const uint32_t text = REX_LOAD_U32(node + 0x34);
+  if (!GuestReadable(base, text - 16, 18)) {
+    return 0;
+  }
+  std::string value;
+  {
+    std::lock_guard lock(g_pc_mutex);
+    uint32_t up = node;
+    for (int depth = 0; depth < 8 && value.empty(); ++depth) {
+      if (!GuestReadable(base, up + 0x10, 4)) {
+        return 0;
+      }
+      up = REX_LOAD_U32(up + 0x10);
+      if (up < 0x40000000 || up >= 0xE0000000) {
+        return 0;
+      }
+      if (auto it = g_pc_values.find(up); it != g_pc_values.end()) {
+        value = it->second;
+      }
+    }
+  }
+  if (value.empty()) {
+    return 0;
+  }
+  static std::mutex copies_mutex;
+  static std::unordered_map<std::string, uint32_t> copies;  // one guest copy per text, kept
+  std::lock_guard lock(copies_mutex);
+  if (auto it = copies.find(value); it != copies.end()) {
+    return it->second;
+  }
+  const uint32_t guest = GuestCountedCopy(base, text, std::u16string(value.begin(), value.end()));
+  if (guest && copies.size() < 4096) {
+    copies[value] = guest;
+  }
+  return guest;
+}
+
 }  // namespace
 
 REX_HOOK_RAW(sub_822F6D60) {
@@ -1121,14 +1688,36 @@ REX_HOOK_RAW(sub_822F6D60) {
   if (ts3::MenuMouseEnabled()) {
     ReportTextDraw(base, node, context);
   }
+  if (g_pc_later_any.load(std::memory_order_relaxed)) {
+    uint32_t state = 0;
+    {
+      std::lock_guard lock(g_pc_mutex);
+      if (std::chrono::steady_clock::now() >= g_pc_later_at) {
+        state = g_pc_later_state;
+        g_pc_later_any = false;
+      }
+    }
+    if (state) {
+      const auto saved = ctx;
+      const uint32_t status = RunLua(ctx, base, state,
+                                     "local f = TS3PcLater TS3PcLater = nil if f then local old = currentScene "
+                                     "currentScene = Scenes.SMainMenu f() currentScene = old end");
+      ctx = saved;
+      REXLOG_INFO("ts3 pc: later step ran ({})", status);
+    }
+  }
+  if (g_pc_values_any.load(std::memory_order_relaxed) && GuestReadable(base, node + 0x10, 0x28)) {
+    if (const uint32_t value = PcValueText(base, node)) {
+      DrawTextSwapped(ctx, base, node, value);
+      return;
+    }
+  }
   const std::string& prompts = REXCVAR_GET(ts3_key_prompts);
   if ((prompts == "keyboard" || (prompts == "auto" && rex::input::KeyboardLastUsed(0))) &&
       GuestReadable(base, node + 0x34, 4)) {
     const uint32_t text = REX_LOAD_U32(node + 0x34);
     if (const uint32_t prompt = KeyPromptText(base, text)) {
-      REX_STORE_U32(node + 0x34, prompt);
-      __imp__sub_822F6D60(ctx, base);
-      REX_STORE_U32(node + 0x34, text);
+      DrawTextSwapped(ctx, base, node, prompt);
       return;
     }
   }
@@ -1189,6 +1778,9 @@ REX_HOOK_RAW(sub_822F6D60) {
       REXLOG_INFO("ts3 watch node {:08X} ctx {:08X} +{:02X}:{}", node, context, off,
                   line(context + off, 0x20));
     }
+  }
+  if (g_swapped_any.load(std::memory_order_relaxed) && GuestReadable(base, node + 0x34, 0x3C)) {
+    MarkIfChanged(base, node, REX_LOAD_U32(node + 0x34), false);
   }
   __imp__sub_822F6D60(ctx, base);
 }

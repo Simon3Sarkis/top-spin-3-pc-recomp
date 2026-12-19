@@ -38,9 +38,10 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | Modes | Exhibition doubles (3 CPUs) | works | `tour_doubles2` |
 | Modes | Xbox LIVE: sign-in question, back to menu | as a console without Live | `tour_live2` |
 | Input | System message box and keyboard with a pad | works (scripted pad); B on a box = last button | `pad_cancel4`, `pad_kb5` |
-| Display | Console 1080p mode: the game draws 1280x720 and the console scaled it | PC SETTINGS (SDK overlay) offers 720p x 1/2/3/4 only | `res1080` |
+| Display | Console 1080p mode: the game draws 1280x720 and the console scaled it | PC SETTINGS offers 720p x 1/2/3/4 only | `res1080` |
 | Display | 3x internal (3840x2160): same pictures, sharper, no seams | works | `s3_v1` vs `xps_v1` |
-| PC menus | PC SETTINGS + EXIT GAME in the main menu (switch, off = console) | works | `rows5`..`rows12`, `pause4` |
+| PC menus | PC SETTINGS + EXIT GAME in the main menu (`ts3_pc_menu_rows`, on; off = console) | works; with it on, OPTIONS' ACHIEVEMENTS and CREDITS are unseen (open) | `rows5`..`rows12`, `of10b` (NOTES 28) |
+| PC menus | PC SETTINGS pages drawn by the game (its rows, slide, arrows, bar) | 6 pages, live changes, back and forth | `pcs17a` (NOTES 28) |
 | PC menus | The same two rows in the pause menu | work but not drawn yet | `pause4`, `pausel1` |
 | Shaders | Cold start, whole tour: shaders built during play | 0 in 11 chunks; 0 held frames | `xps_*` (NOTES 17) |
 | Frame rate | Uncapped game speed | ~1.6x fast; console rate (vsync 60) stays the default | `basefree`, `rtfree`, `speed60` |

@@ -1,0 +1,25 @@
+# The real OPTIONS page before any PC SETTINGS page (are ACHIEVEMENTS and CREDITS drawn in a build
+# with the PC rows?).
+0 log boot
+5000 press START 150
+8000 press START 150
+11000 press START 150
+14000 press START 150
+17000 press START 150
+20000 press START 150
+23000 press START 150
+26000 press START 150
+29000 press START 150
+32000 press START 150
+36500 press UP 120
+37100 snap 037_up1
+37200 press UP 120
+37800 snap 037_up2
+37900 press UP 120
+38600 snap 038_options_row
+39000 press A 150
+41400 set ts3_text_log 200
+41500 snap 041_real_options
+42000 press B 150
+44000 snap 044_main
+44500 quit

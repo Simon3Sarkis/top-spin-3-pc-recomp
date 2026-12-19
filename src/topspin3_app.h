@@ -22,6 +22,7 @@
 #include "topspin3_install.h"
 #include "topspin3_launcher.h"
 #include "topspin3_menu.h"
+#include "topspin3_pc_settings.h"
 #include "topspin3_shader_prep.h"
 
 class TopSpin3App : public rex::ReXApp {
@@ -68,8 +69,8 @@ class TopSpin3App : public rex::ReXApp {
     return defaults;
   }
 
-  // The main menu's PC SETTINGS row opens the settings pages (the setup window's, in its in-game
-  // form) over the paused menu; EXIT GAME's Yes quits as the window's close does.
+  // Test only (ts3_pc_settings_overlay, off): PC SETTINGS opens the SDK's settings overlay instead of
+  // the pages the game draws. EXIT GAME's Yes quits as the window's close does.
   void OpenPcSettings() {
     if (settings_ || !imgui_drawer()) {
       return;
@@ -107,6 +108,19 @@ class TopSpin3App : public rex::ReXApp {
   }
 
   void OnPreLaunchModule() override {
+    // PC SETTINGS, drawn by the game (topspin3_menu.cpp): the setup window's settings, used on the UI
+    // thread (this one).
+    if (window() && !pc_model_) {
+      rex::ui::SettingsModel::Config config;
+      config.settings_path = ts3::UserSettingsPath();
+      config.defaults_path = rex::filesystem::GetExecutableFolder() / "topspin3.toml";
+      config.in_game = true;
+      pc_model_ = std::make_unique<rex::ui::SettingsModel>(window(), std::move(config));
+      ts3::SetPcSettingsModel(
+          pc_model_.get(),
+          [this](std::function<void()> task) { app_context().CallInUIThreadDeferred(std::move(task)); },
+          ts3::UserSettingsPath());
+    }
     ts3::SetMenuActions({
         [this]() { app_context().CallInUIThreadDeferred([this]() { OpenPcSettings(); }); },
         [this]() { app_context().CallInUIThreadDeferred([this]() { CloseGameWindow(); }); },
@@ -117,6 +131,11 @@ class TopSpin3App : public rex::ReXApp {
     }
   }
 
+  void OnShutdown() override {
+    ts3::SetPcSettingsModel(nullptr, {}, {});
+    pc_model_.reset();
+  }
+
  private:
   static void PortablePaths(const std::filesystem::path& exe_dir, rex::PathConfig& paths) {
     if (std::filesystem::exists(exe_dir / "portable.txt")) {
@@ -125,5 +144,6 @@ class TopSpin3App : public rex::ReXApp {
     }
   }
 
-  std::unique_ptr<rex::ui::LauncherDialog> settings_;  // PC SETTINGS from the main menu
+  std::unique_ptr<rex::ui::LauncherDialog> settings_;  // test only: ts3_pc_settings_overlay
+  std::unique_ptr<rex::ui::SettingsModel> pc_model_;   // PC SETTINGS' values
 };

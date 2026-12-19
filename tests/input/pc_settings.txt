@@ -1,0 +1,74 @@
+# PC SETTINGS drawn by the game (NOTES 28): categories (the main menu's rows), a category's page (the
+# OPTIONS rows: scrolling, a live change), back, the other pages, then the real OPTIONS (restored).
+# Back from GRAPHICS is followed 200 ms later by DOWN and 700 ms later by A (presses during the
+# slide back: they must reach PERFORMANCE).
+0 log boot
+5000 press START 150
+8000 press START 150
+11000 press START 150
+14000 press START 150
+17000 press START 150
+20000 press START 150
+23000 press START 150
+26000 press START 150
+29000 press START 150
+32000 press START 150
+36000 snap 036_menu
+36500 press UP 120
+37200 press UP 120
+38000 snap 038_pc_row
+38500 press A 150
+40500 snap 040_categories
+41000 press A 150
+43500 snap 043_display
+44000 press DOWN 120
+44700 press DOWN 120
+45400 press DOWN 120
+46100 snap 046_display_row4
+46500 press DOWN 120
+47200 press DOWN 120
+48000 snap 048_display_scrolled
+48500 press RIGHT 120
+50000 snap 050_display_changed
+50500 press LEFT 120
+51500 press B 150
+53500 snap 053_back_categories
+54000 press DOWN 120
+54700 press A 150
+57000 snap 057_graphics
+57100 press DOWN 120
+57600 press DOWN 120
+58100 press DOWN 120
+58600 press DOWN 120
+59200 snap 059_graphics_scrolled
+59400 press RIGHT 120
+60200 snap 060_graphics_sharpening_right
+60400 press LEFT 120
+60800 press B 150
+61000 press DOWN 120
+61500 press A 150
+62500 snap 062_performance
+63000 press B 150
+65000 press DOWN 120
+65700 press A 150
+68000 snap 068_audio
+68500 press B 150
+70500 press DOWN 120
+71200 press A 150
+73500 snap 073_controller
+74000 press B 150
+76000 press DOWN 120
+76700 press A 150
+79000 snap 079_keys
+79500 press B 150
+81500 snap 081_categories_last
+82000 press B 150
+84000 snap 084_main_again
+84500 press UP 120
+85500 press A 150
+88000 snap 088_real_options
+88500 press DOWN 120
+89500 snap 089_real_options_row2
+90000 press B 150
+92000 snap 092_main
+92500 quit

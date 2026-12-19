@@ -107,8 +107,10 @@ audio recordings.
    game's own button template and '{0}' text, the game's own OK / CANCEL message box, OK quits).
    Pause menu: the rows work but the game doesn't draw them yet (`ts3_pc_pause_rows`; the new
    template copies lack their pre-baked render objects, and adding them wasn't enough, NOTES 22).
-   PC SETTINGS opens the SDK's settings overlay; pages drawn by the game: plan in NOTES 22 (reuse
-   the OPTIONS rows inside SMainMenu), not started.
+   PC SETTINGS pages are drawn by the game (2026-12-19, NOTES 28): categories on the main menu's rows,
+   pages on the OPTIONS rows, every change applied at once; rows on by default. Open: ACHIEVEMENTS /
+   CREDITS unseen in OPTIONS while the rows are on; pause-menu rows; restart rows live with Forza 3's
+   Apply commit; mouse on the pages.
 4. **Settings**: display (window mode, resolution, refresh rate, 16:9 only); internal resolution
    (the console's own, then 1440p, 4K, 5K, all artifact-free; the game draws 720p in its 1080p mode
    too, so "1080p" is not offered, NOTES 21); frame rate (30/60/120/144/display/
