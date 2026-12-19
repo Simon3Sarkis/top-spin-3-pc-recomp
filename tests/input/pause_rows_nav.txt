@@ -1,0 +1,33 @@
+# Pause menu with the PC rows: open it, step down to PC SETTINGS, EXIT GAME and round to the top, resume.
+# Find the pause menu in a match
+0 log boot
++3000  pressuntil START 1500 640 664 122 3 3 16 90000
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++6000 press START 150
++500 waitpixel 706 446 15 176 9 40 30000
++500 snap wait
++300 press START 150
++1500 snap pause1
++800 press DOWN 120
++800 press DOWN 120
++800 press DOWN 120
++800 press DOWN 120
++1000 snap pause_pc
++800 press DOWN 120
++1000 snap pause_exitgame
++800 press DOWN 120
++1000 snap pause_wrap
++1000 press START 150
++1500 snap resumed
++500 quit

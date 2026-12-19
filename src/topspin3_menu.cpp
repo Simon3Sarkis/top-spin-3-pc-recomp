@@ -208,6 +208,29 @@ struct MenuPatch {
 
 constexpr uint32_t kNewNodes = 4;
 
+REXCVAR_DEFINE_BOOL(ts3_pause_rows_panel, false, "Top Spin 3/Debug",
+                    "Research (with ts3_pc_pause_rows): the pause panel grows for the two new rows (a white "
+                    "bar each, the corner pieces and the B / START line two rows lower)")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+REXCVAR_DEFINE_BOOL(ts3_pause_rows_panel_corners, true, "Top Spin 3/Debug",
+                    "Research (with ts3_pause_rows_panel): the corner pieces move down too")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+
+// The pause panel for the new rows: each new row's node holds a frame node (group2's frame, where the
+// panel's meshes live) with a copy of EXIT MATCH's bar (MapInGame16); EXIT GAME's frame also holds the
+// corner pieces (MapInGame13, 12, 7), whose originals hide. Nodes per new row: the row, the frame,
+// the meshes, the template. Tried and wrong: the frame before the template (panel1: the game stopped
+// as the pause scene was built); the template is the row's first child, as in the stock rows.
+constexpr uint32_t kPanelCorners = 3;
+uint32_t PanelCorners() { return REXCVAR_GET(ts3_pause_rows_panel_corners) ? kPanelCorners : 0; }
+bool PausePanel(const MenuPatch& p) {
+  return std::string(p.scene) == "SInGame" && REXCVAR_GET(ts3_pause_rows_panel);
+}
+uint32_t NewNodes(const MenuPatch& p) { return PausePanel(p) ? 4 + 4 + PanelCorners() : kNewNodes; }
+uint32_t NewRowNode(const MenuPatch& p, uint32_t row) {
+  return p.last_node + 1 + row * (PausePanel(p) ? 4 : 2);
+}
+
 // SMainMenu (Exhibition.arc): OPTIONS is Button8, node 21 (Color_Button8) with TButton 22; ids
 // 1..250. Its eight rows are spaced closer (19.4 instead of 21.9) so ten fit the panel.
 // SInGame (each venue's archive): EXIT MATCH is Button6, node 28 (a Node) with TIGSettingButton 29;
@@ -373,7 +396,7 @@ std::vector<uint8_t> AddMenuControls(const std::vector<uint8_t>& blob, const Men
   for (auto& root : roots) {
     Walk(root, "", [&](ControlEntry& e, const std::string&) {
       if (HasNode(e) && NodeOf(e) > p.last_node) {
-        e.node_ref += kNewNodes << 16;
+        e.node_ref += NewNodes(p) << 16;
       }
     });
     WriteControl(out, root);
@@ -383,7 +406,7 @@ std::vector<uint8_t> AddMenuControls(const std::vector<uint8_t>& blob, const Men
   for (uint32_t row = 0; row < 2; ++row) {
     ControlEntry e = stock;
     e.name = p.rows[row];
-    const uint32_t node = p.last_node + 1 + row * 2;
+    const uint32_t node = NewRowNode(p, row);
     Walk(e, "", [&](ControlEntry& c, const std::string& path) {
       if (HasNode(c)) {
         c.node_ref = node << 16 | (c.node_ref & 0xFFFF);
@@ -411,8 +434,8 @@ REXCVAR_DEFINE_BOOL(ts3_hide_achievements, true, "Top Spin 3",
                     "Hide OPTIONS > ACHIEVEMENTS (it only opens the system's achievements view)");
 
 // A node's PositioningInfo: translate x y z, scale x y z, then six zeros (48 bytes).
-std::string NodePosition(float x, float y) {
-  const float values[12] = {x, y, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0};
+std::string NodePosition(float x, float y, float scale = 1) {
+  const float values[12] = {x, y, 0, scale, scale, scale, 0, 0, 0, 0, 0, 0};
   uint8_t bytes[48];
   for (int i = 0; i < 12; ++i) {
     uint32_t v;
@@ -432,7 +455,7 @@ if p.Name ~= "{name}" or p.NodeNumber ~= {node} or p.ChildrenCount ~= 1 or t.Nod
   error("{scene} layout is not the one expected")
 end
 local function renumber(n)
-  if n.NodeNumber and n.NodeNumber > {last} then n.NodeNumber = n.NodeNumber + 4 end
+  if n.NodeNumber and n.NodeNumber > {last} then n.NodeNumber = n.NodeNumber + {shift} end
   local kids = n.Children
   if kids then
     local i = 1
@@ -444,7 +467,7 @@ local pos = {{ {pos1}, {pos2} }}
 local rows = {{ "{row1}", "{row2}" }}
 local i = 1
 while i <= 2 do
-  local node = {last} + 1 + (i - 1) * 2
+  local node = {last} + 1 + (i - 1) * {stride}
   p.Children[i + 1] = {{ Name = "{prefix}" .. rows[i], NodeNumber = node, Type = "{type}",
     Flags = t.Flags, Visible = true, Color = {color}, ChildrenCount = 1,
     PositioningInfo = pos[i],
@@ -454,14 +477,15 @@ while i <= 2 do
   i = i + 1
 end
 p.ChildrenCount = 3
-SceneData.NodeCount = SceneData.NodeCount + 4
+SceneData.NodeCount = SceneData.NodeCount + {shift}
 local types = SceneData.NodeTypes[t.Flags]
 types.{type} = (types.{type} or 0) + 2
 types.Template = (types.Template or 0) + 2
 )LUA",
                                 fmt::arg("path", p.parent_path), fmt::arg("name", p.parent_name),
                                 fmt::arg("node", p.source_node), fmt::arg("last", p.last_node),
-                                fmt::arg("scene", p.scene),
+                                fmt::arg("scene", p.scene), fmt::arg("shift", NewNodes(p)),
+                                fmt::arg("stride", NewRowNode(p, 1) - NewRowNode(p, 0)),
                                 fmt::arg("pos1", NodePosition(0, -p.step)),
                                 fmt::arg("pos2", NodePosition(0, -2 * p.step)),
                                 fmt::arg("row1", p.rows[0]), fmt::arg("row2", p.rows[1]),
@@ -503,6 +527,66 @@ end
         "local b = SceneData.Graph.Children[2].Children[1].Children[1].Children[8]\n"
         "if b.Name == \"Color_BackButtonText\" then b.PositioningInfo = {} end\n",
         NodePosition(0, -10 - 2 * p.step));
+    if (PausePanel(p)) {
+      // The text under it moves too (its node, stock (-69.86, -46.69) at scale 0.4: the line's own
+      // node keeps its stock place in pborrow1, so something sets it).
+      lua += fmt::format(
+          "local bt = b.Children[1]\n"
+          "if bt.Name == \"BackButtonText\" then bt.PositioningInfo = {} end\n",
+          NodePosition(-69.86321f, -46.69073f - 2 * p.step, 0.4f));
+      lua += fmt::format(R"LUA(
+local g1 = SceneData.Graph.Children[2].Children[1].Children[1]
+local g2 = g1.Children[1].Children[1]
+if g2.Name ~= "group2" then error("SInGame panel is not the one expected") end
+local mesh = {{}}
+local i = 1
+while g2.Children[i] do mesh[g2.Children[i].Name] = g2.Children[i]; i = i + 1 end
+local function copy(n, number)
+  return {{ Name = "PC" .. n.Name, NodeNumber = number, Type = n.Type, MeshName = n.MeshName,
+    Flags = n.Flags, Visible = true, ChildrenCount = 0, PositioningInfo = n.PositioningInfo,
+    TexturePositioningInfo = n.TexturePositioningInfo }}
+end
+local corners = {{ "MapInGame13", "MapInGame12", "MapInGame7" }}
+if not mesh.MapInGame16 then error("SInGame panel has no MapInGame16") end
+i = 1
+while i <= 3 do
+  if not mesh[corners[i]] then error("SInGame panel has no " .. corners[i]) end
+  i = i + 1
+end
+i = 1
+while i <= 2 do
+  local row = p.Children[i + 1]
+  local template = row.Children[1]
+  local base = row.NodeNumber
+  local frame = {{ Name = "PCPanel" .. i, NodeNumber = base + 2, Type = "Node", Flags = g2.Flags,
+    Visible = true, ChildrenCount = 1, PositioningInfo = {frame}, Children = {{}} }}
+  template.NodeNumber = base + 1
+  frame.Children[1] = copy(mesh.MapInGame16, base + 3)
+  local types = SceneData.NodeTypes[mesh.MapInGame16.Flags]
+  types.Mesh = (types.Mesh or 0) + 1
+  types = SceneData.NodeTypes[g2.Flags]
+  types.Node = (types.Node or 0) + 1
+  if i == 2 then
+    local k = 1
+    while k <= {corners} do
+      local c = mesh[corners[k]]
+      frame.Children[k + 1] = copy(c, base + 3 + k)
+      types = SceneData.NodeTypes[c.Flags]
+      types.Mesh = (types.Mesh or 0) + 1
+      c.Visible = false
+      k = k + 1
+    end
+    frame.ChildrenCount = 1 + {corners}
+  end
+  row.Children = {{ template, frame }}
+  row.ChildrenCount = 2
+  i = i + 1
+end
+if p.Children[3].NodeNumber ~= {last} + 5 then error("SInGame panel numbering is not the one expected") end
+)LUA",
+                         fmt::arg("frame", NodePosition(22.18608f, 14.98556f)), fmt::arg("last", p.last_node),
+                         fmt::arg("corners", PanelCorners()));
+    }
   }
   return lua;
 }

@@ -148,8 +148,9 @@ audio recordings.
 9. **Ultra-wide** (night list item 9): Hor+ camera, sides filled, the match HUD at the edges, menus in
    the middle (NOTES 31, `aspect_ratio` / PC SETTINGS > DISPLAY > Picture shape).
 10. **Pause menu rows** (night list item 3): the texts draw with borrowed objects (the stock rows' hidden
-    arrows, `ts3_pause_rows_borrow`, NOTES 22 seventh look), stock rows intact. Left: the panel's white bars
-    and the footer line for the two new rows (layout), then on by default.
+    arrows, `ts3_pause_rows_borrow`, NOTES 22 seventh look), stock rows intact, the focus moves through
+    them and the footer moves under them (`ts3_pause_rows_panel`, eighth look). Left: the panel's white
+    bars for the two new rows (copied meshes under the rows don't draw), then on by default.
 11. **Frame rate above 60** (night list item 7): done as an option, 120 (smoothed), game speed
     unchanged by stopwatch (NOTES 32). Overlay, HUD and menus checked at 16:9 and 21:9. The 21:9 fly-over
     band (replays drew the next frame's half-written vertex data) is fixed in the SDK (NOTES 32). Left: a

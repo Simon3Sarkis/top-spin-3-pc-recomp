@@ -438,6 +438,19 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       bars still end at EXIT MATCH (the bars are the scene's own meshes, SInGame_0_MapInGame*), so the new
       rows sit on the court under the panel and the "START RESUME  B BACK" line crosses PC SETTINGS.
       Next: two more bars and the panel / footer moved down in the layout.
+    - Eighth look (2026-12-19 15:38-16:27, research switch `ts3_pause_rows_panel`, off, with
+      `ts3_pause_rows_panel_corners`; builds `panel1`, `panel2`, `tests/input/pause_rows_nav.txt`): the panel.
+      Each new row's node gets a frame node in the panel's own frame (group2, (22.186, 14.986) from the row)
+      holding a copy of EXIT MATCH's bar (MapInGame16, its exact positioning), and EXIT GAME's frame the
+      corner pieces (MapInGame13, 12, 7) with the originals hidden. Node numbers stay depth-first (11 new
+      nodes, ControlData shifted to match). `panel1` (frame before the template): **the game stopped** as the
+      pause scene was built (frame stats and the script stop at 15:38:50). Template first (`panel2` without
+      corners, `panel3` with): no stop. **The B / START line now sits under EXIT GAME** (its text node moved;
+      its own node keeps the stock place, something else sets it). Down x4 -> PC SETTINGS, Down -> EXIT GAME,
+      Down -> RESUME MATCH (round). **But the copied meshes don't draw** (no bars under the new rows; in
+      `panel3` the originals hide and the copies don't show): a mesh under a row's node is not drawn, or not
+      bound. Next: the copies in group2 itself (every later node renumbered), or the bars' look from a
+      template the row already draws.
     - The same cause emptied OPTIONS' ACHIEVEMENTS / CREDITS in the main menu (NOTES 28): fixed there by
       giving the new rows the objects of two Xbox LIVE sub-rows the PC build never shows (`ts3_pc_rows_keys`,
       NOTES 34).
@@ -615,7 +628,16 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       (`fin3_mouse`). Not understood: a P press 2 s after the serve (t = 100.5 s) did nothing in three runs
       (`kp7`, `fin2`, `fin3`) while Escape at the same moment paused in `kb1`. Not checked: Escape closing the
       pause menu (the sequence shifted), switching back to pad pictures when a real controller is used
-      (scripts have no device), the tutorials' sentences.
+      (scripts have no device).
+    - **Tutorials (2026-12-19 14:25, Top Spin School, no career save needed; build `pick1`, run `school1`,
+      `tests/input/school_keys.txt`, keys only):** the intro pages read "[A] SKIP ... [ENTER] NEXT"; the
+      lesson box "How to swing" reads "Press [S], [D] or [A] to prepare the swing. Point [ARROWS] in the
+      direction you want to aim. Release [S], [D] or [A] to initiate the swing", footer "CONTINUE [ENTER]
+      BACK [BACKSPACE]"; the school menus "Back [D]" (B as a sentence: D is B's play key, and works there).
+      Left as the console's pictures: the pictures inside two intro pages (an A button, LT + A: art in the
+      page's image) and the lesson HUD's effect box (an A button). The HUD box is art too: at that moment
+      the HUD's four text nodes hold "1/6" and three empty strings (`stext1`, `ts3_text_log` from the
+      script, `tests/input/school_textlog.txt`). Changing them would need new pictures: not done.
 
 28. **PC SETTINGS drawn by the game (2026-12-19, coordinator's order "native, like Forza 3 and Knights
     Contract"; builds `pcs1`-`pcs17`, proof run `pcs17a`, `tests/input/pc_settings.txt`; SDK unchanged).**
