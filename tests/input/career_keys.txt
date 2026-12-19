@@ -1,0 +1,42 @@
+# Career by keyboard (tutorial prompts as key names, NOTES 27): from the test save work/saves/created_player
+# (a player made in a test copy): CAREER, the start warning, the brief / objectives / coach tip pages, the
+# AMATEUR hub, into the first match. tour_career with keys (Down / Return) in place of the pad.
+0      log boot
++3000  pressuntil START 1500 640 664 122 3 3 16 90000
++3000  snap s00
++3500  snap s01
++200   key Down 120
++3500  snap s02
++200   key Return 150
++6000  snap s03
++200   key Return 150
++6000  snap s04
++200   key Return 150
++6000  snap s05
++200   key Return 150
++6000  snap s06
++200   key Return 150
++6000  snap s07
++200   key Return 150
++6000  snap s08
++200   key Return 150
++6000  snap s09
++200   key Return 150
++6000  snap s10
++200   key Return 150
++6000  snap s11
++200   key Return 150
++6000  snap s12
++200   key Return 150
++6000  snap s13
++200   key Return 150
++6000  snap s14
++200   key Return 150
++6000  snap s15
++200   key Return 150
++8000  snap s16
++8000  snap s17
++8000  snap s18
++8000  snap s19
++8000  snap s20
++500   quit

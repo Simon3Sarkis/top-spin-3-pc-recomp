@@ -216,20 +216,23 @@ REXCVAR_DEFINE_BOOL(ts3_pause_rows_panel_corners, true, "Top Spin 3/Debug",
                     "Research (with ts3_pause_rows_panel): the corner pieces move down too")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
 
-// The pause panel for the new rows: each new row's node holds a frame node (group2's frame, where the
-// panel's meshes live) with a copy of EXIT MATCH's bar (MapInGame16); EXIT GAME's frame also holds the
-// corner pieces (MapInGame13, 12, 7), whose originals hide. Nodes per new row: the row, the frame,
-// the meshes, the template. Tried and wrong: the frame before the template (panel1: the game stopped
-// as the pause scene was built); the template is the row's first child, as in the stock rows.
+// The pause panel for the new rows: group2 (the panel's meshes: its bars, MapInGame9 / 14 / 15 / 16, and
+// corner pieces) gets two frame nodes, one and two rows lower, after its last child (MapInGame7, node
+// 17); the first holds a copy of EXIT MATCH's bar (MapInGame16), the second another and copies of the
+// corner pieces (MapInGame13, 12, 7), whose originals hide. Every node after 17 moves up by those.
+// Tried and wrong: the copies under the new rows' own nodes, before the template (panel1: the game
+// stopped as the pause scene was built) and after it (panel2-panel4: nothing drawn, whatever their names;
+// a row draws its template only).
 constexpr uint32_t kPanelCorners = 3;
+constexpr uint32_t kPanelAfter = 17;  // group2's last node (MapInGame7)
 uint32_t PanelCorners() { return REXCVAR_GET(ts3_pause_rows_panel_corners) ? kPanelCorners : 0; }
 bool PausePanel(const MenuPatch& p) {
   return std::string(p.scene) == "SInGame" && REXCVAR_GET(ts3_pause_rows_panel);
 }
-uint32_t NewNodes(const MenuPatch& p) { return PausePanel(p) ? 4 + 4 + PanelCorners() : kNewNodes; }
-uint32_t NewRowNode(const MenuPatch& p, uint32_t row) {
-  return p.last_node + 1 + row * (PausePanel(p) ? 4 : 2);
-}
+uint32_t PanelNodes(const MenuPatch& p) { return PausePanel(p) ? 4 + PanelCorners() : 0; }
+uint32_t NewNodes(const MenuPatch&) { return kNewNodes; }
+// A new row's node in the final numbering.
+uint32_t NewRowNode(const MenuPatch& p, uint32_t row) { return p.last_node + PanelNodes(p) + 1 + row * 2; }
 
 // SMainMenu (Exhibition.arc): OPTIONS is Button8, node 21 (Color_Button8) with TButton 22; ids
 // 1..250. Its eight rows are spaced closer (19.4 instead of 21.9) so ten fit the panel.
@@ -396,7 +399,9 @@ std::vector<uint8_t> AddMenuControls(const std::vector<uint8_t>& blob, const Men
   for (auto& root : roots) {
     Walk(root, "", [&](ControlEntry& e, const std::string&) {
       if (HasNode(e) && NodeOf(e) > p.last_node) {
-        e.node_ref += NewNodes(p) << 16;
+        e.node_ref += (NewNodes(p) + PanelNodes(p)) << 16;
+      } else if (HasNode(e) && PanelNodes(p) && NodeOf(e) > kPanelAfter) {
+        e.node_ref += PanelNodes(p) << 16;
       }
     });
     WriteControl(out, root);
@@ -485,7 +490,7 @@ types.Template = (types.Template or 0) + 2
                                 fmt::arg("path", p.parent_path), fmt::arg("name", p.parent_name),
                                 fmt::arg("node", p.source_node), fmt::arg("last", p.last_node),
                                 fmt::arg("scene", p.scene), fmt::arg("shift", NewNodes(p)),
-                                fmt::arg("stride", NewRowNode(p, 1) - NewRowNode(p, 0)),
+                                fmt::arg("stride", 2),
                                 fmt::arg("pos1", NodePosition(0, -p.step)),
                                 fmt::arg("pos2", NodePosition(0, -2 * p.step)),
                                 fmt::arg("row1", p.rows[0]), fmt::arg("row2", p.rows[1]),
@@ -537,15 +542,12 @@ end
       lua += fmt::format(R"LUA(
 local g1 = SceneData.Graph.Children[2].Children[1].Children[1]
 local g2 = g1.Children[1].Children[1]
-if g2.Name ~= "group2" then error("SInGame panel is not the one expected") end
+if g2.Name ~= "group2" or g2.ChildrenCount ~= 10 or g2.Children[10].NodeNumber ~= {after} then
+  error("SInGame panel is not the one expected")
+end
 local mesh = {{}}
 local i = 1
 while g2.Children[i] do mesh[g2.Children[i].Name] = g2.Children[i]; i = i + 1 end
-local function copy(n, number)
-  return {{ Name = "PC" .. n.Name, NodeNumber = number, Type = n.Type, MeshName = n.MeshName,
-    Flags = n.Flags, Visible = true, ChildrenCount = 0, PositioningInfo = n.PositioningInfo,
-    TexturePositioningInfo = n.TexturePositioningInfo }}
-end
 local corners = {{ "MapInGame13", "MapInGame12", "MapInGame7" }}
 if not mesh.MapInGame16 then error("SInGame panel has no MapInGame16") end
 i = 1
@@ -553,39 +555,58 @@ while i <= 3 do
   if not mesh[corners[i]] then error("SInGame panel has no " .. corners[i]) end
   i = i + 1
 end
+-- The rows' code ran first: every node after group2's last one moves up by the panel's nodes.
+local function renumber(n)
+  if n.NodeNumber and n.NodeNumber > {after} then n.NodeNumber = n.NodeNumber + {count} end
+  local kids = n.Children
+  if kids then
+    local k = 1
+    while kids[k] do renumber(kids[k]); k = k + 1 end
+  end
+end
+renumber(SceneData.Graph)
+local function copy(n, number)
+  return {{ Name = n.Name, NodeNumber = number, Type = n.Type, MeshName = n.MeshName,
+    Flags = n.Flags, Visible = true, ChildrenCount = 0, PositioningInfo = n.PositioningInfo,
+    TexturePositioningInfo = n.TexturePositioningInfo }}
+end
+local pos = {{ {pos1}, {pos2} }}
+local number = {after} + 1
 i = 1
 while i <= 2 do
-  local row = p.Children[i + 1]
-  local template = row.Children[1]
-  local base = row.NodeNumber
-  local frame = {{ Name = "PCPanel" .. i, NodeNumber = base + 2, Type = "Node", Flags = g2.Flags,
-    Visible = true, ChildrenCount = 1, PositioningInfo = {frame}, Children = {{}} }}
-  template.NodeNumber = base + 1
-  frame.Children[1] = copy(mesh.MapInGame16, base + 3)
-  local types = SceneData.NodeTypes[mesh.MapInGame16.Flags]
-  types.Mesh = (types.Mesh or 0) + 1
-  types = SceneData.NodeTypes[g2.Flags]
+  local frame = {{ Name = "PCPanel" .. i, NodeNumber = number, Type = "Node", Flags = g2.Flags,
+    Visible = true, ChildrenCount = 1, PositioningInfo = pos[i], Children = {{}} }}
+  local types = SceneData.NodeTypes[g2.Flags]
   types.Node = (types.Node or 0) + 1
+  frame.Children[1] = copy(mesh.MapInGame16, number + 1)
+  types = SceneData.NodeTypes[mesh.MapInGame16.Flags]
+  types.Mesh = (types.Mesh or 0) + 1
+  number = number + 2
   if i == 2 then
     local k = 1
     while k <= {corners} do
       local c = mesh[corners[k]]
-      frame.Children[k + 1] = copy(c, base + 3 + k)
+      frame.Children[k + 1] = copy(c, number)
       types = SceneData.NodeTypes[c.Flags]
       types.Mesh = (types.Mesh or 0) + 1
       c.Visible = false
+      number = number + 1
       k = k + 1
     end
     frame.ChildrenCount = 1 + {corners}
   end
-  row.Children = {{ template, frame }}
-  row.ChildrenCount = 2
+  g2.Children[10 + i] = frame
   i = i + 1
 end
-if p.Children[3].NodeNumber ~= {last} + 5 then error("SInGame panel numbering is not the one expected") end
+g2.ChildrenCount = 12
+SceneData.NodeCount = SceneData.NodeCount + {count}
+if number ~= {after} + 1 + {count} or p.Children[2].NodeNumber ~= {row1} then
+  error("SInGame panel numbering is not the one expected")
+end
 )LUA",
-                         fmt::arg("frame", NodePosition(22.18608f, 14.98556f)), fmt::arg("last", p.last_node),
-                         fmt::arg("corners", PanelCorners()));
+                         fmt::arg("after", kPanelAfter), fmt::arg("count", PanelNodes(p)),
+                         fmt::arg("pos1", NodePosition(0, -p.step)), fmt::arg("pos2", NodePosition(0, -2 * p.step)),
+                         fmt::arg("row1", NewRowNode(p, 0)), fmt::arg("corners", PanelCorners()));
     }
   }
   return lua;

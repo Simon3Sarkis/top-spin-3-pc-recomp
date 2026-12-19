@@ -451,6 +451,13 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       `panel3` the originals hide and the copies don't show): a mesh under a row's node is not drawn, or not
       bound. Next: the copies in group2 itself (every later node renumbered), or the bars' look from a
       template the row already draws.
+    - Ninth look (17:27-17:47, builds `panel4`, `panel5`): the copies named as the originals (`panel4`), then
+      in group2 itself, inside two frame nodes one and two rows lower, every node after 17 renumbered
+      (`panel5`, ControlData to match): **still nothing drawn**, the hidden originals hide, nothing stops. The
+      scene's Lua has only shaders per mesh name (`SceneData.Model.Meshes.<name>`); the geometry is in a
+      binary part of the archive (680 KB, `MapInGame16` named once): one mesh per name, bound to one node.
+      A copied node has no geometry of its own. So bars need new geometry built into that resource in
+      memory (research), or the rows go without bars. Owner's choice (MORNING).
     - The same cause emptied OPTIONS' ACHIEVEMENTS / CREDITS in the main menu (NOTES 28): fixed there by
       giving the new rows the objects of two Xbox LIVE sub-rows the PC build never shows (`ts3_pc_rows_keys`,
       NOTES 34).
@@ -638,6 +645,12 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       page's image) and the lesson HUD's effect box (an A button). The HUD box is art too: at that moment
       the HUD's four text nodes hold "1/6" and three empty strings (`stext1`, `ts3_text_log` from the
       script, `tests/input/school_textlog.txt`). Changing them would need new pictures: not done.
+    - **Career (2026-12-19 17:36, build `panel4`, run `ckeys1`, `tests/input/career_keys.txt`, keys only, from
+      the test save `work/saves/created_player` copied into the run's own user data):** PLAY CAREER "[ENTER]
+      PLAY [BACKSPACE] CANCEL DELETE [A]"; the WARNING box "[ENTER] OK [BACKSPACE] CANCEL"; GENERAL BRIEF,
+      OBJECTIVES / COACH TIP and the opponents "[ENTER] NEXT"; the AMATEUR hub "[P] OPTIONS ... [W] PLAYER
+      AREA"; the venue card "CONTINUE [ENTER]"; in play "[W] TO REPLAY". Only the lone A on the chosen
+      opponent's card stays the pad picture (the focus-mark rule above).
 
 28. **PC SETTINGS drawn by the game (2026-12-19, coordinator's order "native, like Forza 3 and Knights
     Contract"; builds `pcs1`-`pcs17`, proof run `pcs17a`, `tests/input/pc_settings.txt`; SDK unchanged).**
