@@ -972,6 +972,10 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       28.0 s in `offc1`: not known (the NVIDIA cache switch doesn't fully stop the driver's Vulkan cache, so
       the second cold run may not have been fully cold). The hitch lines over 50 ms are mostly the game's
       own waits (`wait_reg_mem`, "no commands") in loading, in all four runs. So the switch stays off for Top Spin 3; the merge stays in, so later SDK work can be taken.
+    - If `vulkan_offline_pipelines` is ever turned on, turn on with it `vulkan_offline_ps_inputs_from_vs`,
+      `vulkan_offline_param_gen_variants` and `vulkan_offline_vertex_fetch_baked` (SDK session, SDK-FIXES
+      2026-12-19 ~18:10: on the 4090 at 3x, KC title / menu just under stock, GRAW multiplayer main pass -13
+      to -14 %, ~1 s more preparation at boot). They do nothing while it is off. Not measured on Top Spin 3.
 
 34. **OPTIONS: empty ACHIEVEMENTS / CREDITS fixed, ACHIEVEMENTS hidden (2026-12-19, night list item 2).**
     - **Cause of the empty rows (NOTES 28):**
