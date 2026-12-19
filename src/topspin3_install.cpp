@@ -13,7 +13,7 @@
 // one bar, then the game.
 //
 // Switches: ts3_setup (false: never show it), ts3_setup_force (tests: show it even with a game),
-// ts3_gpu_check, ts3_gpu_fake (tests: the card line compared against gpu.txt), the SDK's setup_* test
+// ts3_gpu_check, the SDK's setup_* test
 // switches (setup_test_choices, setup_shortcut_folder, setup_test_snap_dir).
 
 #include "topspin3_install.h"
@@ -47,9 +47,6 @@ REXCVAR_DEFINE_BOOL(ts3_setup_force, false, "Top Spin 3/Debug",
 REXCVAR_DEFINE_BOOL(ts3_gpu_check, true, "Top Spin 3",
                     "Installed copies: when the graphics card or driver changed since the shaders were "
                     "compiled (gpu.txt), compile them again in a small window before the game starts");
-REXCVAR_DEFINE_STRING(ts3_gpu_fake, "", "Top Spin 3/Debug",
-                      "Tests: use this as the graphics card line instead of the real one (a faked driver "
-                      "change)");
 
 namespace ts3 {
 
@@ -127,11 +124,6 @@ std::string ReadGpuFile(const fs::path& dir) {
   return line;
 }
 
-std::string Gpu() {
-  const std::string fake = REXCVAR_GET(ts3_gpu_fake);
-  return fake.empty() ? setup::GpuFingerprint() : fake;
-}
-
 fs::path InstalledCache(const fs::path& install) {
   return install / "userdata" / "cache";
 }
@@ -161,7 +153,7 @@ setup::Step ShaderStep(const fs::path& install) {
               return error;
             }
             MarkShadersPrepared(InstalledCache(install));
-            const std::string gpu = Gpu();
+            const std::string gpu = setup::GpuFingerprint();
             if (FILE* f = rex::filesystem::OpenFile(install / kGpuFile, "wb")) {
               fprintf(f, "%s\n", gpu.c_str());
               fclose(f);
@@ -291,7 +283,7 @@ bool RunSetup(const fs::path& exe_dir, const fs::path& cache_root, bool scripted
     if (!REXCVAR_GET(ts3_gpu_check)) {
       return true;
     }
-    const std::string gpu = Gpu();
+    const std::string gpu = setup::GpuFingerprint();
     const std::string saved = ReadGpuFile(exe_dir);
     if (gpu.empty() || gpu == saved) {
       return true;
