@@ -16,6 +16,10 @@ Shared with the other sessions in `F:\Xbox 360 Recomps\_shared\SDK-FIXES.md`.
 
 All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test copy of the game in
 `game/`, per-run user data in `work/userdata/<run>`.
+Owner rule (2026-12-19): runs, shader builds, tours and measurements use the RTX 4090 only, never the
+integrated Radeon 780M. Nothing here sets `vulkan_device`, and the SDK's automatic choice picks the
+discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far name
+`NVIDIA GeForce RTX 4090` (device 0; the Radeon is listed as device 1 and never used).
 
 1. **2026-12-17, first build, `boot1`** (`tests/input/boot_snaps.txt`, no input): runs 90 s, no
    crash, **no warning or error in the whole log**. Legal screen (5 s) -> 2K Sports movie -> PAM logo
