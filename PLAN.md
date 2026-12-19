@@ -125,9 +125,8 @@ audio recordings.
      keyboard on vs off frame check on a quiet PC.
    - Mouse in menus: done for the main menu, popups and option pages (NOTES 26, `ts3_menu_mouse`). To
      check: pause menu, player / court pickers, message boxes.
-   - Keyboard prompts in the game's style: its prompt glyphs are characters of its own font (U+2123-2126,
-     U+212E/F, U+214B/C); swap them for the bound key's name in the strings it draws while the keyboard
-     was used last. Not started (needs the string lookup found).
+   - Keyboard prompts: done (NOTES 27, `ts3_key_prompts` auto). To check: switching back with a real pad,
+     the tutorials, Escape closing the pause menu, a missed P press after the serve.
 
 ## 5. Stage B: native PC port (after the gate)
 

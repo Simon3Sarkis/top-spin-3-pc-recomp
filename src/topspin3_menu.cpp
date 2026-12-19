@@ -11,6 +11,7 @@
 //                 ud = {func, nresults} it is lua_pcall (inlined in the game)
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -21,6 +22,7 @@
 #include <iterator>
 #include <mutex>
 #include <set>
+#include <unordered_map>
 #include <string>
 #include <vector>
 
@@ -28,6 +30,7 @@
 
 #include <rex/cvar.h>
 #include <rex/hook.h>
+#include <rex/input/input_system.h>
 #include <rex/logging.h>
 #include <rex/system/kernel_state.h>
 
@@ -934,6 +937,12 @@ void ReportTextDraw(uint8_t* base, uint32_t node, uint32_t context) {
     t.glyph = c0 >= 0x2100 && c0 < 0x2150 && c1 == 0;
     t.a_button = t.glyph && (c0 == 0x2123 || c0 == 0x214D);
     t.first_char = c0;
+    if (const uint32_t length = GuestReadable(base, text - 12, 4) ? REX_LOAD_U32(text - 12) : 0;
+        length >= 2 && length < 256 && GuestReadable(base, text, length * 2)) {
+      for (uint32_t i = 0; i < length && !t.start_prompt; ++i) {
+        t.start_prompt = REX_LOAD_U16(text + i * 2) == 0x212B;
+      }
+    }
   }
   for (uint32_t up = REX_LOAD_U32(node + 0x10); t.ancestors.size() < 24 && GuestReadable(base, up, 0x14);
        up = REX_LOAD_U32(up + 0x10)) {
@@ -943,10 +952,185 @@ void ReportTextDraw(uint8_t* base, uint32_t node, uint32_t context) {
 }
 }  // namespace
 
+REXCVAR_DEFINE_STRING(ts3_key_prompts, "auto", "Top Spin 3",
+                      "Button pictures in the game's prompts: auto (the bound keys' names while the keyboard / "
+                      "mouse is the device last used, the console's pictures while a controller is), keyboard, "
+                      "pad (always the console's)");
+REXCVAR_DECLARE(std::string, keybind_a);
+REXCVAR_DECLARE(std::string, keybind_b);
+REXCVAR_DECLARE(std::string, keybind_x);
+REXCVAR_DECLARE(std::string, keybind_y);
+REXCVAR_DECLARE(std::string, keybind_left_trigger);
+REXCVAR_DECLARE(std::string, keybind_right_trigger);
+REXCVAR_DECLARE(std::string, keybind_start);
+REXCVAR_DECLARE(std::string, keybind_back);
+REXCVAR_DECLARE(std::string, keybind_rstick_up);
+REXCVAR_DECLARE(std::string, keybind_rstick_left);
+REXCVAR_DECLARE(std::string, keybind_rstick_down);
+REXCVAR_DECLARE(std::string, keybind_rstick_right);
+
+namespace {
+// The first key of a binding, as the prompt shows it.
+std::string KeyLabel(const std::string& bind) {
+  std::string key = bind.substr(0, bind.find(','));
+  static const std::pair<const char*, const char*> kNames[] = {
+      {"Return", "ENTER"}, {"Escape", "ESC"}, {"Space", "SPACE"}, {"Backspace", "BACKSPACE"},
+      {"Tab", "TAB"}, {"LMB", "CLICK"}, {"RMB", "RIGHT CLICK"}, {"Up", "UP"}, {"Down", "DOWN"},
+      {"Left", "LEFT"}, {"Right", "RIGHT"}};
+  for (const auto& [from, to] : kNames) {
+    if (key == from) {
+      return to;
+    }
+  }
+  std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c) { return char(std::toupper(c)); });
+  return key;
+}
+
+// `preferred` if the binding has it, else the binding's first key, as the prompt shows it.
+std::string KeyLabelPreferring(const std::string& bind, const char* preferred) {
+  size_t start = 0;
+  while (start <= bind.size()) {
+    const size_t end = std::min(bind.find(',', start), bind.size());
+    if (bind.compare(start, end - start, preferred) == 0) {
+      return KeyLabel(preferred);
+    }
+    start = end + 1;
+  }
+  return KeyLabel(bind);
+}
+
+// The prompt text for a glyph, or empty to keep the game's own picture.
+REXCVAR_DEFINE_STRING(ts3_key_prompt_open, "[", "Top Spin 3", "Keyboard prompts: text before a key's name");
+REXCVAR_DEFINE_STRING(ts3_key_prompt_close, "]", "Top Spin 3", "Keyboard prompts: text after a key's name");
+std::string KeyPromptFor(uint16_t glyph, bool sentence) {
+  const std::string open = REXCVAR_GET(ts3_key_prompt_open), close = REXCVAR_GET(ts3_key_prompt_close);
+  auto wrap = [&](const std::string& key) { return open + key + close; };
+  // Prompts in capitals are the menus': they name keys that do it on every screen (Enter picks,
+  // Backspace backs, P is START; Escape is also back in row menus and START elsewhere, but naming it
+  // would depend on which). Sentences (the tutorials) name the shot keys.
+  if (!sentence && glyph == 0x2123) {
+    return wrap(KeyLabelPreferring(REXCVAR_GET(keybind_a), "Return"));
+  }
+  if (!sentence && glyph == 0x2124) {
+    return wrap(KeyLabelPreferring(REXCVAR_GET(keybind_b), "Backspace"));
+  }
+  switch (glyph) {
+    case 0x212B: return wrap(KeyLabelPreferring(REXCVAR_GET(keybind_start), "P"));  // START
+    case 0x212C: return wrap(KeyLabel(REXCVAR_GET(keybind_back)));
+    case 0x2123: return wrap(KeyLabel(REXCVAR_GET(keybind_a)));
+    case 0x2124: return wrap(KeyLabel(REXCVAR_GET(keybind_b)));
+    case 0x2125: return wrap(KeyLabel(REXCVAR_GET(keybind_x)));
+    case 0x2126: return wrap(KeyLabel(REXCVAR_GET(keybind_y)));
+    case 0x212E: return wrap(KeyLabel(REXCVAR_GET(keybind_left_trigger)));
+    case 0x212F: return wrap(KeyLabel(REXCVAR_GET(keybind_right_trigger)));
+    case 0x214C: return wrap("ARROWS");  // left stick: move and aim
+    case 0x214B:                     // right stick
+      return wrap(KeyLabel(REXCVAR_GET(keybind_rstick_up)) + KeyLabel(REXCVAR_GET(keybind_rstick_left)) +
+                  KeyLabel(REXCVAR_GET(keybind_rstick_down)) + KeyLabel(REXCVAR_GET(keybind_rstick_right)));
+    default: return {};
+  }
+}
+
+// A copy of the game's text (guest UTF-16BE at `text`) with its button glyphs as key names, in guest
+// memory; 0 if it has none. Copies are kept per text address and contents.
+uint32_t KeyPromptText(uint8_t* base, uint32_t text) {
+  if (!GuestReadable(base, text, 2)) {
+    return 0;
+  }
+  std::u16string source;
+  bool any = false;
+  const uint32_t length = GuestReadable(base, text - 12, 4) ? REX_LOAD_U32(text - 12) : 0;
+  if (length == 0 || length > 512) {
+    return 0;
+  }
+  for (uint32_t i = 0; i < length; ++i) {
+    if ((i & 0x3F) == 0 && !GuestReadable(base, text + i * 2, 0x80)) {
+      if (!GuestReadable(base, text + i * 2, 2)) {
+        return 0;
+      }
+    }
+    const uint16_t c = REX_LOAD_U16(text + i * 2);
+    if (!c) {
+      break;
+    }
+    any = any || (c >= 0x2123 && c <= 0x214C);
+    source.push_back(char16_t(c));
+  }
+  // A lone glyph is a focus mark beside a row (on a white bar): the game's own picture stays.
+  if (!any || source.size() < 2) {
+    return 0;
+  }
+  const bool sentence = std::any_of(source.begin(), source.end(), [](char16_t c) { return c >= u'a' && c <= u'z'; });
+  struct Copy {
+    std::u16string source;
+    uint32_t guest;
+  };
+  static std::unordered_map<uint32_t, Copy> copies;
+  static std::string bindings_seen;
+  const std::string bindings = REXCVAR_GET(keybind_start) + REXCVAR_GET(keybind_back) + REXCVAR_GET(keybind_a) +
+                               REXCVAR_GET(keybind_b) + REXCVAR_GET(keybind_x) +
+                               REXCVAR_GET(keybind_y) + REXCVAR_GET(keybind_left_trigger) +
+                               REXCVAR_GET(keybind_right_trigger) + REXCVAR_GET(keybind_rstick_up);
+  if (bindings != bindings_seen) {
+    copies.clear();  // rebound keys: build again (the old guest copies are left; a few bytes each)
+    bindings_seen = bindings;
+  }
+
+  if (auto it = copies.find(text); it != copies.end() && it->second.source == source) {
+    return it->second.guest;
+  }
+  std::u16string out;
+  for (char16_t c : source) {
+    const std::string key = c >= 0x2123 && c <= 0x214C ? KeyPromptFor(uint16_t(c), sentence) : std::string();
+    if (key.empty()) {
+      out.push_back(c);
+    } else {
+      out.append(key.begin(), key.end());
+    }
+  }
+  // The game's strings are counted: 16 bytes before the characters hold its allocator, the length,
+  // the capacity and a reference count (run txt6). The copy gets the same, its count pinned high so
+  // nothing frees it.
+  if (!GuestReadable(base, text - 16, 16)) {
+    return 0;
+  }
+  const uint32_t size = 16 + uint32_t(out.size() + 1) * 2;
+  const uint32_t block = rex::system::kernel_memory()->SystemHeapAlloc(size);
+  if (!block) {
+    return 0;
+  }
+  const uint32_t guest = block + 16;
+  REX_STORE_U32(block, REX_LOAD_U32(text - 16));
+  REX_STORE_U32(block + 4, uint32_t(out.size()));
+  REX_STORE_U32(block + 8, uint32_t(out.size()));
+  REX_STORE_U32(block + 12, 0x10000000);
+  for (size_t i = 0; i < out.size(); ++i) {
+    REX_STORE_U16(guest + uint32_t(i) * 2, uint16_t(out[i]));
+  }
+  REX_STORE_U16(guest + uint32_t(out.size()) * 2, 0);
+  if (copies.size() > 2048) {
+    copies.clear();
+  }
+  copies[text] = {std::move(source), guest};
+  return guest;
+}
+}  // namespace
+
 REX_HOOK_RAW(sub_822F6D60) {
   const uint32_t node = ctx.r3.u32, context = ctx.r4.u32;
   if (ts3::MenuMouseEnabled()) {
     ReportTextDraw(base, node, context);
+  }
+  const std::string& prompts = REXCVAR_GET(ts3_key_prompts);
+  if ((prompts == "keyboard" || (prompts == "auto" && rex::input::KeyboardLastUsed(0))) &&
+      GuestReadable(base, node + 0x34, 4)) {
+    const uint32_t text = REX_LOAD_U32(node + 0x34);
+    if (const uint32_t prompt = KeyPromptText(base, text)) {
+      REX_STORE_U32(node + 0x34, prompt);
+      __imp__sub_822F6D60(ctx, base);
+      REX_STORE_U32(node + 0x34, text);
+      return;
+    }
   }
   if (REXCVAR_GET(ts3_text_log) > 0) {
     REXCVAR_SET(ts3_text_log, REXCVAR_GET(ts3_text_log) - 1);
@@ -966,6 +1150,16 @@ REX_HOOK_RAW(sub_822F6D60) {
       up = REX_LOAD_U32(up + 0x54);
     }
     texts += chain;
+    if (const uint32_t tp = REX_LOAD_U32(node + 0x34); GuestReadable(base, tp - 16, 48)) {
+      texts += fmt::format(" || text-16: {:08X} {:08X} {:08X} {:08X} | {:08X} {:08X}", REX_LOAD_U32(tp - 16),
+                           REX_LOAD_U32(tp - 12), REX_LOAD_U32(tp - 8), REX_LOAD_U32(tp - 4), REX_LOAD_U32(tp),
+                           REX_LOAD_U32(tp + 4));
+    }
+    texts += fmt::format(" node+20: {:08X} {:08X} {:08X} {:08X} {:08X} +38 {:08X} +4C {:08X} {:08X} {:08X} {:08X}",
+                         REX_LOAD_U32(node + 0x20), REX_LOAD_U32(node + 0x24), REX_LOAD_U32(node + 0x28),
+                         REX_LOAD_U32(node + 0x2C), REX_LOAD_U32(node + 0x30), REX_LOAD_U32(node + 0x38),
+                         REX_LOAD_U32(node + 0x4C), REX_LOAD_U32(node + 0x50), REX_LOAD_U32(node + 0x54),
+                         REX_LOAD_U32(node + 0x58));
     texts += " || up";
     for (uint32_t up_node = REX_LOAD_U32(node + 0x10), n = 0; n < 6 && up_node >= 0x40000000 && up_node < 0xE0000000;
          ++n, up_node = REX_LOAD_U32(up_node + 0x10)) {

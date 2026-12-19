@@ -1,16 +1,16 @@
-# Keyboard only (mnk_mode, the shipped layout): match_quick with keys instead of the pad. Escape = START,
-# Return = A in the menus; in the match the arrows move, D serves (topspin), Escape pauses.
+# Keyboard only (mnk_mode, the shipped layout): match_quick with keys instead of the pad. P = START (title,
+# pause), Return = A in the menus; in the match the arrows move, D serves (topspin); P pauses, Escape (back) resumes.
 0 log boot
-5000 key Escape 150
-8000 key Escape 150
-11000 key Escape 150
-14000 key Escape 150
-17000 key Escape 150
-20000 key Escape 150
-23000 key Escape 150
-26000 key Escape 150
-29000 key Escape 150
-32000 key Escape 150
+5000 key P 150
+8000 key P 150
+11000 key P 150
+14000 key P 150
+17000 key P 150
+20000 key P 150
+23000 key P 150
+26000 key P 150
+29000 key P 150
+32000 key P 150
 36000 snap 036_menu
 36100 key Return 150
 40000 snap 040_mode
@@ -44,8 +44,12 @@
 +1600 snap 097_moved_right
 +400 key D 700
 +1500 snap 099_served
-+2000 key Escape 150
++2000 key P 150
 +1500 snap 103_paused
 +500 key Escape 150
 +1500 snap 105_resumed
++1500 key P 150
++1500 snap 108_paused_p
++500 key P 150
++1500 snap 110_resumed_p
 +500 quit

@@ -44,3 +44,7 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | PC menus | The same two rows in the pause menu | work but not drawn yet | `pause4`, `pausel1` |
 | Shaders | Cold start, whole tour: shaders built during play | 0 in 11 chunks; 0 held frames | `xps_*` (NOTES 17) |
 | Frame rate | Uncapped game speed | ~1.6x fast; console rate (vsync 60) stays the default | `basefree`, `rtfree`, `speed60` |
+| Input | Keyboard play (`mnk_mode`, on): Top Spin 2 PC keys on the console's buttons | menus to match and pause by keys | `kb1`, `fin3_keys` (NOTES 25) |
+| Input | Mouse in the game's menus (`ts3_menu_mouse`, on; off = pad-only as on the console) | hover moves the focus, click picks, Escape back | `mouse4`, `fin3_mouse` (NOTES 26) |
+| Input | Key names in the game's prompts while the keyboard is in use (`ts3_key_prompts` auto; pad = console) | footers and pause menu | `kp7`, `fin2_keys` (NOTES 27) |
+| Display | Internal resolution set from the display on install (console: 720p) | 1440p -> 2x | `inst3` (NOTES 25) |

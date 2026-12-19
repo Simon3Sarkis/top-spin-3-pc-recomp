@@ -8,7 +8,8 @@
 //   - pointer moved onto another row of the list -> d-pad presses, one at a time, until the game's focus
 //     is there (the game moves, animates and sounds as with a pad);
 //   - left click on a row -> the same, then A; right click -> B (a binding in the config);
-//   - Escape -> B while a list is shown (back), START otherwise (pause in a match);
+//   - Escape -> B while a list is shown (back), START otherwise (pause in a match) and on screens that
+//     prompt START (the pause menu's RESUME: Escape closes it again);
 //   - wheel -> d-pad up / down (bindings in the config).
 // Needs the SDK keyboard driver (mnk_mode); nothing changes when the switch is off.
 
@@ -50,6 +51,7 @@ std::vector<DrawnText> g_building;
 Frame g_frame;              // the last whole frame of texts
 uint64_t g_frame_count = 0;
 std::once_flag g_thread_once;
+std::atomic<bool> g_menu_shown{false};
 
 int64_t Ms(Clock::time_point t) {
   return std::chrono::duration_cast<std::chrono::milliseconds>(t.time_since_epoch()).count();
@@ -61,6 +63,7 @@ struct Row {
 };
 
 struct ListView {
+  bool start_prompt = false; // the screen prompts START (Escape stays START)
   std::vector<Row> rows;     // top to bottom
   int focus = -1;            // index into rows
   bool value_row = false;    // the focused row changes a value with left / right (its glyph is U+214D)
@@ -167,6 +170,7 @@ bool FindList(const std::vector<DrawnText>& texts, int64_t now, ListView* out) {
   }
   std::sort(rows.begin(), rows.end(), [](const Row& l, const Row& r) { return l.cy > r.cy; });
   out->rows = std::move(rows);
+  out->start_prompt = std::any_of(texts.begin(), texts.end(), [](const DrawnText& t) { return t.start_prompt; });
   out->focus = -1;
   out->value_row = a.first_char == 0x214D;
   out->x0 = 1e9f;
@@ -219,6 +223,7 @@ void Loop() {
   bool lmb_was = false, esc_was = false;
   float last_px = -1, last_py = -1;
   bool taken = false;
+  bool escape_taken = false;
   ListView list;                // the last list seen
   int64_t list_seen = -100000;
   uint64_t list_frame = 0, last_frame = 0;
@@ -245,11 +250,13 @@ void Loop() {
       release_at = 0;
     }
     if (!REXCVAR_GET(ts3_menu_mouse)) {
+      g_menu_shown.store(false, std::memory_order_relaxed);
       if (taken) {
         mnk::TakeKey("LMB", false);
         mnk::TakeKey("Escape", false);
         taken = false;
       }
+      escape_taken = false;
       continue;
     }
 
@@ -296,14 +303,21 @@ void Loop() {
     }
     // A menu counts as shown until half a second without one (its focus glyph blinks out while it moves).
     const bool has_list = now - list_seen < 500;
+    g_menu_shown.store(has_list, std::memory_order_relaxed);
     const bool lmb = mnk::KeyDown("LMB");
     const bool esc = mnk::KeyDown("Escape");
     // Keys the game takes while a menu list is up (and while they are still held).
     const bool take = has_list || (taken && (lmb || esc));
+    // Escape is back in a row menu, but stays START where the screen prompts START (the pause menu's
+    // RESUME), so Escape opens and closes the pause menu; a held Escape keeps its role until let go.
+    const bool take_escape = esc ? escape_taken : (has_list && !list.start_prompt);
     if (take != taken) {
       mnk::TakeKey("LMB", take);
-      mnk::TakeKey("Escape", take);
       taken = take;
+    }
+    if (take_escape != escape_taken) {
+      mnk::TakeKey("Escape", take_escape);
+      escape_taken = take_escape;
     }
     const bool lmb_edge = lmb && !lmb_was, esc_edge = esc && !esc_was;
     lmb_was = lmb;
@@ -339,7 +353,7 @@ void Loop() {
       logged_hover = hover;
     }
 
-    if (esc_edge) {
+    if (esc_edge && escape_taken) {
       click_pending = false;
       target = -1;
       press(X_INPUT_GAMEPAD_B, now);
@@ -378,6 +392,10 @@ void Loop() {
 }
 
 }  // namespace
+
+bool MenuShown() {
+  return g_menu_shown.load(std::memory_order_relaxed);
+}
 
 bool MenuMouseEnabled() {
   return REXCVAR_GET(ts3_menu_mouse);

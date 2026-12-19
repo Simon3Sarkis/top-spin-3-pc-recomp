@@ -66,4 +66,4 @@ keybind_rstick_press = 'O,Numpad5'
 keybind_dpad_up = 'Shift+Up,WheelUp'   # menus: the mouse wheel moves through lists
 keybind_dpad_down = 'Shift+Down,WheelDown'
 keybind_back = 'Tab'
-keybind_start = 'Escape'               # pause
+keybind_start = 'Escape,P'             # pause; in menus Escape is back (ts3_menu_mouse), P stays START

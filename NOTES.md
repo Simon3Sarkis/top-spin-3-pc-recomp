@@ -485,7 +485,7 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
       for tests. Test `kb1` (`tests/input/keyboard_match.txt`, keys only): Escape passed the title,
       Return went through every menu into the live match, Escape opened the PAUSE MENU (`105_resumed`).
       The arrow / D presses fell during the point's end cut-scene: movement and swing not shown yet.
-    - **Not done yet:** (mouse pointer and Escape as back: entry 26); keyboard prompts in the
+    - **Not done yet:** (mouse pointer and Escape as back: entry 26; keyboard prompts: entry 27); keyboard prompts in the
       game's prompt style (its button glyphs are characters in its own font: U+2123-2125 the three shot
       buttons, U+2126 lob, U+212E / U+212F the triggers, U+214B / U+214C the sticks).
 
@@ -521,6 +521,38 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
     - **Not checked yet:** the in-match pause menu, the player and court pickers (left / right lists),
       message boxes; the pointer's visibility (the SDK window shows the system pointer; hiding it in play
       is the shared input layer's job, ORDER.md round 3).
+
+27. **Keyboard prompts in the game's own prompts (2026-12-18 late evening, switch `ts3_key_prompts`: auto
+    (default) / keyboard / pad; builds `kp1`-`kp7`, `fin1`-`fin3`, SDK 2044d462).**
+    - The game's button pictures are characters of its own font inside its strings: U+2123 A, U+2124 B,
+      U+2125 X, U+2126 Y, U+212B START, U+212C BACK, U+212E / U+212F the triggers, U+214C left stick,
+      U+214B right stick, U+214D d-pad left / right (`Core.arc` text tables, all five languages). While the
+      keyboard / mouse is the device last used (SDK `KeyboardLastUsed`, from the active-device tracker),
+      the text draw (`sub_822F6D60`) is given a copy of the string with those characters as the bound keys'
+      names in the game's own font and colours, `[S]` style (brackets: `ts3_key_prompt_open` /
+      `_close`). No art is added or shipped.
+    - The game's strings are counted: 16 bytes before the characters hold an allocator pointer, the length,
+      the capacity and a reference count (run `txt6`). A bare copy drew nothing (`kp1`, `kp2`: the A mark,
+      "CANCEL", "BACK" all vanished); with the same header (count pinned high) it draws (`kp3`).
+    - Which key is named: prompts in capitals are menu prompts and name keys that work on every screen:
+      A = Enter, B = Backspace, START = P (the preferred key if bound, else the binding's first). Sentences
+      (tutorials, they have lower case) name the play keys (A = S, B = D, X = A, Y = W, triggers Q / E,
+      sticks ARROWS / IJKL). A lone glyph (the focus mark beside a row) keeps the game's picture: as text it
+      sat white on the white bar (`kp3`). Tried and wrong: naming Escape for B where it is back (`kp6`): the
+      label then depends on whether the mouse code sees a row menu, and the OPTIONS footer showed the other
+      key for a moment (`fin1`).
+    - Measured (`tests/input/keyboard_match.txt`, keys only, build `fin3` / `kp7`): SELECT MODE "CANCEL
+      [BACKSPACE]"; player select "[ENTER] CONTINUE [W] RANDOM [A] INFO [P] LOAD PLAYER [BACKSPACE] BACK";
+      venue "[ENTER] CONTINUE [W] RANDOM [BACKSPACE] BACK"; pause menu "[P] RESUME [BACKSPACE] BACK";
+      OPTIONS "[BACKSPACE] BACK". Pad-only run (`fin1_pad`, scripted pad): the console's pictures, 9 frames
+      over 36 ms.
+    - **Escape:** back (B) in row menus, START elsewhere and on screens that prompt START (the pause menu's
+      RESUME), so it opens and closes the pause menu; P is a second START key (config). Measured `fin3`:
+      Escape in the match paused, P resumed, P paused again; Escape back in SELECT MODE and OPTIONS
+      (`fin3_mouse`). Not understood: a P press 2 s after the serve (t = 100.5 s) did nothing in three runs
+      (`kp7`, `fin2`, `fin3`) while Escape at the same moment paused in `kb1`. Not checked: Escape closing the
+      pause menu (the sequence shifted), switching back to pad pictures when a real controller is used
+      (scripts have no device), the tutorials' sentences.
 
 ## Test loop
 

@@ -13,10 +13,13 @@ struct DrawnText {
   bool glyph = false;                    // a single button glyph (the A icon by a focused row)
   bool a_button = false;                 // that glyph marks the focus: A (U+2123) or left/right (U+214D)
   uint16_t first_char = 0;
+  bool start_prompt = false;             // a prompt with the START glyph (U+212B), e.g. the pause menu's RESUME
   std::vector<uint32_t> ancestors;       // parent node, its parent, ...
 };
 
 bool MenuMouseEnabled();
+// A menu list with the game's focus is on screen (as the menu mouse sees it; false with it off).
+bool MenuShown();
 // From the text-draw hook (guest draw thread), once per text.
 void OnTextDrawn(DrawnText text);
 
