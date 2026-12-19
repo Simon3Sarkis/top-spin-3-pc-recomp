@@ -117,6 +117,19 @@ audio recordings.
    Status: a 90/120 Hz video mode runs the game at 90/120 FPS but 1.5x/1.7x fast (NOTES 23): a
    fixed step per frame. Above 60 needs a 60 Hz simulation plus interpolated frames; not started.
 5. Ask the owner to play where eyes are needed.
+6. **Round 3 (owner's additions ~19:30): settings and native input.** Shared SDK parts come from Forza 3
+   (settings: pending / Apply (X) / Restore defaults / everything live) and GRAW 2 (input layer: device
+   switching, prompt sets, controllers, paddles): cherry-pick when they land (SDK-FIXES.md). Top Spin 3's
+   own side:
+   - Keyboard layout: done (NOTES 25, `mnk_mode` on, Top Spin 2 PC keys). To check: a rally by keyboard;
+     keyboard on vs off frame check on a quiet PC.
+   - Mouse in menus: buttons and wheel done. Pointer picking the game's items: the text draw's context
+     (`sub_822F6D60`, r4) holds each text's 4x4 matrix in menu units (rows 23.28 apart, as the layout's
+     step); map menu units to the screen once per scene, keep this frame's row rectangles, and move the
+     focus with the template's OnActivate (NOTES 22). Not started.
+   - Keyboard prompts in the game's style: its prompt glyphs are characters of its own font (U+2123-2126,
+     U+212E/F, U+214B/C); swap them for the bound key's name in the strings it draws while the keyboard
+     was used last. Not started (needs the string lookup found).
 
 ## 5. Stage B: native PC port (after the gate)
 
