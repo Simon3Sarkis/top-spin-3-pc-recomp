@@ -123,10 +123,8 @@ audio recordings.
    own side:
    - Keyboard layout: done (NOTES 25, `mnk_mode` on, Top Spin 2 PC keys). To check: a rally by keyboard;
      keyboard on vs off frame check on a quiet PC.
-   - Mouse in menus: buttons and wheel done. Pointer picking the game's items: the text draw's context
-     (`sub_822F6D60`, r4) holds each text's 4x4 matrix in menu units (rows 23.28 apart, as the layout's
-     step); map menu units to the screen once per scene, keep this frame's row rectangles, and move the
-     focus with the template's OnActivate (NOTES 22). Not started.
+   - Mouse in menus: done for the main menu, popups and option pages (NOTES 26, `ts3_menu_mouse`). To
+     check: pause menu, player / court pickers, message boxes.
    - Keyboard prompts in the game's style: its prompt glyphs are characters of its own font (U+2123-2126,
      U+212E/F, U+214B/C); swap them for the bound key's name in the strings it draws while the keyboard
      was used last. Not started (needs the string lookup found).

@@ -32,6 +32,7 @@ set(TS3_SOURCES
     src/topspin3_launcher.cpp
     src/topspin3_probe.cpp
     src/topspin3_menu.cpp
+    src/topspin3_mouse.cpp
     src/topspin3_shader_prep.cpp
 )
 

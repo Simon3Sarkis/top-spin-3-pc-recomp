@@ -485,11 +485,42 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
       for tests. Test `kb1` (`tests/input/keyboard_match.txt`, keys only): Escape passed the title,
       Return went through every menu into the live match, Escape opened the PAUSE MENU (`105_resumed`).
       The arrow / D presses fell during the point's end cut-scene: movement and swing not shown yet.
-    - **Not done yet:** the mouse pointer picking the game's own menu items (hover selects; the plan: the
-      rows' screen rectangles from their RUI nodes, and the template's OnActivate, which moves the focus,
-      NOTES 22); Escape as "back" in menus (it is START, which pauses in a match); keyboard prompts in the
+    - **Not done yet:** (mouse pointer and Escape as back: entry 26); keyboard prompts in the
       game's prompt style (its button glyphs are characters in its own font: U+2123-2125 the three shot
       buttons, U+2126 lob, U+212E / U+212F the triggers, U+214B / U+214C the sticks).
+
+26. **Mouse in the game's own menus (2026-12-18 evening, switch `ts3_menu_mouse`, on; builds `txt1`-`txt5`,
+    `mouse1`-`mouse4`, SDK 488dcde0).**
+    - **Where things are on screen:** every text goes through `sub_822F6D60` (r3 the text node, r4 its draw
+      context). The context holds a 4x4 matrix (+0x00 scale, +0x30 / +0x34 translation) already composed
+      with the row it sits in (+0x54 = the parent context: a row's own scale 0.9, 1.0 when focused); the
+      node holds its text pointer (+0x34, UTF-16BE) and box (+0x3C..+0x48), its parent node at +0x10. In
+      the game's 2D frame (480 units tall, origin at the screen centre, y up; 1.5 px per unit at 720p) the
+      rows land on their bars within 3 px (run `txt3`: main menu, SELECT MODE popup, OPTIONS; research
+      log `ts3_text_log`).
+    - **Which row has the focus:** the game draws its A glyph (U+2123) left of the focused row, or its
+      left / right arrows (U+214D) on a focused value row. Each row has its own glyph node, and the dimmed
+      menu behind a popup keeps drawing its glyph (in `mouse3` it came after the popup's in draw order),
+      so the live one is the glyph node that appeared last. The list = the texts that join the focused
+      text at the nearest common ancestor (popup rows, not the menu behind), grouped into lines.
+    - **What the mouse does** (`src/topspin3_mouse.cpp`, a 125 Hz thread on the last whole frame of
+      texts): pointer moved onto another row -> d-pad presses one at a time, each after the game shows the
+      focus moved, until it's there (the game animates and sounds as with a pad); a still pointer leaves
+      keys and pads alone; left click on a row -> the same, then A once the focus has sat 3 frames (on a
+      value row: right, the next value); right click B and the wheel up / down are bindings; Escape is B
+      while a list is shown, START otherwise. Left click and Escape are taken from the bindings only while
+      a list is shown and while held, so the game never sees half a click.
+    - **Measured** (`tests/input/mouse_menus.txt`, pointer and keys by script, build `mouse4`): main menu
+      hover EXHIBITION -> CAREER (1 step), -> OPTIONS (6 steps), -> EXHIBITION (7 steps); click on
+      EXHIBITION opens SELECT MODE; hover DOUBLES / SINGLES moves the popup's focus (`051_hover_doubles`);
+      Escape closes it (`054`); hover OPTIONS + click opens OPTIONS; hover SPEED UNITS + click: MPH -> KMH
+      (`065_click_value`); Escape back to the main menu (`068`).
+    - **Tried and wrong:** `mouse1`: following the pointer only while it moved (stopped after 4 of 6 rows);
+      the focus glyph blinks out for a frame while it moves, so "no menu" released the click to the game
+      as A on the wrong row (PLAYER CREATOR); the last-drawn glyph picked the menu behind the popup.
+    - **Not checked yet:** the in-match pause menu, the player and court pickers (left / right lists),
+      message boxes; the pointer's visibility (the SDK window shows the system pointer; hiding it in play
+      is the shared input layer's job, ORDER.md round 3).
 
 ## Test loop
 

@@ -1,0 +1,39 @@
+# Mouse in the menus (ts3_menu_mouse): hover moves the focus, left click picks, Escape goes back. Pointer and keys injected.
+# START every 3 s to 32 s: skips the intros and passes the title whenever it starts taking input (START does nothing on the main menu).
+0 log boot
+5000 press START 150
+8000 press START 150
+11000 press START 150
+14000 press START 150
+17000 press START 150
+20000 press START 150
+23000 press START 150
+26000 press START 150
+29000 press START 150
+32000 press START 150
+33000 set ts3_menu_mouse_log true
+36000 snap 036_menu
+36500 pointer 0.50 0.546
+38500 snap 038_hover_career
+39000 pointer 0.50 0.82
+42500 snap 042_hover_options
+43000 pointer 0.45 0.50
+45500 snap 045_hover_exhibition
+46000 key LMB 100
+49000 snap 049_click_mode
+49500 pointer 0.55 0.499
+51500 snap 051_hover_doubles
+51600 pointer 0.55 0.45
+51900 snap 052_hover_singles
+52000 key Escape 100
+54500 snap 054_escape_back
+55000 pointer 0.60 0.82
+57500 key LMB 100
+60500 snap 060_click_options
+61000 pointer 0.40 0.55
+63000 snap 063_hover_speed_units
+63200 key LMB 100
+65000 snap 065_click_value
+65500 key Escape 100
+68000 snap 068_escape_back
+68500 quit

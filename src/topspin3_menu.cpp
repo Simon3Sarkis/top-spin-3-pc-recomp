@@ -11,8 +11,12 @@
 //                 ud = {func, nresults} it is lua_pcall (inlined in the game)
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #include <functional>
 #include <iterator>
 #include <mutex>
@@ -29,6 +33,7 @@
 
 #include "generated/default/topspin3_init.h"
 #include "topspin3_menu.h"
+#include "topspin3_mouse.h"
 
 REXCVAR_DEFINE_BOOL(ts3_lua_trace, false, "Top Spin 3",
                     "Research: log the Lua states and chunk names the game loads, and each scene "
@@ -836,8 +841,142 @@ REX_HOOK_RAW(sub_82814E10) {
 std::mutex g_watch_mutex;
 std::set<uint32_t> g_watch;
 
+REXCVAR_DEFINE_INT32(ts3_text_log, 0, "Top Spin 3/Debug",
+                     "Research: log the next N text draws (node, the draw's matrix, the text box, its text "
+                     "if found); set it from an input script on the screen to look at");
+
+namespace {
+// A guest UTF-16BE string at `at`, as ASCII ('?' for others), up to n characters; empty if not text-like.
+std::string GuestUtf16(uint8_t* base, uint32_t at, int n) {
+  if (at < 0x40000000 || at >= 0xE0000000 || (at & 1)) {
+    return {};
+  }
+#ifdef _WIN32
+  MEMORY_BASIC_INFORMATION info = {};
+  if (!VirtualQuery(base + at, &info, sizeof(info)) || info.State != MEM_COMMIT ||
+      (info.Protect & (PAGE_NOACCESS | PAGE_GUARD)) ||
+      static_cast<uint8_t*>(info.BaseAddress) + info.RegionSize < base + at + n * 2 + 2) {
+    return {};
+  }
+#endif
+  std::string out;
+  for (int i = 0; i < n; ++i) {
+    const uint16_t c = REX_LOAD_U16(at + i * 2);
+    if (!c) {
+      break;
+    }
+    if (c < 0x20 || (c > 0x7E && c < 0x2000)) {
+      return out.size() >= 2 ? out : std::string();
+    }
+    out += c <= 0x7E ? char(c) : '#';
+  }
+  return out;
+}
+float GuestFloat(uint8_t* base, uint32_t at) {
+  const uint32_t u = REX_LOAD_U32(at);
+  float f;
+  std::memcpy(&f, &u, 4);
+  return f;
+}
+}  // namespace
+
+namespace {
+// Whether guest [at, at + size) is committed memory; regions checked once are remembered.
+bool GuestReadable(uint8_t* base, uint32_t at, uint32_t size) {
+  if (at < 0x40000000 || at >= 0xE0000000 || at + size < at) {
+    return false;
+  }
+#ifdef _WIN32
+  thread_local std::vector<std::pair<uint32_t, uint32_t>> good;  // [start, end)
+  for (const auto& [start, end] : good) {
+    if (at >= start && at + size <= end) {
+      return true;
+    }
+  }
+  MEMORY_BASIC_INFORMATION info = {};
+  if (!VirtualQuery(base + at, &info, sizeof(info)) || info.State != MEM_COMMIT ||
+      (info.Protect & (PAGE_NOACCESS | PAGE_GUARD))) {
+    return false;
+  }
+  const uint64_t start = uint64_t(static_cast<uint8_t*>(info.BaseAddress) - base);
+  const uint64_t end = start + info.RegionSize;
+  if (at + uint64_t(size) > end) {
+    return false;
+  }
+  if (good.size() > 256) {
+    good.clear();
+  }
+  good.emplace_back(uint32_t(start), uint32_t(std::min<uint64_t>(end, 0xFFFFFFFFull)));
+#endif
+  return true;
+}
+
+// The text draw, for the menu mouse (topspin3_mouse.cpp).
+void ReportTextDraw(uint8_t* base, uint32_t node, uint32_t context) {
+  if (!GuestReadable(base, node, 0x50) || !GuestReadable(base, context, 0x60)) {
+    return;
+  }
+  ts3::DrawnText t;
+  t.node = node;
+  const float s = GuestFloat(base, context), tx = GuestFloat(base, context + 0x30),
+              ty = GuestFloat(base, context + 0x34);
+  const float bx0 = GuestFloat(base, node + 0x3C), bx1 = GuestFloat(base, node + 0x40),
+              by0 = GuestFloat(base, node + 0x44), by1 = GuestFloat(base, node + 0x48);
+  if (!std::isfinite(s) || !std::isfinite(tx) || !std::isfinite(ty) || std::fabs(s) > 100.0f) {
+    return;
+  }
+  t.x0 = tx + s * std::min(bx0, bx1);
+  t.x1 = tx + s * std::max(bx0, bx1);
+  t.y0 = ty + s * std::min(by0, by1);
+  t.y1 = ty + s * std::max(by0, by1);
+  if (const uint32_t text = REX_LOAD_U32(node + 0x34); GuestReadable(base, text, 4)) {
+    const uint16_t c0 = REX_LOAD_U16(text), c1 = REX_LOAD_U16(text + 2);
+    t.glyph = c0 >= 0x2100 && c0 < 0x2150 && c1 == 0;
+    t.a_button = t.glyph && (c0 == 0x2123 || c0 == 0x214D);
+    t.first_char = c0;
+  }
+  for (uint32_t up = REX_LOAD_U32(node + 0x10); t.ancestors.size() < 24 && GuestReadable(base, up, 0x14);
+       up = REX_LOAD_U32(up + 0x10)) {
+    t.ancestors.push_back(up);
+  }
+  ts3::OnTextDrawn(std::move(t));
+}
+}  // namespace
+
 REX_HOOK_RAW(sub_822F6D60) {
   const uint32_t node = ctx.r3.u32, context = ctx.r4.u32;
+  if (ts3::MenuMouseEnabled()) {
+    ReportTextDraw(base, node, context);
+  }
+  if (REXCVAR_GET(ts3_text_log) > 0) {
+    REXCVAR_SET(ts3_text_log, REXCVAR_GET(ts3_text_log) - 1);
+    std::string texts;
+    for (uint32_t off = 0x20; off < 0x70; off += 4) {
+      const std::string t = GuestUtf16(base, REX_LOAD_U32(node + off), 40);
+      if (!t.empty()) {
+        texts += fmt::format(" +{:02X}'{}'", off, t);
+      }
+    }
+    std::string chain;
+    uint32_t up = REX_LOAD_U32(context + 0x54);
+    for (int depth = 0; depth < 10 && up >= 0x40000000 && up < 0xE0000000; ++depth) {
+      chain += fmt::format(" | {:08X} {:.3f} {:.3f} {:.3f} {:.3f} t {:.2f} {:.2f}", up, GuestFloat(base, up),
+                           GuestFloat(base, up + 4), GuestFloat(base, up + 0x10), GuestFloat(base, up + 0x14),
+                           GuestFloat(base, up + 0x30), GuestFloat(base, up + 0x34));
+      up = REX_LOAD_U32(up + 0x54);
+    }
+    texts += chain;
+    texts += " || up";
+    for (uint32_t up_node = REX_LOAD_U32(node + 0x10), n = 0; n < 6 && up_node >= 0x40000000 && up_node < 0xE0000000;
+         ++n, up_node = REX_LOAD_U32(up_node + 0x10)) {
+      texts += fmt::format(" {:08X}", up_node);
+    }
+    REXLOG_INFO("ts3 textdraw {:08X} m {:.3f} {:.3f} {:.3f} {:.3f} t {:.2f} {:.2f} box {:.1f} {:.1f} {:.1f} {:.1f}{}",
+                node, GuestFloat(base, context), GuestFloat(base, context + 4), GuestFloat(base, context + 0x10),
+                GuestFloat(base, context + 0x14), GuestFloat(base, context + 0x30), GuestFloat(base, context + 0x34),
+                GuestFloat(base, node + 0x3C), GuestFloat(base, node + 0x40), GuestFloat(base, node + 0x44),
+                GuestFloat(base, node + 0x48), texts);
+  }
   bool watched = false;
   if (REXCVAR_GET(ts3_lua_trace)) {
     std::lock_guard lock(g_watch_mutex);

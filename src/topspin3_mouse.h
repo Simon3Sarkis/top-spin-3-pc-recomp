@@ -1,0 +1,23 @@
+// topspin3 - the mouse in the game's own menus (topspin3_mouse.cpp).
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+namespace ts3 {
+
+// One text the game drew, in its 2D frame: 480 units tall, origin at the screen centre, y up.
+struct DrawnText {
+  uint32_t node = 0;
+  float x0 = 0, x1 = 0, y0 = 0, y1 = 0;  // its text box
+  bool glyph = false;                    // a single button glyph (the A icon by a focused row)
+  bool a_button = false;                 // that glyph marks the focus: A (U+2123) or left/right (U+214D)
+  uint16_t first_char = 0;
+  std::vector<uint32_t> ancestors;       // parent node, its parent, ...
+};
+
+bool MenuMouseEnabled();
+// From the text-draw hook (guest draw thread), once per text.
+void OnTextDrawn(DrawnText text);
+
+}  // namespace ts3
