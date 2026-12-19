@@ -182,7 +182,7 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
     - **While running**: the hook on `sub_8237D0E8` gives each created shader to the GPU code (SDK
       `PrepareGuestShader`), which builds the stored pipelines using it on the creation threads,
       before their first draw (the 3 compiled from HLSL, and any other game version).
-    - **Setup window** (`src/topspin3_launcher.cpp`, the SDK's LauncherDialog): disc image picker, the
+    - **Setup window** (replaced 2026-12-18 evening by the installer, entry 24) (`src/topspin3_launcher.cpp`, the SDK's LauncherDialog): disc image picker, the
       check against config/supported-discs.json (default.xex size + SHA-1; others refused), "Build
       shaders" with a progress bar (this program again with `--build_shaders`, which runs the same
       preparation and builds every pipeline), Play. Play saves `launcher = false`: later starts go
@@ -407,6 +407,46 @@ All runs: RTX 4090, Vulkan, FSI, 1x, 720p, `config/topspin3.runtime.toml`, test 
     right speed needs the simulation kept at 60 steps a second and in-between frames drawn from
     interpolated state (camera, players, ball): an engine rework, not a setting. Until then 60 Hz
     stays (as the console). Not offered.
+
+24. **Installer and native feel (owner's six items, 2026-12-18 evening; build `setup_src` = main
+    6f839ed, SDK c96c9dc4).** Forza 3's native setup window, not a new one: SDK commits 31ea1399 and
+    5d4a28e7 cherry-picked onto `topspin3` as 06cf00f2 and c96c9dc4 (no conflicts). Game side:
+    `src/topspin3_install.cpp` (Forza's `forza3_install.cpp` as the model), called from
+    `OnConfigurePaths` before the game's window exists.
+    - **Removed:** the old launcher / configuration window (the SDK's LauncherDialog before the game,
+      with its resolution choices) and its `launcher` switch. PC SETTINGS in the main menu still opens
+      the SDK's settings overlay (NOTES 22) for now.
+    - **Window title:** `GetWindowTitle()` = "Top Spin 3", nothing else.
+    - **Disc check:** default.xex size and SHA-1 (`CheckGame`, unchanged), so any dump of the same disc
+      passes. The window shows the recommended dump (name, 7.30 GB, ISO SHA-1).
+    - **Steps** (one bar): Checking the disc, Installing the game (copy the program, `portable.txt`;
+      extract the disc into `game\`), Compiling shaders (the installed exe with `--build_shaders`
+      and a progress file; the same run saves the title image from default.xex; then the recipe marker
+      and `gpu.txt` = `setup::GpuFingerprint()`), Creating shortcuts (`topspin3.ico`, 16-256 px from
+      the 64x64 title image, Start menu and desktop). `setup.txt` marks it done.
+    - **Later starts:** straight into the game. Redone before play, in a small one-bar window, only
+      when the port's shader recipe changed (`topspin3_prepared.txt`) or the graphics card or driver
+      changed (`gpu.txt`). Switches: `ts3_setup`, `ts3_setup_force`, `ts3_gpu_check`.
+    - **Display:** the SDK defaults already give the first start borderless fullscreen on the desktop's
+      mode (`fullscreen = true`, `fullscreen_mode = borderless`); the game stays the console's 60 Hz
+      (`video_mode_refresh_rate = 60`; above 60 runs fast, NOTES 23).
+    - **Proof** (`tools/setup_proof.ps1`, 19:25-19:29, run lock held; GRAW's game running at the same
+      time; shortcuts into `work/inst1_shortcuts`, never the real desktop or Start menu):
+
+      | check | result |
+      |---|---|
+      | Knights Contract ISO picked | refused: "This isn't Top Spin 3 (title 4E4D0821)"; Install greyed, nothing copied (`setup_refuse`) |
+      | Top Spin 3 default.xex with its version field changed to 2 | refused: "This Top Spin 3 disc (version 00000002) isn't supported yet" (`setup_refuse_v2`) |
+      | Install from the ISO into work/inst1 | 8 s; 96 game files, 3.97 GB; 736 shaders + 794 pipeline descriptions from the game files in 23 ms, 793 pipelines built in 519 ms (NVIDIA's own cache warm) |
+      | Shortcuts | Desktop and Start menu "Top Spin 3.lnk" -> inst1\topspin3.exe, icon topspin3.ico, folder inst1 |
+      | Later start (no arguments) | no window first; title "Top Spin 3"; window 0,0 2560x1440 without a caption on a 2560x1440 screen |
+      | gpu.txt driver faked (98960000 -> 00000001) | "Updating shaders for your new graphics driver" window, shaders redone in 1.5 s, gpu.txt back to the real line, then the game |
+      | That run: `match_quick` to a live match (97.5 s) | 793 pipelines loaded at start in 57 ms; 0 pipeline builds in play; one `[first use]` line on the boot frame (the HLSL font shader, queued 5 ms before, waited 5.7 ms, before anything is on screen; as `ph_m2`, NOTES 17). Frames over 36 ms: 8 (boot 83 ms at 7 s; 5 at the match load, 72-76 s, the game loading, "no commands", as `warm2` in NOTES 16; 2 GPU waits, 38 and 58 ms at 76 and 81 s, with GRAW's game sharing the GPU) |
+      | Done page's Play (`setup_test_play`, work/inst2) | the installed copy started, title "Top Spin 3" (stopped by its pid) |
+
+    - Not checked: the setup window by hand (only its own test mode), a cold NVIDIA driver cache
+      (the compile took 0.5 s because the driver had these pipelines), the window icon on the
+      installed copy (set from `userdata\topspin3_icon.png` as before, not looked at).
 
 ## Test loop
 

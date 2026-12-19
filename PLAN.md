@@ -95,8 +95,12 @@ audio recordings.
    descriptions; no microcode) -> rebuilt from the player's files before start; a hook on D3D's
    create-shader gives the rest to the GPU code early (NOTES 17). Tours: all 35 venue archives (day/dawn/night/indoor), Career,
    Tournament, School, doubles, replays, cutscenes, menus, at every internal resolution option.
-2. **Setup window**: pick the ISO, check it (`supported-discs.json`), extract, prepare shaders with a
-   progress bar, icon from the player's files, Launch. FIFA Street 3's launcher as the model.
+2. **Setup window**: replaced by the owner's installer (RECOMP_BRIEF "Owner's installer and
+   native-feel changes"). Done 2026-12-18 evening (NOTES 24): Forza 3's native setup window (SDK
+   06cf00f2, c96c9dc4) in `src/topspin3_install.cpp`: disc check by default.xex, install folder,
+   extract, shaders, shortcut icon from the game's title image, Start menu and desktop shortcuts,
+   Play; a new port recipe or graphics driver redoes the shaders in a small window before play. The
+   old launcher window is gone; the window title is "Top Spin 3".
 3. **PC SETTINGS and EXIT GAME in the game's menus** (main menu and pause menu), from the game's UI
    files, the game's own Yes/No popup.
    Status (2026-12-18, NOTES 22, switch `ts3_pc_menu_rows`): main menu done (two rows from the
@@ -117,8 +121,8 @@ audio recordings.
 ## 5. Stage B: native PC port (after the gate)
 
 Recipe for every option, as FIFA Street 3: a setting in `topspin3.user.toml` whose default is the
-console, a row in the in-game PC SETTINGS (NOW / RESTART), the same row in the launcher and in
-`packaging/recomplauncher.json`, an A/B test that "off" equals the console pixel for pixel, a
+console, a row in the in-game PC SETTINGS (NOW / RESTART) and in
+`packaging/recomplauncher.json` (no launcher window any more), an A/B test that "off" equals the console pixel for pixel, a
 release-notes line.
 
 1. **PC SETTINGS inside the game's own menus**, drawn by the game from its own files (its menu

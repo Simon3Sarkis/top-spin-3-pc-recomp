@@ -30,3 +30,15 @@ third_party\rexglue-sdk\out\win-amd64\rexgluerd.exe --force codegen topspin3_man
 # Scripted run
 & .\tools\run_script.ps1 -Script tests\input\match_quick.txt -Name try1
 ```
+
+## Installing (first start)
+
+Started without a game next to it, `topspin3.exe` opens a small setup window: pick your disc image
+(it is checked by its game program, so any good dump of the supported disc works; another game or
+version is refused before anything is copied) and an install folder (default
+`%LOCALAPPDATA%\Programs\Top Spin 3`). It copies the program there, extracts the disc into `game\`,
+prepares every shader, makes the icon from the game's own title image and a Start menu and desktop
+shortcut, then offers Play. Later starts go straight into the game, borderless fullscreen at the
+monitor's resolution. After a new graphics driver, a small window redoes the shaders before the game
+starts. The settings are in PC SETTINGS in the game's main menu. `tools\setup_proof.ps1` tests all of
+this into `work\`.
