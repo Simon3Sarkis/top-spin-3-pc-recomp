@@ -1,0 +1,48 @@
+# Wide picture research (NOTES 31): draw logs of the main menu and a match at 21:9, for the 2D vertex shaders.
+# START every 3 s to 32 s: skips the intros and passes the title whenever it starts taking input (START does nothing on the main menu).
+0 log boot
+5000 press START 150
+8000 press START 150
+11000 press START 150
+14000 press START 150
+17000 press START 150
+20000 press START 150
+23000 press START 150
+26000 press START 150
+29000 press START 150
+32000 press START 150
+35700 set debug_log_draws_depth_off true
+35800 set debug_log_draws_ps *
+35900 set debug_log_draws_remaining 300
+36000 snap 036_menu
+36100 press A 150
+40000 snap 040_mode
+40100 press A 150
+44000 snap 044_assign
+44100 press A 150
+48000 snap 048_positions
+48100 press A 150
+52000 snap 052_player1
+52100 press A 150
+56000 snap 056_player1b
+56100 press A 150
+60000 snap 060_player2
+60100 press A 150
+64000 snap 064_player2b
+64100 press A 150
+68000 snap 068_court
+68100 press A 150
+72000 snap 072_after_court
+72100 press A 150
+76000 snap 076_x1
+76100 press A 150
+80000 snap 080_x2
+80100 press A 150
+84000 snap 084_m00
+84100 press A 150
+88800 set debug_log_draws_remaining 400
+89000 snap 089_m01
+89100 press A 150
+94000 snap 094_m02
++3000 snap 097_m02b
++500 quit

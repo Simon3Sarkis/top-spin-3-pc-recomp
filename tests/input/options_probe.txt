@@ -1,0 +1,39 @@
+# Research: the main menu's OPTIONS row set (ts3_lua_test probe): actions it runs, its value lists.
+0 log boot
+5000 press START 150
+8000 press START 150
+11000 press START 150
+14000 press START 150
+17000 press START 150
+20000 press START 150
+23000 press START 150
+26000 press START 150
+29000 press START 150
+32000 press START 150
+36000 snap 036_menu
+36500 press DOWN 120
+37000 press DOWN 120
+37500 press DOWN 120
+38000 press DOWN 120
+38500 press DOWN 120
+39000 press DOWN 120
+39500 press DOWN 120
+40000 snap 040_options_row
+40500 press A 150
+43000 snap 043_options
+43500 press DOWN 120
+44500 press RIGHT 120
+46000 snap 046_right
+46500 press LEFT 120
+48000 press DOWN 120
+49000 press RIGHT 120
+50500 snap 050_camera
+51000 press UP 120
+52000 press UP 120
+53000 press A 150
+55000 snap 055_audio
+55500 press B 150
+57500 snap 057_audio_back
+58000 press B 150
+60000 snap 060_menu
+61000 quit

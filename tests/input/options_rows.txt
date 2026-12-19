@@ -1,0 +1,37 @@
+# OPTIONS rows (NOTES 30): ACHIEVEMENTS hidden, CREDITS drawn and reached; the main menu's rows and the
+# PC rows with their own text. Pad presses (console prompts).
+0 log boot
+5000 press START 150
+8000 press START 150
+11000 press START 150
+14000 press START 150
+17000 press START 150
+20000 press START 150
+23000 press START 150
+26000 press START 150
+29000 press START 150
+32000 press START 150
+36000 snap 036_main
+36500 press UP 120
+37200 press UP 120
+37900 press UP 120
+38600 snap 038_options_row
+39000 press A 150
+41500 snap 041_options
+42000 press DOWN 120
+42600 press DOWN 120
+43200 press DOWN 120
+43800 press DOWN 120
+44400 press DOWN 120
+45000 snap 045_down5
+45400 press DOWN 120
+46000 snap 046_down6
+46400 press UP 120
+47000 snap 047_up
+47400 press DOWN 120
+47900 press A 150
+50500 snap 050_after_a
+51000 press B 150
+53000 press B 150
+55000 snap 055_back
+56000 quit

@@ -40,7 +40,7 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | Input | System message box and keyboard with a pad | works (scripted pad); B on a box = last button | `pad_cancel4`, `pad_kb5` |
 | Display | Console 1080p mode: the game draws 1280x720 and the console scaled it | PC SETTINGS offers 720p x 1/2/3/4 only | `res1080` |
 | Display | 3x internal (3840x2160): same pictures, sharper, no seams | works | `s3_v1` vs `xps_v1` |
-| PC menus | PC SETTINGS + EXIT GAME in the main menu (`ts3_pc_menu_rows`, on; off = console) | works; with it on, OPTIONS' ACHIEVEMENTS and CREDITS are unseen (open) | `rows5`..`rows12`, `of10b` (NOTES 28) |
+| PC menus | PC SETTINGS + EXIT GAME in the main menu (`ts3_pc_menu_rows`, on; off = console) | works; OPTIONS' rows all keep their text (`ts3_pc_rows_keys`); ACHIEVEMENTS hidden (`ts3_hide_achievements`; console: shown) | `rows5`..`rows12`, `ach1` (NOTES 28, 34) |
 | PC menus | PC SETTINGS pages drawn by the game (its rows, slide, arrows, bar) | 6 pages, live changes, back and forth | `pcs17a` (NOTES 28) |
 | PC menus | PC SETTINGS Apply / leave / Restore defaults in the game's YES / NO box | held until X + YES; B asks, NO reverts; Y restores; no restart rows (render scale: ~2 s frozen picture while the GPU state is rebuilt) | `pa6b`, `pa6k` (NOTES 29) |
 | PC menus | The same two rows in the pause menu | work but not drawn yet | `pause4`, `pausel1` |
@@ -50,3 +50,10 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | Input | Mouse in the game's menus (`ts3_menu_mouse`, on; off = pad-only as on the console) | hover moves the focus, click picks, Escape back | `mouse4`, `fin3_mouse` (NOTES 26) |
 | Input | Key names in the game's prompts while the keyboard is in use (`ts3_key_prompts` auto; pad = console) | footers and pause menu | `kp7`, `fin2_keys` (NOTES 27) |
 | Display | Internal resolution set from the display on install (console: 720p) | 1440p -> 2x | `inst3` (NOTES 25) |
+| Display | Picture shape (`aspect_ratio`, 16:9 = console): 21:9 / 32:9 Hor+, the 2D layer kept in shape, sides filled | court and crowd wider, scoreboard and markers in shape, match HUD at the edges, menus centred | `wide2`, `wide3`, `wide329` (NOTES 31) |
+| Display | 16:10 window: the 16:9 picture with bars (SDK `video_mode_follows_window` false) | frontbuffer 1280x720, not stretched | `ar1610c` (NOTES 31) |
+| Display | Pause menu at 21:9 | centred; the scoreboard moves toward the middle while paused | `wpause` (NOTES 31) |
+| Overlay | Performance overlay (SDK; Off by default): Top Spin 3's theme, the game's Enigmatic_22 font, top left, HUD areas | 16:9, 16:10, 21:9, 32:9 | `ar169`, `ar1610`, `wide2`, `wide329` (NOTES 30) |
+| Input | PlayStation / Switch prompts (`ts3_key_prompts`): the game's footers with that set's buttons (Switch: A / B as on the pad) | assign and venue footers | `pp_ps`, `pp_nin` |
+| Shaders | SDK offline pipelines (`vulkan_offline_pipelines`) | off: 28 s more at start, 39 builds in play vs 1 with the port's recipe | `offc1` vs `stockc1` (NOTES 33) |
+| PC menus | The two rows in the pause menu, objects shared from stock rows (research switch) | drawn, but stock rows lose their text: needs objects of their own | `pshare1` (NOTES 22) |

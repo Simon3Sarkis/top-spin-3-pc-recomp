@@ -7,6 +7,7 @@
 //   sub_82731998  lua_load(L, reader, data, chunkname)
 //   sub_8272CCA0  lua_dostring(L, s): load s and call it; returns the status (0 = ok)
 //   sub_822DEF58  scene activate: runs "$<scene>.OnActivate" (the name is *(scene + 96))
+//   sub_822DF018  scene deactivate: runs "$<scene>.OnDeactivate"; byte +118 of the scene = not shown
 //   sub_82724848  luaD_pcall(L, f, ud, oldtop, errfunc); with f = 0x8272F898 (f_call) and
 //                 ud = {func, nresults} it is lua_pcall (inlined in the game)
 
@@ -32,12 +33,14 @@
 
 #include <rex/cvar.h>
 #include <rex/hook.h>
+#include <rex/input/active_device.h>
 #include <rex/input/input_system.h>
 #include <rex/logging.h>
 #include <rex/system/kernel_state.h>
 
 #include "generated/default/topspin3_init.h"
 #include "topspin3_menu.h"
+#include "topspin3_widescreen.h"
 #include "topspin3_mouse.h"
 #include "topspin3_pc_settings.h"
 
@@ -217,6 +220,12 @@ constexpr MenuPatch kMenuPatches[] = {
      "SceneData.Graph.Children[2].Children[1].Children[1].Children[7].Children[1]", "Button6",
      "BouttonName", "$TIGSettingButton", false, 83, 23.28f, "Node"},
 };
+
+// The main menu's pack, for its TButton keys (REX_HOOK_RAW(sub_82814E10)).
+std::atomic<bool> g_mainmenu_layout_patched{false};
+std::atomic<uint32_t> g_mainmenu_pack{0};
+std::atomic<bool> g_pause_layout_patched{false};
+std::atomic<uint32_t> g_pause_pack{0};
 
 bool PatchEnabled(const MenuPatch& p) {
   return REXCVAR_GET(ts3_pc_menu_rows) &&
@@ -398,6 +407,9 @@ std::string LuaBytes(const uint8_t* p, size_t n) {
   return s + "\"";
 }
 
+REXCVAR_DEFINE_BOOL(ts3_hide_achievements, true, "Top Spin 3",
+                    "Hide OPTIONS > ACHIEVEMENTS (it only opens the system's achievements view)");
+
 // A node's PositioningInfo: translate x y z, scale x y z, then six zeros (48 bytes).
 std::string NodePosition(float x, float y) {
   const float values[12] = {x, y, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0};
@@ -466,6 +478,25 @@ types.Template = (types.Template or 0) + 2
                          NodePosition(-37.3341f, -20.8205f - p.step * float(i)));
     }
     lua += "end\n";
+    if (REXCVAR_GET(ts3_hide_achievements)) {
+      // OPTIONS: CREDITS (row 8) in ACHIEVEMENTS' place (row 7, hidden at activation), so no gap.
+      lua += R"LUA(
+local found = {}
+local function find(n)
+  if n.Name == "ButtonOption_7" or n.Name == "ButtonOption_8" then found[n.Name] = n end
+  local kids = n.Children
+  if kids then
+    local i = 1
+    while kids[i] do find(kids[i]); i = i + 1 end
+  end
+end
+find(SceneData.Graph)
+local r7, r8 = found.ButtonOption_7, found.ButtonOption_8
+if r7 and r8 and r7.PositioningInfo then
+  r8.PositioningInfo = r7.PositioningInfo
+end
+)LUA";
+    }
   } else if (std::string(p.scene) == "SInGame") {
     // The B / START line (stock y -10) two rows lower.
     lua += fmt::format(
@@ -500,8 +531,22 @@ std::string MenuSceneLua(const MenuPatch& p,
 //     the warning title (-247547348), -122764471 = the exit question (1224334358);
 //     PushLayer("SMessageBox") shows it; MessageBox_Closed reaches the scene's tracking action
 //     (Name, Value); field -1967890647 = -684271315 is OK, as the game's own code reads it.
+// OPTIONS > ACHIEVEMENTS only opens the system's achievements view, which the PC build doesn't have
+// (owner, 2026-12-19: hide rows that only open Xbox LIVE screens). Hidden, CREDITS closes up under
+// DEFAULT CPU LEVEL; Up / Down skip it.
+constexpr const char* kHideAchievementsLua = R"LUA(
+local hide = c["|ButtonOption7"]
+local v6, i8 = c["|ButtonOption6|ValueList"], c["|ButtonOption8|Interaction"]
+if hide and v6 and i8 then
+  hide.visibility = false
+  TS3AchievementsHidden = true
+  v6.Down = "SetActiveControl('|ButtonOption8|Interaction', GetMasterPad())"
+  i8.Up = "SetActiveControl('|ButtonOption6|ValueList', GetMasterPad())"
+end
+)LUA";
+
 std::string MenuActivateLua(const MenuPatch& p) {
-  return fmt::format(R"LUA(
+  std::string lua = fmt::format(R"LUA(
 local s = Scenes.{scene}
 local c = s.Controls
 if c["|{row1}|Interaction"] == nil then return end
@@ -579,6 +624,10 @@ currentScene = old
                                                 "SetControlAction(\"|{1}\", \"{2}.OnActivate\")",
                                                 p.rows[0], p.rows[1], p.tmpl)
                                   : std::string()));
+  if (std::string(p.scene) == "SMainMenu" && REXCVAR_GET(ts3_hide_achievements)) {
+    lua += kHideAchievementsLua;
+  }
+  return lua;
 }
 
 // PC SETTINGS drawn by the game (owner's priority 3, NOTES 28): port Lua for SMainMenu, run each time
@@ -683,7 +732,9 @@ if not TS3PcReady then
     if not saved then return end
     local cc = ctl()
     TS3Pc.filling = true
-    for _, r in ipairs({1, 2, 4, 5, 6, 7, 8}) do cc["|ButtonOption" .. r].visibility = true end
+    for _, r in ipairs({1, 2, 4, 5, 6, 7, 8}) do
+      cc["|ButtonOption" .. r].visibility = not (r == 7 and TS3AchievementsHidden)
+    end
     for _, r in ipairs(SLOTS) do
       local row = "|ButtonOption" .. r
       local v = saved[r]
@@ -1134,6 +1185,11 @@ REX_HOOK_RAW(sub_82731998) {
       REX_STORE_U32(reader_data, patched_chunk);
       REX_STORE_U32(reader_data + 4, uint32_t(chunk.size()));
       post = MenuLayoutLua(*layout_patch);
+      if (std::string(layout_patch->scene) == "SMainMenu") {
+        g_mainmenu_layout_patched = true;
+      } else if (std::string(layout_patch->scene) == "SInGame") {
+        g_pause_layout_patched = true;
+      }
     } else {
       REXLOG_WARN("ts3 menu: {} is not the layout expected; the PC rows are left out", name);
     }
@@ -1378,10 +1434,37 @@ REX_HOOK_RAW(sub_82717490) {
   ctx.r3.u64 = 0;
 }
 
+// The scenes shown (activated and not deactivated since), for the wide picture's HUD placement.
+std::mutex g_scenes_mutex;
+std::set<std::string> g_scenes_shown;
+void NoteSceneShown(const std::string& name, bool shown) {
+  std::set<std::string> now;
+  {
+    std::lock_guard lock(g_scenes_mutex);
+    const bool changed = shown ? g_scenes_shown.insert(name).second : g_scenes_shown.erase(name) > 0;
+    if (!changed) {
+      return;
+    }
+    now = g_scenes_shown;
+  }
+  ts3::SetUiScenes(now);
+}
+
+REX_HOOK_RAW(sub_822DF018) {
+  const uint32_t scene = ctx.r3.u32;
+  __imp__sub_822DF018(ctx, base);
+  if (REX_LOAD_U8(scene + 118)) {
+    NoteSceneShown(GuestString(base, REX_LOAD_U32(scene + 96), 64), false);
+  }
+}
+
 REX_HOOK_RAW(sub_822DEF58) {
   const uint32_t scene = ctx.r3.u32;
   __imp__sub_822DEF58(ctx, base);
   const std::string name = GuestString(base, REX_LOAD_U32(scene + 96), 64);
+  if (!REX_LOAD_U8(scene + 118)) {
+    NoteSceneShown(name, true);
+  }
   if (REXCVAR_GET(ts3_lua_trace)) {
     REXLOG_INFO("ts3 lua: scene activated: {} (UI state {:08X})", name, g_ui_state);
   }
@@ -1438,9 +1521,72 @@ REX_HOOK_RAW(sub_82313BD8) {
 // CRC("<template>_<n>_<node>")). The text manager's make call (sub_82816290 -> sub_82815068) asks
 // sub_82814E10 for the next unused key and looks it up in the pack; a template copy the pack wasn't
 // baked with gets nothing. This logs each key (NOTES 22).
+//
+// The main menu's PC rows add two TButton copies to the 20 the pack was baked with, so the last two
+// copies made (OPTIONS > ACHIEVEMENTS and CREDITS) found no text and showed empty (NOTES 28 / 30).
+// Fix: give each copy a baked object of its own. The two new rows (made 2nd and 3rd, right after
+// OPTIONS) take the objects of ButtonOnline9 / 10 (Xbox LIVE's sub-rows, never shown on PC: the game
+// stops at the sign-in question, NOTES 14), those two take the spare keys 20 / 21, every other copy its
+// stock number. Switch: ts3_pc_rows_keys.
+REXCVAR_DEFINE_BOOL(ts3_pc_rows_keys, true, "Top Spin 3",
+                    "Main menu PC rows: give every TButton copy its own baked text (fixes the empty "
+                    "ACHIEVEMENTS / CREDITS rows); off = the copies take the next keys as made");
+
+int MainMenuButtonKey(int made) {
+  // made: the copy's place in the patched scene (0 OPTIONS, 1 PC SETTINGS, 2 EXIT GAME, 3.. the stock
+  // rows after OPTIONS, two places later than in the stock scene). Stock places: Button8..Button1 0-7,
+  // ButtonSingle1-4 8-11, ButtonOnline1, 2, 8, 9, 10 12-16, ButtonOption1, 7, 8 17-19.
+  if (made == 1) return 15;
+  if (made == 2) return 16;
+  if (made == 15 + 2) return 20;
+  if (made == 16 + 2) return 21;
+  return made >= 3 ? made - 2 : made;
+}
+
+// Research for the pause rows (NOTES 22 / 30): SInGame's pack has 4 TIGSettingButton copies, all
+// shown, so there is none to give the two new rows. ts3_pause_rows_share gives them copies 0 and 1's
+// objects (shared with RESUME and the next row) to see whether a row with objects draws at all.
+REXCVAR_DEFINE_BOOL(ts3_pause_rows_share, false, "Top Spin 3/Debug",
+                    "Research: the pause menu's new rows use stock copies 0 / 1's baked text");
+
 REX_HOOK_RAW(sub_82814E10) {
   const uint32_t inner = ctx.r3.u32, out = ctx.r6.u32;
   __imp__sub_82814E10(ctx, base);
+  if (ctx.r3.u32 && REXCVAR_GET(ts3_pc_rows_keys) && REXCVAR_GET(ts3_pc_menu_rows)) {
+    const uint32_t pack = REX_LOAD_U32(inner + 0x488);
+    std::string key = GuestString(base, out, 96);
+    if (key.rfind("TIGSettingButton_", 0) == 0 && REXCVAR_GET(ts3_pause_rows_share)) {
+      if (key.rfind("TIGSettingButton_0_", 0) == 0 && g_pause_layout_patched.exchange(false)) {
+        g_pause_pack = pack;
+      }
+      const size_t under = key.find('_', 17);
+      if (pack == g_pause_pack.load() && under != std::string::npos) {
+        const int n = std::atoi(key.c_str() + 17);
+        const int per_copy = key.compare(under, std::string::npos, "_BouttonText") == 0 ? 2 : 1;
+        if (n >= 4 * per_copy) {
+          key = fmt::format("TIGSettingButton_{}{}", n - 4 * per_copy, key.substr(under));
+          for (size_t i = 0; i <= key.size(); ++i) {
+            REX_STORE_U8(out + uint32_t(i), i < key.size() ? uint8_t(key[i]) : 0);
+          }
+        }
+      }
+    } else if (key.rfind("TButton_", 0) == 0) {
+      if (key.rfind("TButton_0_", 0) == 0 && g_mainmenu_layout_patched.exchange(false)) {
+        g_mainmenu_pack = pack;  // the first TButton key after the main menu's layout was patched
+      }
+      const size_t under = key.find('_', 8);
+      if (pack == g_mainmenu_pack.load() && under != std::string::npos) {
+        const int made = std::atoi(key.c_str() + 8);
+        const int want = MainMenuButtonKey(made);
+        if (want != made) {
+          key = fmt::format("TButton_{}{}", want, key.substr(under));
+          for (size_t i = 0; i <= key.size(); ++i) {
+            REX_STORE_U8(out + uint32_t(i), i < key.size() ? uint8_t(key[i]) : 0);
+          }
+        }
+      }
+    }
+  }
   if (REXCVAR_GET(ts3_lua_trace)) {
     static int logged = 0;
     if (logged++ < 20000) {
@@ -1566,8 +1712,9 @@ void ReportTextDraw(uint8_t* base, uint32_t node, uint32_t context) {
 
 REXCVAR_DEFINE_STRING(ts3_key_prompts, "auto", "Top Spin 3",
                       "Button pictures in the game's prompts: auto (the bound keys' names while the keyboard / "
-                      "mouse is the device last used, the console's pictures while a controller is), keyboard, "
-                      "pad (always the console's)");
+                      "mouse is the device last used; while a controller is, its own buttons: PlayStation "
+                      "pictures from the game's font, Switch letters, else the console's), keyboard, pad "
+                      "(always the console's), playstation, nintendo");
 REXCVAR_DECLARE(std::string, keybind_a);
 REXCVAR_DECLARE(std::string, keybind_b);
 REXCVAR_DECLARE(std::string, keybind_x);
@@ -1643,11 +1790,64 @@ std::string KeyPromptFor(uint16_t glyph, bool sentence) {
   }
 }
 
-// A copy of the game's text (guest UTF-16BE at `text`) with its button glyphs as key names, in guest
-// memory; 0 if it has none. Copies are kept per text address and contents.
+// Which button pictures the prompts show now.
+enum PromptMode { kPromptXbox = 0, kPromptKeys, kPromptPlayStation, kPromptNintendo };
+int CurrentPromptMode() {
+  const std::string& prompts = REXCVAR_GET(ts3_key_prompts);
+  if (prompts == "keyboard") return kPromptKeys;
+  if (prompts == "playstation") return kPromptPlayStation;
+  if (prompts == "nintendo") return kPromptNintendo;
+  if (prompts != "auto") return kPromptXbox;
+  if (rex::input::KeyboardLastUsed(0)) return kPromptKeys;
+  switch (rex::input::PromptFamily()) {  // the input layer: the device touched last, or input_prompts
+    case rex::input::InputFamily::kKeyboardMouse: return kPromptKeys;
+    case rex::input::InputFamily::kPlayStation: return kPromptPlayStation;
+    case rex::input::InputFamily::kNintendo: return kPromptNintendo;
+    default: return kPromptXbox;  // Xbox, Steam Controller / Deck (ABXY as on Xbox)
+  }
+}
+
+bool IsButtonGlyph(char16_t c) { return (c >= 0x2123 && c <= 0x214C) || c == 0xFB04 || c == 0xFB05; }
+
+// A console button glyph as the pad in hand shows it. The game's fonts (Enigmatic_22, Kimberly*_28 in
+// Core.arc) carry the PlayStation pictures too (U+FB16..FB21, NOTES 30). Switch: the same Xbox circles
+// with the letter printed at that place on a Switch pad (B bottom, A right, Y left, X top).
+char16_t PadGlyph(char16_t c, int mode) {
+  if (mode == kPromptPlayStation) {
+    switch (c) {
+      case 0x2123: return 0xFB16;  // A -> cross
+      case 0x2124: return 0xFB17;  // B -> circle
+      case 0x2125: return 0xFB18;  // X -> square
+      case 0x2126: return 0xFB19;  // Y -> triangle
+      case 0x212B: return 0xFB1A;  // START -> START
+      case 0x212C: return 0xFB1B;  // BACK -> SELECT
+      case 0x212E: return 0xFB1D;  // LT -> L2
+      case 0x212F: return 0xFB1C;  // RT -> R2
+      case 0xFB04: return 0xFB21;  // LB -> L1
+      case 0xFB05: return 0xFB20;  // RB -> R1
+      case 0x214C: return 0xFB1E;  // left stick -> L
+      case 0x214B: return 0xFB1F;  // right stick -> R
+      default: return c;
+    }
+  }
+  if (mode == kPromptNintendo) {
+    switch (c) {
+      case 0x2123: return 0x2124;
+      case 0x2124: return 0x2123;
+      case 0x2125: return 0x2126;
+      case 0x2126: return 0x2125;
+      default: return c;
+    }
+  }
+  return c;
+}
+
+// A copy of the game's text (guest UTF-16BE at `text`) with its button glyphs as key names (mode
+// kPromptKeys) or as the pad in hand's pictures, in guest memory; 0 if it has none to change. Copies are
+// kept per text address, mode and contents.
 uint32_t GuestCountedCopy(uint8_t* base, uint32_t like, const std::u16string& out);
 
-uint32_t KeyPromptText(uint8_t* base, uint32_t text) {
+uint32_t KeyPromptText(uint8_t* base, uint32_t text, int mode) {
   if (!GuestReadable(base, text, 2)) {
     return 0;
   }
@@ -1667,16 +1867,17 @@ uint32_t KeyPromptText(uint8_t* base, uint32_t text) {
     if (!c) {
       break;
     }
-    any = any || (c >= 0x2123 && c <= 0x214C);
+    any = any || IsButtonGlyph(char16_t(c));
     source.push_back(char16_t(c));
   }
-  // A lone glyph is a focus mark beside a row (on a white bar): the game's own picture stays.
-  if (!any || source.size() < 2) {
+  // A lone glyph is a focus mark beside a row (on a white bar): with keys, the game's own picture stays.
+  if (!any || (mode == kPromptKeys && source.size() < 2)) {
     return 0;
   }
   const bool sentence = std::any_of(source.begin(), source.end(), [](char16_t c) { return c >= u'a' && c <= u'z'; });
   struct Copy {
     std::u16string source;
+    int mode;
     uint32_t guest;
   };
   static std::unordered_map<uint32_t, Copy> copies;
@@ -1690,17 +1891,24 @@ uint32_t KeyPromptText(uint8_t* base, uint32_t text) {
     bindings_seen = bindings;
   }
 
-  if (auto it = copies.find(text); it != copies.end() && it->second.source == source) {
+  if (auto it = copies.find(text); it != copies.end() && it->second.source == source && it->second.mode == mode) {
     return it->second.guest;
   }
   std::u16string out;
   for (char16_t c : source) {
+    if (mode != kPromptKeys) {
+      out.push_back(PadGlyph(c, mode));
+      continue;
+    }
     const std::string key = c >= 0x2123 && c <= 0x214C ? KeyPromptFor(uint16_t(c), sentence) : std::string();
     if (key.empty()) {
       out.push_back(c);
     } else {
       out.append(key.begin(), key.end());
     }
+  }
+  if (out == source) {
+    return 0;
   }
   // The game's strings are counted: 16 bytes before the characters hold its allocator, the length,
   // the capacity and a reference count (run txt6). The copy gets the same, its count pinned high so
@@ -1712,7 +1920,7 @@ uint32_t KeyPromptText(uint8_t* base, uint32_t text) {
   if (copies.size() > 2048) {
     copies.clear();
   }
-  copies[text] = {std::move(source), guest};
+  copies[text] = {std::move(source), mode, guest};
   return guest;
 }
 // Draws text node `node` with the string `swap` in place of its own. The draw keeps a built picture of
@@ -1810,8 +2018,8 @@ uint32_t PcValueText(uint8_t* base, uint32_t node) {
   // {A} {B} {X} {Y}: the game's button pictures (its glyphs U+2123..U+2126), or the keys' names as the
   // game's own prompts show them while the keyboard is in use (KeyPromptText; the port's copies are
   // below 0x40000000, which it doesn't read: run pa5k).
-  const std::string& prompts = REXCVAR_GET(ts3_key_prompts);
-  const bool keys = prompts == "keyboard" || (prompts == "auto" && rex::input::KeyboardLastUsed(0));
+  const int mode = CurrentPromptMode();
+  const bool keys = mode == kPromptKeys;
   std::u16string out;
   for (size_t i = 0; i < value.size(); ++i) {
     if (value[i] == '{' && i + 2 < value.size() && value[i + 2] == '}' &&
@@ -1819,7 +2027,7 @@ uint32_t PcValueText(uint8_t* base, uint32_t node) {
       const uint16_t glyph = uint16_t(0x2123 + std::string_view("ABXY").find(value[i + 1]));
       const std::string key = keys ? KeyPromptFor(glyph, false) : std::string();
       if (key.empty()) {
-        out += char16_t(glyph);
+        out += PadGlyph(char16_t(glyph), mode);
       } else {
         out.append(key.begin(), key.end());
       }
@@ -1872,11 +2080,10 @@ REX_HOOK_RAW(sub_822F6D60) {
       return;
     }
   }
-  const std::string& prompts = REXCVAR_GET(ts3_key_prompts);
-  if ((prompts == "keyboard" || (prompts == "auto" && rex::input::KeyboardLastUsed(0))) &&
-      GuestReadable(base, node + 0x34, 4)) {
+  const int prompt_mode = CurrentPromptMode();
+  if (prompt_mode != kPromptXbox && GuestReadable(base, node + 0x34, 4)) {
     const uint32_t text = REX_LOAD_U32(node + 0x34);
-    if (const uint32_t prompt = KeyPromptText(base, text)) {
+    if (const uint32_t prompt = KeyPromptText(base, text, prompt_mode)) {
       DrawTextSwapped(ctx, base, node, prompt);
       return;
     }

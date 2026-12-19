@@ -90,7 +90,7 @@ const std::vector<CvarRow>& CvarRows() {
   static const std::vector<CvarRow> rows = {
       {"mnk_mode", "Keyboard controls", {{"Off", "false"}, {"On", "true"}}},
       {"ts3_menu_mouse", "Mouse in menus", {{"Off", "false"}, {"On", "true"}}},
-      {"ts3_key_prompts", "Button pictures", {{"Device in use", "auto"}, {"Keys", "keyboard"}, {"Controller", "pad"}}},
+      {"ts3_key_prompts", "Button pictures", {{"Device in use", "auto"}, {"Keys", "keyboard"}, {"Xbox", "pad"}, {"PlayStation", "playstation"}, {"Switch", "nintendo"}}},
   };
   return rows;
 }

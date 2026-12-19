@@ -1,0 +1,38 @@
+# Research: OPTIONS rows probe 3 (ts3_lua_test): item names, SelChange to port Lua, Down override, hidden arrows, hidden top row.
+0 log boot
+5000 press START 150
+8000 press START 150
+11000 press START 150
+14000 press START 150
+17000 press START 150
+20000 press START 150
+23000 press START 150
+26000 press START 150
+29000 press START 150
+32000 press START 150
+36500 press DOWN 120
+37000 press DOWN 120
+37500 press DOWN 120
+38000 press DOWN 120
+38500 press DOWN 120
+39000 press DOWN 120
+39500 press DOWN 120
+40500 press A 150
+43000 press DOWN 120
+44000 press RIGHT 120
+45000 snap 045_row2
+45500 press DOWN 120
+46500 snap 046_row4
+46600 set ts3_text_log 300
+47000 press RIGHT 120
+48000 press RIGHT 120
+49000 snap 049_row4_right2
+49500 press DOWN 120
+50000 press DOWN 120
+50500 press DOWN 120
+51500 snap 051_down_override
+52000 press A 150
+53500 snap 053_hide1
+54000 press B 150
+56000 snap 056_back
+56500 quit

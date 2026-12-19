@@ -23,6 +23,8 @@
 #include "topspin3_launcher.h"
 #include "topspin3_menu.h"
 #include "topspin3_pc_settings.h"
+#include "topspin3_overlay.h"
+#include "topspin3_widescreen.h"
 #include "topspin3_shader_prep.h"
 
 class TopSpin3App : public rex::ReXApp {
@@ -76,6 +78,9 @@ class TopSpin3App : public rex::ReXApp {
       return;
     }
     rex::ui::LauncherDialog::Options options;
+    options.aspect_values = {"16:9", "auto", "16:10", "21:9", "32:9"};
+    options.aspect_label = "Picture shape";
+    options.aspect_help = ts3::kPictureShapeHelp;
     options.title = "PC SETTINGS";
     options.subtitle = "Top Spin 3";
     options.settings_path = ts3::UserSettingsPath();
@@ -121,7 +126,20 @@ class TopSpin3App : public rex::ReXApp {
         return runtime() && runtime()->graphics_system() &&
                runtime()->graphics_system()->RequestContextReset();
       };
-      pc_model_ =std::make_unique<rex::ui::SettingsModel>(window(), std::move(config));
+      // A new picture shape applies at once too: the wide-picture settings, then (when the X render
+      // scale changes) the GPU state rebuilt as for the render scale.
+      config.apply_aspect_ratio = [this]() {
+        const std::string factor = rex::cvar::GetFlagByName("draw_resolution_scale_x_factor");
+        ts3::ApplyWideScreenSettings();
+        if (rex::cvar::GetFlagByName("draw_resolution_scale_x_factor") != factor && runtime() &&
+            runtime()->graphics_system()) {
+          runtime()->graphics_system()->RequestContextReset();
+        }
+      };
+      config.aspect_values = {"16:9", "auto", "16:10", "21:9", "32:9"};
+      config.aspect_label = "Picture shape";
+      config.aspect_help = ts3::kPictureShapeHelp;
+      pc_model_ = std::make_unique<rex::ui::SettingsModel>(window(), std::move(config));
       ts3::SetPcSettingsModel(
           pc_model_.get(),
           [this](std::function<void()> task) { app_context().CallInUIThreadDeferred(std::move(task)); },
@@ -131,6 +149,14 @@ class TopSpin3App : public rex::ReXApp {
         [this]() { app_context().CallInUIThreadDeferred([this]() { OpenPcSettings(); }); },
         [this]() { app_context().CallInUIThreadDeferred([this]() { CloseGameWindow(); }); },
     });
+    ts3::SetupPerfOverlay(runtime());
+    // Wide pictures: the cameras' aspect in the loaded image, the GPU's 2D and display settings; the
+    // GPU state is rebuilt once for the X render scale.
+    ts3::PinVideoMode();
+    ts3::SetWideScreenBase(runtime()->virtual_membase());
+    if (ts3::ApplyWideScreenSettings() && runtime()->graphics_system()) {
+      runtime()->graphics_system()->RequestContextReset();
+    }
     ts3::PrepareShaders(runtime(), cache_root());
     if (ts3::SaveGameIcon(runtime()->virtual_membase(), user_data_root())) {
       ts3::ApplyGameIcon(window(), user_data_root());  // the UI thread; no window when building

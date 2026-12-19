@@ -130,6 +130,19 @@ audio recordings.
      check: pause menu, player / court pickers, message boxes.
    - Keyboard prompts: done (NOTES 27, `ts3_key_prompts` auto). To check: switching back with a real pad,
      the tutorials, Escape closing the pause menu, a missed P press after the serve.
+7. **Performance overlay (owner 2026-12-19), the game's side:** done (NOTES 30). SDK perf-overlay taken;
+   Top Spin 3's HUD areas, top-left corner, scoreboard theme and the game's Enigmatic_22 font from
+   `Core.arc`; Off / Basic / Advanced in PC SETTINGS > DISPLAY. OPTIONS > ACHIEVEMENTS hidden
+   (`ts3_hide_achievements`, NOTES 34). Pictures at 16:9, 16:10, 21:9 and 32:9 in play. To fix (SDK):
+   thousands of FPS shown while frames stall.
+8. **Offline shaders** (SDK `offline-shaders`, merged into `topspin3`): measured cold and **kept off**
+   for Top Spin 3 (NOTES 33). The port's own recipe already gives 0 builds in play; offline adds 28 s
+   at start and still builds 39 libraries during play.
+9. **Ultra-wide** (night list item 9): Hor+ camera, sides filled, the match HUD at the edges, menus in
+   the middle (NOTES 31, `aspect_ratio` / PC SETTINGS > DISPLAY > Picture shape).
+10. **Pause menu rows** (night list item 3): the draw works when the new rows are given objects; they
+    still need objects of their own (NOTES 22, third look).
+11. **Frame rate above 60** (night list item 7): not started; the design is in NOTES 32.
 
 ## 5. Stage B: native PC port (after the gate)
 

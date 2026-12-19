@@ -385,6 +385,18 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
         caller of the node's draw slot) and why a row node in between loses it.
       - Research switches left in (`ts3_lua_trace` only): the key log, `ts3:watch`, and Lua `print("ts3:dump
         <label> <hex>")` / `print("ts3:tree <label> <hex>")` memory dumps.
+    - Third look (2026-12-19 07:30, build `wide1`, run `pshare1`, research switch `ts3_pause_rows_share`): the
+      keys are numbered per node name, in creation order (two BouttonText nodes a copy). SInGame's pack
+      has 4 TIGSettingButton copies (Button3-6), all shown, so the two new copies (4, 5) find nothing.
+      Giving them copies 0 and 1's keys, the new rows **draw**: "PC SETTINGS" and "EXIT GAME" under EXIT
+      MATCH (`pshare1/pause1`). But the objects are then shared: RESUME's row loses its text and DEFAULT
+      CAMERA shows only "TV", and the new rows have no white bars and a stray "SETTING" value text. So the
+      draw itself works and only the objects are missing. The fix is objects of their own (a copy of a stock
+      copy's text objects, answered for the new keys in the pack search `sub_82811E28`), plus the bars.
+      The switch stays off.
+    - The same cause emptied OPTIONS' ACHIEVEMENTS / CREDITS in the main menu (NOTES 28): fixed there by
+      giving the new rows the objects of two Xbox LIVE sub-rows the PC build never shows (`ts3_pc_rows_keys`,
+      NOTES 34).
     - PC SETTINGS pages drawn by the game (not started; groundwork 2026-12-18, run `opts3`, build
       `menu9`): the game's OPTIONS page is not a scene of its own but a second row set inside
       SMainMenu (OPTIONS' A action is `$SMainMenu.A6234`). Rows `ButtonOption1`-`8` (no 3): 1 AUDIO
@@ -632,6 +644,186 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       096). No access violations in `pa3`-`pa6b`; RTX 4090 in every log.
     - Fixed on the way: EXIT GAME's question took a box's "closed" report with Value false (a box opening
       clears the flag) as an answer; only `true` counts now (both questions).
+30. **Performance overlay, the game's side: HUD map, theme, font (2026-12-19, coordinator's order; RECOMP_BRIEF
+    "Owner's additions (2026-12-19)").** The SDK draws the overlay (perf-overlay a9128003, taken as `36ef8bf0`);
+    the game gives the areas its HUD uses, a corner, a theme and its font (`src/topspin3_overlay.cpp`).
+    - **Wired and seen** (RTX 4090, build `wide2` = the HUD table below, the scoreboard theme, Enigmatic_22):
+      The SDK's settings model puts "Performance overlay" (Off / Basic / Advanced) on its Display page, so
+      PC SETTINGS > DISPLAY lists it (from the code; that page not looked at in a run yet). `ar169`
+      (16:9, Advanced, title screen): top-left, grey box, red labels, near-black outline, red graph; the HUD
+      areas (`perf_overlay_show_hud_areas`) where the table says. `ar1610` (Basic) in play: top-left, clear of
+      the far marker and the scoreboard. `wide2` (21:9, Advanced): top-left of the wide picture, in the game's
+      font ("ts3 overlay: font Enigmatic_22 from Core.arc, 96 glyphs, line 39 px").
+    - The font is read once (the SDK asks again while it gets none). First try `ar169`: "no Enigmatic_22
+      sheet": the texture's size is the fetch constant's dword 2 (header word 9), not word 10.
+    - SDK bug seen (SDK-FIXES): while guest frames stall the overlay shows thousands of FPS (`wide1`: 7013 at
+      17 s, 7855 at 90 s).
+    - **HUD areas, measured** in the game's 1280 x 720 picture, as fractions of it (x0-x1, y0-y1). Frames:
+      `fullmatch1` m000-m024 (Roland Garros, full match), `tour_career`, `tour_school`, `pause1`.
+      Picture `work/hud_grid.png` and `work/hud_grid2.png` (lines every 0.05).
+
+      | screen | element | x | y |
+      |---|---|---|---|
+      | play | scoreboard (1 set column; +0.017 per set played, 5 sets about 0.25, computed) | 0.071-0.188 | 0.853-0.917 |
+      | play | far player's marker (CPU / P2), follows the player across the far baseline | 0.15-0.85 | 0.03-0.12 |
+      | play | near player's marker (P1), follows the player | 0.05-0.95 | 0.35-0.90 |
+      | play | "Y TO REPLAY" + camera icon (after each point) | 0.762-0.932 | 0.089-0.146 |
+      | play | centre popups (Match Point, SECOND SERVE, 40-0, Break Point) | 0.325-0.675 | 0.478-0.527 |
+      | between points | player card | 0.62-0.94 | 0.655-0.878 |
+      | match intro | weather panel | 0.39-0.94 | 0.74-0.88 |
+      | match intro | venue / players card, CONTINUE | 0.19-0.81 | 0.23-0.82 |
+      | set end | set statistics, CONTINUE | 0.20-0.79 | 0.15-0.89 |
+      | replay | letterbox bars (black, free) and the camera icon | full width; icon 0.90-0.93 | 0-0.079, 0.921-1; icon 0.09-0.145 |
+      | pause | pause menu and its bar | 0.29-0.69 | 0.40-0.71 |
+      | menus | main menu: logo, rows, red bottom bar | 0.22-0.77; bar full width | 0.36-0.84; bar 0.89-0.96 |
+      | menus | career / school pages: header band and panels | 0.13-0.94 | 0.07-0.96 |
+      | menus | Top Spin School logo (top-left) | 0.13-0.31 | 0.09-0.33 |
+      | menus | button prompts: SKIP / OPTIONS bottom-left, NEXT / Back / CONTINUE bottom-right | 0.07-0.12; 0.87-0.93 | 0.89-0.92 |
+      | dialogs | message boxes (WARNING, EXIT GAME, PC questions) | 0.34-0.68 | 0.36-0.66 |
+
+    - **Default corner: top-left**, inside x 0-0.12, y 0-0.08 of the picture: nothing of the HUD was seen
+      there in any frame (play, replays, intros, set stats, pause, every menu page, dialogs). The next free
+      place is the left edge below it (x 0-0.12 down to y 0.33) except on Top Spin School's list (logo from
+      x 0.13, y 0.09: still clear). Top-right is not free (replay prompt, career player card at 0.80-0.87,
+      0.07-0.20); the bottom corners hold the scoreboard and the button prompts.
+    - **Theme, from the HUD's own panels** (colours read from `fullmatch1` m004 / m012 at 1280 x 720; crops
+      `work/hud_theme.png`). Two styles in the game:
+      - Scoreboard (play): light warm-grey cells RGB 189,180,177 with black text (cap height 14 px = 0.019 of
+        the picture height, row 21 px = 0.029), the score cell red 157,21,6 with white digits, a 2 px
+        near-black outline 5,4,4 with rounded corners, 1 px dark lines between cells. No transparency.
+      - Panels (weather, player card, stats, pause): a header strip from black 26,28,26 to red 173,30,8 on
+        the right, with white capitals; rows of light grey-white (about 235-247) with black text; a thin
+        light border, rounded corners.
+      - **Proposed overlay theme: the scoreboard's.** Basic: one cell "FPS" on red 157,21,6 in white, the
+        number in a 189,180,177 cell in black, 2 px 5,4,4 outline, rounded corners, row height 0.029 of the
+        picture height (21 px at 720p, 42 px at 1440p). Advanced: the panel style, header strip "PERFORMANCE"
+        (black to red, white capitals), one light row per value (label left, value right, black), the
+        frame-time graph in red 157,21,6 on the row colour.
+    - **Font: the game's own, in `Core.arc` of the player's game folder** (never shipped). Three fonts, each a
+      512 x 512 glyph sheet and a glyph table:
+      - Sheets: block at file offset 18197910, an `XPR2` resource with 7 `TX2D` textures, three of them
+        `Enigmatic_22` (body text), `KimberlyBlack_28` and `KimberlyWhite_28` (headers, the bold capitals of
+        "CURRENT WEATHER"). Each is DXT5, 512 x 512, Xenos-tiled, 16-bit-swapped, data at +0x4000, +0x68000,
+        +0xC8000 from the data start (2048 + 12 bytes into the block). Decoded offline to
+        `work/font_*.png` / `work/fonts_sheet.png`: the glyphs and the Xbox / PlayStation button pictures.
+      - Glyph tables: blocks at 18651546 (Enigmatic_22, 308 glyphs) and 18654277 / 18656833 (Kimberly
+        Black / White, 266 glyphs, same metrics), copied again at 18663744 / 18666475 / 18669031.
+        Little-endian: u32 version 6, line height 39, sheet 512 x 512, 29, 54 ranges; 54 Unicode ranges
+        (u16 first, last); u32 glyph count; per glyph 28 bytes: float u0, v0, u1, v1 (fractions of 512),
+        int16 x offset, width, advance, 3 more. The first glyphs check out against the sheet (space: advance 9,
+        no width; "!" at u 30-35 of 512, 4 px wide, advance 6).
+      - The string tables also name `Accidental Presidency_32` and `LCD_30`, but no sheet of either is in
+        Core.arc, Global.arc or GameplayEOP.arc: not loaded by this game.
+      - **Loading at run time:** open `game/Core.arc` read-only (the port's own `tools/arc.py` /
+        `ts3::PrepareShaders` reader: `PAM-ZLB` blocks, 64 KB zlib chunks by stb), take the two blocks by
+        offset (checked by their first bytes: `XPR2` + the names; the table's 6 / 39 / 512 / 512), untile
+        and decode DXT5 into RGBA, and build the overlay's atlas from the glyph table, with no fonts written
+        to disk. If anything doesn't match, use the plain font. The overlay's text is capitals and digits:
+        Enigmatic_22 for values, KimberlyWhite_28 for the header.
+    - **OPTIONS > ACHIEVEMENTS: hidden** once the SDK drops the achievements view (the row would otherwise
+      do nothing). Until the `perf-overlay` branch is taken, it still opens the view. Whether hiding it also
+      fixes the empty ACHIEVEMENTS / CREDITS rows (NOTES 28, open) is to be tried then.
+
+31. **Wide pictures: 16:10, 21:9, 32:9 (2026-12-19, night list item 9; `src/topspin3_widescreen.cpp`).**
+    The switch is `aspect_ratio`: 16:9 is the console; the others are auto, 16:10, 21:9 and 32:9. It is in
+    PC SETTINGS > DISPLAY > Picture shape and applies at once. This is Forza 3's method (SDK cherry-picks,
+    SDK-FIXES), set up per game.
+    - **3D, Hor+.** The game's only 16:9 float, 0x820DF8AC, gets the picture's aspect. Its readers:
+      `sub_82225240` (when the widescreen flag at `*(0x82C64BE8)+104` is set), `sub_821EAAE0` and
+      `sub_821F6210`. The render target is made wider (`draw_resolution_scale_x_factor` = aspect / (16/9)).
+      `wide1` (21:9): the court is the same height as at 16:9, with more crowd at both sides.
+    - **The 2D layer** is drawn as a flat 3D scene:
+      - World matrix in c177-c180, a 16:9 perspective view-projection in c181-c184, vertices (x, 0, z).
+      - So the SDK's per-draw squeeze reads the draw's extent through those matrices: new mode `w`, SDK
+        `a8c33837`.
+      - It applies to the game's four 2D vertex shaders, and to depth-off draws only
+        (`ui_squeeze_depth_off_only`; the 3D court's draws have depth on).
+      - `wide1`, before this: the 2D layer stretched 1.30x.
+      - `wide2`, after: the scoreboard is 122 px wide vs 126 at 16:9 (same height), the markers keep their
+        shape, and the backgrounds and red bars fill the width.
+    - **HUD at the edges, menus in the middle.**
+      - `ui_wide_hud` moves edge draws to the picture's edges. It also cut the menus' page headers
+        ("ASSIGN POSITIONS", "VENUE SELECTION", `wide2`).
+      - It's now on only while nothing but the match's own scenes are shown: SIGMatch, SIGPlayerID,
+        SInGameReplay and SField*.
+      - The shown scenes are tracked from activation (`sub_822DEF58`) and deactivation (`sub_822DF018`,
+        found from its "$%s.OnDeactivate" string at 0x820D391C).
+      - Switches: `ts3_wide_hud` turns this on; `ts3_wide_log_scenes` logs the set.
+      - `wide3` (21:9, build `ach2`): every menu scene keeps the HUD off, and the headers are whole and
+        centred (`present_044124`, `present_064174`). In play the scoreboard is at the left edge
+        (`present_088258`).
+      - `wpause`: the pause menu opens with SInGame, so the HUD goes back to the middle, and it returns to
+        the edges when SInGame goes. Known: the scoreboard steps toward the middle while paused.
+    - **16:10.**
+      - The SDK took the window's 1280x800 as the guest video mode, so the 16:9 game stretched (`ar1610`).
+      - New SDK switch `video_mode_follows_window` (true = as before, `215a7f06`). The port sets it false
+        (port switch `ts3_video_mode_from_window`, off), so the mode stays at the preset.
+      - `ar1610c`: frontbuffer 1280x720 in a 1280x800 window, bars above and below, the court's shape right.
+      - At 16:10 the picture is the 16:9 picture with bars. Nothing more can be shown: the game draws 16:9.
+    - **32:9** (`wide329`, 2560x720): the court is centred, the crowd reaches both edges, and the
+      scoreboard is at the left edge.
+    - Not checked:
+      - movies at 21:9 / 32:9 (they go through the picture draws `:f`; these scripts skip the boot movies);
+      - menus at 32:9;
+      - a real ultra-wide monitor.
+
+32. **Frame rate above 60 (coordinator's night list, item 7, 2026-12-19 06:20): not done tonight.** Asked for: a
+    fixed 60 Hz simulation step plus interpolated in-between frames, checked with a stopwatch at 60, 120, 144
+    and uncapped. What is known:
+    - The game's speed is mostly per frame (NOTES 12, 18, 23): 1.5x at 90 Hz, ~1.7x at 120, ~1.5-1.6x
+      uncapped at ~130 FPS (so part of it is real time). The players' animation steps a 1/60 constant
+      (0x820DF7CC); writing the real frame time there changed nothing (Tried and wrong, `rt1`).
+    - One function runs once per frame (`sub_82203288`, NOTES 18). It is a long chain of virtual update
+      and draw calls (more than 60 `bctrl` through object tables, read from the generated code), with no
+      single draw step that could be called again on its own.
+    - So "60 steps a second, frames in between" means: run that frame function at 60 Hz, and draw extra
+      frames from a state blended between two steps (the cameras, the players' bone palettes, the ball).
+      The draw state lives inside those calls and the GPU command stream, so there is no one place to blend
+      it. That is the engine rework NOTES 23 named, not a switch. The SDK has no frame interpolation of its
+      own (smooth-motion 47c73222: timer, variable refresh, rates that divide the display's).
+    - Stays as is: 60 Hz vblank, the console's speed; "frame rate above 60" not offered (PLAN 4b-7). Owner
+      item in MORNING.md: whether to spend a day on it (blend the camera and bone constants of two 60 Hz
+      frames when the GPU replays the second one), or leave 60.
+
+33. **Offline shaders (SDK `offline-shaders`) merged and measured: kept off (2026-12-19, night list item 6).**
+    Merge `5c87b250` (SDK-FIXES). Cold pair on the 4090, `match_quick`, empty SDK cache each, NVIDIA's cache
+    off for the process (`__GL_SHADER_DISK_CACHE=0`; per the SDK session this doesn't fully stop the driver's
+    Vulkan cache on 610.88), `--input_script_clock_from_first_poll`, build `wide1`:
+    | run | switch | before the game | built during play | hitch lines (>50 / >100 ms) |
+    |---|---|---|---|---|
+    | `offc1` | `vulkan_offline_pipelines = true` | 1818 libraries for 658 shaders, 28.0 s | 39 libraries "made while playing", 36 over 16 ms, 12.0 s in all (up to 288 ms) | 120 (13 / 6) |
+    | `stockc1` | false (the port's recipe, NOTES 17) | 793 pipelines from the recipe, 0.45 s | 1 pipeline waited 4.6 ms at its first draw | 91 (10 / 1) |
+    The port's own recipe already gives a cold start with no pipeline builds in play. The offline path adds
+    28 s before the game and still builds pipeline libraries during play. These are combinations its
+    preparation doesn't derive (vertex shaders `1AC1975D...`, `85E15464...`, `6C9D20AD...` with the UI pixel
+    shaders). So the switch stays off for Top Spin 3; the merge stays in, so later SDK work can be taken.
+
+34. **OPTIONS: empty ACHIEVEMENTS / CREDITS fixed, ACHIEVEMENTS hidden (2026-12-19, night list item 2).**
+    - **Cause of the empty rows (NOTES 28):**
+      - The menus' texts are baked objects in a pack, keyed CRC("<template>_<n>_<node>"). n counts the copies
+        of a template node name in the order they are made (`sub_82814E10` hands out the next key).
+      - The main menu's pack was baked with 20 TButton copies. The two PC rows add two more after OPTIONS,
+        so every later copy took a key two places on. The last two copies made, ACHIEVEMENTS and CREDITS,
+        got keys past the pack's end, and so no text.
+    - **Fix (`ts3_pc_rows_keys`, on):**
+      - Every copy gets its stock key back.
+      - The two new rows take the objects of Xbox LIVE's sub-rows ButtonOnline9 / 10. The PC build never
+        shows those: the game stops at the sign-in question (NOTES 14).
+      - ButtonOnline9 / 10 then take the spare keys 20 / 21.
+    - `ach1` (build `wide1`, `options_rows.txt`, `--ts3_key_prompts=pad`):
+      - The OPTIONS rows all have their texts.
+      - CREDITS is reached with Down (`046_down6`) and opens with A (`050_after_a`).
+      - The main menu rows keep theirs, and the PC SETTINGS / EXIT GAME labels are right (`055_back`).
+    - **ACHIEVEMENTS hidden (`ts3_hide_achievements`, on).** With the SDK's 5848bb4e the row opens
+      nothing, and the owner asked for it hidden.
+      - At SMainMenu's activation the port hides `|ButtonOption7` and chains DEFAULT CPU LEVEL's Down and
+        CREDITS' Up past it.
+      - The PC pages' restore keeps it hidden.
+      - `ach1`: Down from DEFAULT CPU LEVEL lands on CREDITS.
+      - First try: the hidden row left a gap (`ach2`, `ach3`). Setting `translateY` on the control at
+        activation did nothing. The layout node is `ButtonOption_8` (underscore, not the control's name),
+        so the layout chunk now gives it `ButtonOption_7`'s PositioningInfo (y -131.3, from -153.3).
+        Result: run `ach4`.
 
 ## Test loop
 

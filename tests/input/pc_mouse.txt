@@ -1,0 +1,38 @@
+# Mouse on the PC SETTINGS pages (NOTES 30 / 33): hover + click PC SETTINGS, DISPLAY (look), GRAPHICS, a value row; Escape with a change asks.
+# START every 3 s to 32 s: skips the intros and passes the title whenever it starts taking input (START does nothing on the main menu).
+0 log boot
+5000 press START 150
+8000 press START 150
+11000 press START 150
+14000 press START 150
+17000 press START 150
+20000 press START 150
+23000 press START 150
+26000 press START 150
+29000 press START 150
+32000 press START 150
+33000 set ts3_menu_mouse_log true
+36000 snap 036_menu
+36500 pointer 0.50 0.823
+39500 snap 039_hover_pc
+40000 key LMB 100
+43500 pointer 0.40 0.594
+45500 snap 045_hover_display
+46000 key LMB 100
+48500 snap 048_display_page
+49000 key Escape 100
+51000 pointer 0.40 0.634
+53000 snap 053_hover_graphics
+53200 key LMB 100
+55500 snap 055_graphics_page
+56000 pointer 0.40 0.634
+58000 key LMB 100
+60000 snap 060_click_value
+60500 key Escape 100
+63000 snap 063_question
+63500 press A 150
+66000 snap 066_after_answer
+66500 key Escape 100
+69000 key Escape 100
+71500 snap 071_main
+72000 quit

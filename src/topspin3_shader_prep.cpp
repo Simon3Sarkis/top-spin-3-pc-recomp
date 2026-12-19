@@ -476,6 +476,18 @@ bool ShadersPrepared(const std::filesystem::path& cache_root) {
   return text == RecipeId();
 }
 
+bool ReadArchiveBlock(rex::Runtime* runtime, const char* path, uint64_t offset, std::vector<uint8_t>& out) {
+  auto* vfs = runtime ? runtime->file_system() : nullptr;
+  rex::filesystem::Entry* entry = vfs ? vfs->ResolvePath(path) : nullptr;
+  rex::filesystem::File* file = nullptr;
+  if (!entry || XFAILED(entry->Open(0x80000000 /* generic read */, &file)) || !file) {
+    return false;
+  }
+  const bool ok = ReadPamBlock(file, offset, entry->size(), out);
+  file->Destroy();
+  return ok;
+}
+
 void MarkShadersPrepared(const std::filesystem::path& cache_root) {
   std::error_code ec;
   std::filesystem::create_directories(SetupMarker(cache_root).parent_path(), ec);

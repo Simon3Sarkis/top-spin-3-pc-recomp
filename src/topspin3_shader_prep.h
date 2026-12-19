@@ -2,7 +2,9 @@
 
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
+#include <vector>
 
 namespace rex {
 class Runtime;
@@ -19,5 +21,9 @@ void PrepareShaders(rex::Runtime* runtime, const std::filesystem::path& cache_ro
 // later setup (or a new version with more shaders) knows whether to prepare again.
 bool ShadersPrepared(const std::filesystem::path& cache_root);
 void MarkShadersPrepared(const std::filesystem::path& cache_root);
+
+// One stored file of a game archive ("game:\\Core.arc"), by the offset of its PAM block, read through
+// the game's file system (a folder or the disc image). False if it isn't a PAM block.
+bool ReadArchiveBlock(rex::Runtime* runtime, const char* path, uint64_t offset, std::vector<uint8_t>& out);
 
 }  // namespace ts3
