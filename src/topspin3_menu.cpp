@@ -566,7 +566,7 @@ local function renumber(n)
 end
 renumber(SceneData.Graph)
 local function copy(n, number)
-  return {{ Name = n.Name, NodeNumber = number, Type = n.Type, MeshName = n.MeshName,
+  return {{ Name = "PC" .. n.Name .. "_" .. number, NodeNumber = number, Type = n.Type, MeshName = n.MeshName,
     Flags = n.Flags, Visible = true, ChildrenCount = 0, PositioningInfo = n.PositioningInfo,
     TexturePositioningInfo = n.TexturePositioningInfo }}
 end
@@ -1803,6 +1803,9 @@ uint32_t PackObjectSize(uint8_t* base, uint32_t pack, uint32_t object) {
   return next ? next - object : 0;
 }
 
+REXCVAR_DEFINE_BOOL(ts3_pause_pack_log, false, "Top Spin 3/Debug",
+                    "Research (with ts3_pause_rows_own): log every key the pause scene's pack is asked for");
+
 REX_HOOK_RAW(sub_82811E28) {
   const uint32_t manager = ctx.r3.u32, key_at = ctx.r4.u32;
   __imp__sub_82811E28(ctx, base);
@@ -1814,6 +1817,10 @@ REX_HOOK_RAW(sub_82811E28) {
     return;
   }
   const std::string key = GuestString(base, key_at, 96);
+  if (REXCVAR_GET(ts3_pause_pack_log)) {
+    REXLOG_INFO("ts3 pause pack: '{}' -> {:08X} (type {:08X})", key, ctx.r3.u32,
+                ctx.r3.u32 ? PackEntryType(base, pack, ctx.r3.u32) : 0);
+  }
   if (key.rfind("TIGSettingButton_", 0) != 0) {
     return;
   }

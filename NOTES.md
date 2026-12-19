@@ -458,6 +458,11 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       binary part of the archive (680 KB, `MapInGame16` named once): one mesh per name, bound to one node.
       A copied node has no geometry of its own. So bars need new geometry built into that resource in
       memory (research), or the rows go without bars. Owner's choice (MORNING).
+    - Tenth look (18:35, build `panel6`, run `plog1`, `ts3_pause_pack_log`): every key the pause pack is
+      asked for is a text (type ED7E778D) or a focus mark (142F399B): `TIGSettingButton_*`, `TTextLeft_*`,
+      `TArrowsLeftRight_*`, `SInGame_0_BackButtonText`. No mesh node, stock or copied, is looked up there, so
+      bars can't be borrowed as the labels were: the meshes come from the compiled scene by name. Stopped
+      here (owner's day list: no broad research); the rows stay off by default.
     - The same cause emptied OPTIONS' ACHIEVEMENTS / CREDITS in the main menu (NOTES 28): fixed there by
       giving the new rows the objects of two Xbox LIVE sub-rows the PC build never shows (`ts3_pc_rows_keys`,
       NOTES 34).
