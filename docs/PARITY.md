@@ -50,7 +50,7 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | Input | Keyboard play (`mnk_mode`, on): Top Spin 2 PC keys on the console's buttons | menus to match and pause by keys | `kb1`, `fin3_keys` (NOTES 25) |
 | Input | Mouse in the game's menus (`ts3_menu_mouse`, on; off = pad-only as on the console) | hover moves the focus, click picks, Escape back; pause menu too; not the player / venue pickers | `mouse4`, `fin3_mouse`, `plan6a` (NOTES 26, 35) |
 | Input | Escape on a message box (CANCEL) and in the pause menu (open / close) | works; START 2 s after a serve is ignored by the game (pad too) | `plan6b`, `plan6d` (NOTES 35) |
-| Frame rate | 120 (smoothed) with the overlay, at 16:9 and 21:9 | overlay, HUD, menus right; one 21:9 fly-over shot shows a cyan band and thin lines (open) | `iov169`, `iov219`, `iwipe2` (NOTES 32) |
+| Frame rate | 120 (smoothed) with the overlay, at 16:9 and 21:9 | overlay, HUD, menus right; the 21:9 fly-over band is fixed (replays drew half-written vertex data): 0 of 316 pictures, was 9 of 311 | `iov169`, `iov219`, `flyon1`, `flyon2`, `flyon169` (NOTES 32) |
 | Input | Key names in the game's prompts while the keyboard is in use (`ts3_key_prompts` auto; pad = console) | footers and pause menu | `kp7`, `fin2_keys` (NOTES 27) |
 | Display | Internal resolution set from the display on install (console: 720p) | 1440p -> 2x | `inst3` (NOTES 25) |
 | Display | Picture shape (`aspect_ratio`, 16:9 = console): 21:9 / 32:9 Hor+, the 2D layer kept in shape, sides filled | court and crowd wider, scoreboard and markers in shape, match HUD at the edges, menus centred | `wide2`, `wide3`, `wide329` (NOTES 31) |

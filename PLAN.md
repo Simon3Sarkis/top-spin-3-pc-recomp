@@ -151,8 +151,9 @@ audio recordings.
     arrows, `ts3_pause_rows_borrow`, NOTES 22 seventh look), stock rows intact. Left: the panel's white bars
     and the footer line for the two new rows (layout), then on by default.
 11. **Frame rate above 60** (night list item 7): done as an option, 120 (smoothed), game speed
-    unchanged by stopwatch (NOTES 32). Overlay, HUD and menus checked at 16:9 and 21:9. Open: one court
-    fly-over at 21:9 shows a cyan band and thin lines (NOTES 32). Left: a 120 Hz display, a weaker GPU.
+    unchanged by stopwatch (NOTES 32). Overlay, HUD and menus checked at 16:9 and 21:9. The 21:9 fly-over
+    band (replays drew the next frame's half-written vertex data) is fixed in the SDK (NOTES 32). Left: a
+    120 Hz display, a weaker GPU.
 
 ## 5. Stage B: native PC port (after the gate)
 

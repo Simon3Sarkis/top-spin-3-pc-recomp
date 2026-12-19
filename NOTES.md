@@ -892,8 +892,17 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       kinds of present (in-between and exact). Not seen at 16:9 (`iov169`, 17 pictures, sparse) nor in
       `iwipe1` / `iwipe3` (other shots: the shot and the weather are random, so `iwipe3` with interpolation
       off is no comparison). Tried: a key drawn a different number of times kept unblended
-      (`work/sdk_pairing_guard.diff`, build `esc3`): no change in `iwipe2`, taken back out. Next: the
-      same shot with interpolation off (a fixed weather / shot), then the replay's render-target state.
+      (`work/sdk_pairing_guard.diff`, build `esc3`): no change in `iwipe2`, taken back out.
+    - **Same-shot baseline (2026-12-19 13:50, `tests/input/flyover_watch.txt`: the intro unskipped, a picture
+      every 150 ms from 74 to 119 s, 21:9 windowed 1680x720, build `ovl1`):** with interpolation (`flyon1`)
+      9 of 311 pictures have the band (76.0 s, 111.8-115.2 s); without (`flyoff1`) 0 of 311, and the same
+      FedEx-side shot is in both (`flyoff1` 105-107 s). So it comes from the replay.
+    - **Cause and fix (SDK `009f34db`, `frame_interpolation_frozen_draw_data`, default on):** a replayed
+      frame asked for its vertex and index ranges again, and the shared memory uploaded what the CPU had
+      written there since, i.e. the next frame half built: long thin triangles. During a replay the host
+      copy is now drawn as the frame left it (pages the CPU rewrote stay invalid for the next real draw).
+      Measured (build `frz1`): `flyon2` 0 of 316, with the same FedEx-side shot in 17 pictures (81.3-83.9 s);
+      16:9 `flyon169` 0 (one detector hit is the venue screen's cyan seats).
     - Tests: `tests/input/interp_quick.txt` (match_quick with the log and two 12-present bursts). The
       burst capture (`present_capture_burst`, SDK) needs `present_capture_interval_ms` and a UI drawer.
 
