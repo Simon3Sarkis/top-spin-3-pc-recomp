@@ -1217,6 +1217,26 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       every write under recompdata) - the Deck went to Knights Contract at 23:46. Not built on an older base
       (Ubuntu 22.04 / Steam Runtime sniper): none on this PC.
 
+43. **Host path: why it copies (2026-12-20 00:13, run `rtlog1`, build `rtlog`, match_quick, host +
+    `vulkan_depth_unorm24_off`, new SDK debug switch `log_rt_transfers=4000`).**
+    - Host-path recipe now 1,061 pipelines (`src/topspin3_shader_prep_host.inc`) from the 16 PC tours `hv1`-`hv10`,
+      `hm1`-`hm6` (`work/rec_host.sh`; every tour reached its quit) and the Deck run `rthost` B. Built in play
+      by those tours against the old 130: 89-175 per venue tour, 1-53 per mode tour. Cold check still to do.
+    - The ~25 transfers a frame are one cycle: the game reuses EDRAM from tile 0 for its passes at different
+      MSAA and pitch, colour k_8_8_8_8 at 0t and D24S8 behind it (720t / 768t / 832t / 64t):
+      `0t <16t> 2x -> 1x` (720 tiles), `64t <4t> 1x <-> 4x` depth (a small pass), `0t <16t> 1x -> 0t <13t> 1x`,
+      `<13t> 1x -> 4x -> 1x` (832 tiles, colour and depth), `<13t> 1x -> <16t> 4x`, `<16t> 4x <-> 2x` (768 and 672
+      tiles, twice), plus depth rebuilt from colour ("host depth from"). Each switch copies the whole region
+      (colour and depth), most of them full-screen 4x MSAA: RtTransfer 6.3 ms a frame on the Deck.
+    - What could remove most of them (not done): a pass that starts with a clear, or whose previous owner's
+      contents were cleared by a resolve, needs no copy, only the clear in the new layout. Next: log each
+      pass's first operation (resolve-clear / clear / draw) next to the transfers, to see which copies are
+      read; then a switch that skips (or turns into a clear) the transfers nothing reads. Picture check
+      against FSI on every venue.
+    - `rtlog1` stopped ~75 s in, after the court screen: guest access violation (read of 0x73D9812C) in
+      sub_82372278. Not seen before (earlier ones were sub_823653D0 in pause-menu experiments). Checking whether
+      it is this build (`cr_def1` default, `cr_host1` host).
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).
