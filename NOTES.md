@@ -1460,6 +1460,11 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       internal): dedicated VRAM peak **580 MB** (median 393), shared peak 141 MB, working set max 1829 MB,
       private max 2506 MB. Much lower than Forza (1.38 GB, host/FBO path) because the FSI path keeps no host
       render-target images.
+    - PC 120 (smoothed) check (`ts3pc120`, 15:31, `match_quick_plain` + `--frame_interpolation=true`, 4K/120 Hz
+      display): the option runs (NOTES 32 already proved the interpolation) and `[frame cpu]` intervals over the
+      last 1200 frames averaged **9.68 ms (~103 FPS)**, median 9.74 ms, p10 6.0, p90 14.2; 475 frames under
+      9 ms, 472 in 10-16 ms: the smoothed presents are uneven in play (two presents per guest frame at 120 Hz
+      plus jitter), not a locked 120. No change made.
 
 ## Test loop
 
