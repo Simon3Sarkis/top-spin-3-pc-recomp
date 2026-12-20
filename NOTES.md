@@ -1310,6 +1310,17 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       2108. The PC GPU is fast; the test that matters is the Deck (RtTransfer 6.3 ms there): next, A/B on the
       native build when the Deck is free, then the venue tours' pictures against FSI.
 
+46. **Deck A/B of `rt_skip_overwritten_transfers` (01:49-, native, host) - first try void; menu-mouse bug fixed.**
+    - `skip` (2 pairs, 01:50-02:00): all four runs showed 60.0 FPS at 10.9-11.9 W, but **none reached a match**:
+      A runs ended in Tournament -> Load, B runs at the career "no created player" warning (snaps 040-p160).
+      The script's first A press landed on Career / Tournament instead of Exhibition. A run with the pad backend
+      off (`skipnopad1`, `--input_backend=xinput`) did the same, so it was not the pad.
+    - Cause: the port's menu mouse (`ts3_menu_mouse`, src/topspin3_mouse.cpp). `last_px` started at -1, so the
+      first pointer position it saw counted as a move, and the focus went to the row under a pointer nobody
+      touched (on the Deck the pointer rests where the last program left it). A player could hit this on the PC
+      too (game started with the mouse over the window). Fixed (main, "Menu mouse: a pointer resting on a row"):
+      the first position seen is not a move. Numbers from `skip` are not used.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).
