@@ -1275,6 +1275,18 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       draw (or overwrites it whole); a draw that covers the pass's whole target with no blending and depth
       "always" + write reads nothing old, so its pass needs no copy. That needs the draw's extent at `Update`
       (the SDK's draw_util bounds) and a log of each pass's first draw state first.
+    - Measured (01:03-01:05, run `rtlog3`, SDK 85e3937: `log_rt_transfers` logs the draw that made each copy):
+      of 1,202 copies, **~660 (55%) are made for the game's clear**: a rectangle list of 3 indices, colour mask F,
+      blend 00010001 (one / zero: no blending), depth test "always" with depth and stencil writes, scissor over
+      the whole surface (640x8192 / 1040x8192 / 520x8192 / 320x8192 / 160x8192 = clamped to nothing in height).
+      **~180 (15%)** before a 4-index strip with no depth test, colour mask F, no blending, 1280x720 / 256x256: a
+      full-screen pass that overwrites the colour. **~30%** before draws that test depth (zfunc 3, LEQUAL, with
+      writes: 1024x1024, 1280x384, 1280x336): those read the old depth, so their copies are needed.
+    - So a switch that skips the copy when the draw that triggers it overwrites everything it copies would remove
+      up to ~70% of them. Conditions to check per slot: colour - rectangle list or full-screen strip, colour mask
+      all channels, no blending, and coverage of the whole copied range (the viewport, PA_CL_VPORT_*); depth -
+      zfunc always + z write, and stencil enabled with func always, pass op replace, write mask FF (D24S8 keeps
+      stencil otherwise). Default off, picture check on every venue against FSI.
 
 ## Test loop
 
