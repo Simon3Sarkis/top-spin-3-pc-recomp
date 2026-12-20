@@ -1287,6 +1287,15 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       all channels, no blending, and coverage of the whole copied range (the viewport, PA_CL_VPORT_*); depth -
       zfunc always + z write, and stencil enabled with func always, pass op replace, write mask FF (D24S8 keeps
       stencil otherwise). Default off, picture check on every venue against FSI.
+    - Built (SDK 31cee483 + reject log): `rt_skip_overwritten_transfers` (default off). Runs 01:09-01:13 on the PC
+      (match_quick, host + unorm24_off, builds `skipxfer` / `skipxfer2`): **0 copies skipped**. Reject log
+      (`skdbg1`, 400 lines): slot 0 (depth) 136 x check 6, 60 x check 1; slot 1 (colour) 85 x check 6, 119 x check 1.
+      Check 1 = not a 3-vertex rectangle list (the full-screen strips and the depth-tested draws, as expected).
+      Check 6 = **the game's clear draws have the viewport transform off** (PA_CL_VTE_CNTL scale / offset
+      disabled): their vertices are already in pixels, and the scissor does not limit them (8192 high). So what
+      they cover is in the vertex data, not in registers. Next: read the clear rectangle's 3 vertices (its vertex
+      fetch constant, from shared memory) at `Update`, or match D3D's clear shader pair (vs / ps hashes) and
+      read its position constants. Not done; the switch stays off and does nothing in this state.
 
 ## Test loop
 
