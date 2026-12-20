@@ -17,9 +17,10 @@
 
 REXCVAR_DEFINE_INT32(ts3_fence_wait_spin_us, 200, "Top Spin 3",
                      "D3D fence wait: spin this long before sleeping between fence checks");
-REXCVAR_DEFINE_INT32(ts3_fence_wait_sleep_us, 0, "Top Spin 3",
+REXCVAR_DEFINE_INT32(ts3_fence_wait_sleep_us, 100, "Top Spin 3",
                      "D3D fence wait: sleep between fence checks after the spin (0 = always spin, the "
-                     "game's own behaviour)");
+                     "game's own behaviour; default 100 us cuts the Deck 13.9 -> 11.8 W with the same 60 FPS "
+                     "windows; 250 us loses frames)");
 
 namespace {
 

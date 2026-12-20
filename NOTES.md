@@ -1426,6 +1426,27 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       `sub_82372C90`), GPU Commands thread busiest in `ExecutePacketType3_WAIT_REG_MEM`, `UpdateBindings`/
       `IssueDraw` and `WriteRegister` (type 0). No new CPU hot spot beyond what NOTES 40/47 already name.
 
+49. **Fetch-skip + bind/descriptor reuse flags on by default, and the power push (2026-12-20 12:15-, DeepSeek
+    session, native, host).** The four existing SDK Vulkan flags from Forza's work are now on by default on
+    `topspin3` (SDK `199274f3`): `gpu_skip_unchanged_fetch_constant_writes`, `vulkan_reuse_unchanged_draw_bindings`,
+    `vulkan_reuse_transient_texture_descriptors`, `vulkan_push_constants_descriptors`.
+    - Deck A/B (bench_ab, deck_match, cache-sk, 1 pair each): `ts3opt1`: A 53.3 FPS / 67% windows at 60 /
+      14.0 W, B **55.8 / 77% / 14.7 W** (CPU 3.26 vs 3.30 GHz, GPU 868 vs 982 MHz); `ts3opt2`: A 54.8 / 67% /
+      13.6 W, B **55.8 / 80% / 13.6 W**. Direction consistent: fewer missed-60 windows, same power class.
+    - `gpu_command_thread_cpu=0` on top (`ts3opt3`): 51.9 vs 53.5 FPS, 67% both, 14.5 vs 13.9 W: no gain for
+      Top Spin 3 (unlike Forza), not enabled.
+    - Defaults run `ts3final1` (no flags, host): match 55.7 FPS, 73% of 2 s windows at 60, APU **13.4 W**
+      (CPU 3.33 GHz, GPU 977 MHz); menus 52.1 FPS / 71% (loads). Before the flags: 51.4-53.5 FPS / 63-68% /
+      13.9-14.5 W. Gameplay windows stay locked 60; the 30 FPS windows are the game's own close-ups (NOTES 48).
+    - **Power push (fence-wait sleep, host, new defaults; bench_ab, 1 pair each):** existing `ts3_fence_wait_sleep_us`
+      (0 = stock spin). Sleep 100 us (`ts3pwr1`): A 53.4 FPS / 67% / CPU 3339 MHz / 13.9 W, B **53.8 / 67% /
+      3044 MHz / 11.8 W** (GPU 846 vs 956 MHz). Sleep 150 us (`ts3pwr3`): A 51.6 / 63% / 13.9 W, B **53.5 /
+      60% / 2998 MHz / 11.3 W**. Sleep 250 us (`ts3pwr2`): A 51.8 / 63% / 13.2 W, B 52.9 / **47%** / 3056 MHz /
+      11.8 W: too much, gameplay misses 60 (matches the old NOTES 40 finding). 100-150 us cut 2-2.6 W with no
+      lost frames; 100 us keeps 60-held exactly. **Default set to 100 us** (0 restores stock spin).
+    - **`gpu_fast_state_register_writes`** ported to `topspin3` (off by default): Deck A/B `ts3fast1` on top of the
+      new defaults: 51.9 vs 51.9 FPS, 63% vs 60%, 14.2 vs 13.9 W: no gain for Top Spin 3, stays off.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).
