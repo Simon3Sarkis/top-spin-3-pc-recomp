@@ -1,3 +1,47 @@
+## Handoff (DeepSeek, 2026-12-20)
+
+Written 02:35 by Claude at the owner's 98% pause. Read `F:\Xbox 360 Recomps\DEEPSEEK-HANDOFF.md` first, then this
+block, then NOTES.md entries 40-47 (numbered log, newest last before "## Test loop"). Rules: RECOMP_BRIEF.md and
+`_shared\ORDER.md` (queue in `_shared\locks\queue.txt`, Deck one session at a time via `_shared\locks\deck.lock`).
+State: main 8219761 pushed; SDK `third_party/rexglue-sdk` branch `topspin3` 7ecb539e pushed (remote origin =
+github.com/Simon3Sarkis/fifa-street-3-rexglue-sdk). Nothing running, no wait file or slot held by Top Spin 3.
+
+**Focus (owner): the native Linux build on the Steam Deck at a locked 60 FPS at low watts (FIFA Street 3 does 60
+at ~10 W).** Today: host render targets, native, Roland Garros match = 51.5-53.5 FPS at 13.3-15 W (NOTES 44, 46).
+Default FSI path is far slower on the Deck (~40). Zero pipeline builds in play on a cold boot with the host path
+(1,084-pipeline list, NOTES 43-44) - keep that true for any change (`tools/make_host_pipelines.py`).
+
+Build / run (Git Bash):
+- Windows: `cmd //c ".\\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo" > work/build.log 2>&1`, then
+  `powershell -NoProfile -File tools/copy_build.ps1 -Name <bin>`; PC runs via `tools/run_script.ps1` behind
+  `work/wait_lock_fair.ps1` (see work/probe_go_tr1.ps1 for the shape).
+- Linux (WSL Ubuntu-24.04, root): `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -u root -- bash -lc 'bash "/mnt/f/Xbox 360 Recomps/Top Spin 3/tools/wsl_sync.sh" >/dev/null && cd /root/ts3 && sed -i "s/\r$//" tools/deck/*.sh tools/*.sh packaging/AppRun && nice -n 19 cmake --build out/build/linux-amd64-relwithdebinfo -j 12 && bash tools/make_deck_package_linux.sh'`
+- Push to the Deck: `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -u root -- tar -C /root/ts3/dist/topspin3-deck-linux --exclude=./runs --exclude=./snaps -cf - . | ssh steamdeck "tar -C topspin3-native -xf - && chmod +x topspin3-native/topspin3 topspin3-native/tools/deck/*.sh"`
+- Deck A/B (take deck.lock first, delete it after): `E="RUN=run_native.sh DEST=topspin3-native CACHE_ROOT=cache-sk"; A_ENV="$E" B_ENV="$E" bash tools/deck/bench_ab.sh <label> 2 "--render_target_path_vulkan=host" "--render_target_path_vulkan=host <B flags>"`
+  (prints FPS, 60-held, MHz and APU W per run). Check every run reached the match (snaps p120-p160 show the court):
+  NOTES 46 had a void A/B.
+
+Open items:
+1. **Deck is GPU-bound** (NOTES 47): per-draw trace shows the GPU idle 3 us a frame; command thread 78% and waits
+   6.8 ms a frame for the GPU. Next: identify the costliest draws (vs 5D7BF2E06E9ED30A / ps FFB149AF80313626, vs
+   941874E66BFE46F5 / ps D9CA66FA07F87F22, vs 65CD73EFFDE61295 / ps F198F54E6D152FED, vs 1CE57A0FF7F4F0EE / ps
+   AE10BB6797751924) and why they cost so much on RADV. Re-run the trace:
+   `RUN=run_native.sh DEST=topspin3-native CACHE_ROOT=cache-sk bash tools/deck/remote_run.sh decktrace2 tests/input/deck_match_trace.txt --render_target_path_vulkan=host --vulkan_gpu_timestamp_buckets=true; python tools/trace_report.py decktrace2`
+2. **Copy skip switch** `--rt_skip_overwritten_transfers=true` (SDK, default off; NOTES 45-46): skips ~22.5k copies
+   a PC match, Deck GPU -2.4 ms/frame of copies + pass entries, but FPS +0.75 +- 0.92 and watts unchanged (GPU
+   frame not shorter). No drawing change seen on the PC menus; still needs a picture check on every venue against
+   FSI (`work/tours/tour_venues_h1..h10.txt`) before any default change. Question open: why the frame did not
+   shorten.
+3. **Forza 3's SDK command-thread fixes** (as they land in `_shared\SDK-FIXES.md`, e.g. gpu_batch_type0_writes):
+   cherry-pick onto `topspin3`, A/B on the Deck natively with watts. Expect lower CPU/W, maybe not FPS.
+4. Fence-wait hook `ts3_fence_wait_sleep_us` (src/topspin3_power.cpp, default 0 = stock): 250 cut W ~3 but cost
+   -2.7 FPS (NOTES 40). Revisit only once the frame is at 60.
+5. Linux release: `bash tools/make_release_linux.sh 0.1.0` (WSL) -> dist tar.gz + AppImage; launcher-style test
+   passed on the Deck (NOTES 44). Nothing released; releases need the owner's OK.
+6. Watch for a crash in `sub_82372278` (seen once with heavy logging, NOTES 43).
+Tools for later: `TS3_ALLOW_PTRACE=1` + `tools/deck/stacksample.sh` (stack sampling on the Deck),
+`tools/trace_report.py <run>` (per-draw GPU trace summary).
+
 # Top Spin 3 (Xbox 360) PC port: plan
 
 Written 2026-12-17. Shared brief for the four parallel ports: `F:\Xbox 360 Recomps\RECOMP_BRIEF.md`.
