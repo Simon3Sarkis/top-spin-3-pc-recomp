@@ -1320,7 +1320,7 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       touched (on the Deck the pointer rests where the last program left it). A player could hit this on the PC
       too (game started with the mouse over the window). Fixed (main, "Menu mouse: a pointer resting on a row"):
       the first position seen is not a move. Numbers from `skip` are not used.
-    - `skip2` (2 pairs, 02:08-02:28, native, host, deck_match, menu-mouse fix in; all four reached the match,
+    - `skip2` (2 pairs, 02:07-02:17, native, host, deck_match, menu-mouse fix in; all four reached the match,
       Roland Garros clay in p150):
 
       | run | FPS | 60 held | APU W | RtTransfer ms | PassEntry ms | Main ms | ResolveGap ms |
