@@ -1119,6 +1119,28 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     - Left for the owner: a release, the catalog listing (then the README badge), Redump `dumps` values, a run
       in the real launcher.
 
+39. **Steam Deck, first numbers (2026-12-19 ~20:50-21:15, owner focus 20:40; build = main ba0eac0, SDK c8760109,
+    under Proton 11.0-100).** Deck OLED in Gaming Mode, handheld 1280x800, stock power settings (nothing changed).
+    Tools ported from FIFA Street 3: `tools/make_deck_package.ps1` -> `dist/topspin3-deck`, `tools/deck/` (push.sh
+    with a tar copy of game\ - a 4 GB test copy in ~/topspin3/game, 45 s -, run.sh, remote_run.sh, monitor.sh,
+    bench.sh, bench_ab.sh, steam_launch.sh for the Proton build). Script `tests/input/deck_match.txt`: cold_match
+    with phases and a wait for the main menu (pressuntil START on its red footer; the white focus bar first
+    matched the white intro screen, so `deckcold1` sat on the title: excluded).
+    - `deckcold2`, cold (own empty cache, `MESA_SHADER_CACHE_DISABLE=true`), Roland Garros exhibition (snaps
+      checked): menus 48.3 FPS (53% of 2 s windows at 60), **match 39.7 FPS, 0% at 60**, avg 25.3 ms, worst
+      69 ms. Shaders: 793 pipelines prepared at start, **0 builds or translations of 5 ms or more in play, 0 held
+      frames**. GPU 99-100% busy at 1600 MHz, CPU ~3.0 GHz, APU 13-17 W: GPU-bound. GPU per frame (timestamp
+      buckets, `rthost_a1`): Main (the FSI draws) 23.0 ms of ~25.
+    - Interleaved A/B `rthost` (2 pairs, warm caches, A = FSI default, B = `render_target_path_vulkan=host`):
+      A 39.4 / 39.1, B 53.7 / 55.3 (60 held 60% / 73%): **B - A = +15.3 FPS**. Host: Main 10.6 ms, RtTransfer 6.9,
+      PassEntry 4.5, CopyDump 2.3; GPU only ~800 MHz (the 15 W budget shared with a CPU at 3.2 GHz).
+    - Host is not usable as it is: (1) the player's shadow on the court is missing or much fainter (Deck snaps
+      `rthost_a1` vs `rthost_b1` p100, sheet `work/snaps/rthost_b1/sheet_vs_fsi.png`), a glitch; (2) the prepared
+      pipelines are FSI's: cold, host built 192 pipelines in play with 22 held frames (`rthost_b1`).
+    - Next for 60 on the Deck: host render targets with the shadow fixed (PC first, compared with FSI and the
+      console), pipelines prepared for the host path too, then RtTransfer / PassEntry (FIFA Street 3 NOTES 15:
+      barrier elision, CP spin under Proton, input polling). Nothing changed in the defaults.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).

@@ -191,6 +191,9 @@ release-notes line.
 
 ## 6. Stage C: Steam Deck
 
+Started 2026-12-19 (NOTES 39): match 39.7 FPS at defaults (FSI, GPU-bound); host render targets 54.5 but they lose
+the player shadow and lack prepared pipelines. Next: fix both on the PC, then the Deck A/B again.
+
 Locked 60 at 1280x800/720 in every mode with the FIFA Street 3 Deck A/B method. If the console ran
 some mode at 30, say so and ask before making 60 the Deck default. Uses `_shared\locks\deck.lock`.
 
