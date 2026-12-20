@@ -93,6 +93,7 @@ struct PrepPatch {
 };
 
 #include "topspin3_shader_prep.inc"
+#include "topspin3_shader_prep_host.inc"  // the host render-target path (AMD, the Steam Deck)
 
 constexpr size_t kPipelineRecordSize = 68;  // description hash + PipelineDescription
 constexpr uint32_t kContainerMagic = 0x102A1100;
@@ -424,16 +425,23 @@ void PrepareShaders(rex::Runtime* runtime, const std::filesystem::path& cache_ro
   // Pipelines: every recorded one the cache file doesn't have. Ones whose shaders the game
   // compiles while it runs wait in the SDK until the hook hands those over.
   size_t added_pipelines = 0;
-  if (FILE* f = OpenForAppend(dir / "545407FF.fsi.vk.xpso", kPrepXpsoHeader, records,
-                              PipelineRecordSize)) {
+  // Each render-target path keeps its own file (fsi / fbo); both get theirs, so a switch of path (PC
+  // SETTINGS, an AMD GPU with vulkan_fsi_amd_host) finds its pipelines ready too.
+  auto add_pipelines = [&](const char* file, std::span<const uint8_t> header, const uint8_t* recipe,
+                           size_t count) {
+    FILE* f = OpenForAppend(dir / file, header, records, PipelineRecordSize);
+    if (!f) {
+      REXLOG_WARN("ts3: pipeline recipe for {} skipped: the cache file is another storage version", file);
+      return;
+    }
     std::set<uint64_t> present;
     for (size_t p = 0; p + kPipelineRecordSize <= records.size(); p += kPipelineRecordSize) {
       uint64_t hash;
       std::memcpy(&hash, records.data() + p, 8);
       present.insert(hash);
     }
-    for (size_t i = 0; i < kPrepPipelineCount; ++i) {
-      const uint8_t* r = kPrepPipelines + i * kPipelineRecordSize;
+    for (size_t i = 0; i < count; ++i) {
+      const uint8_t* r = recipe + i * kPipelineRecordSize;
       uint64_t hash;
       std::memcpy(&hash, r, 8);
       if (!present.count(hash)) {
@@ -442,14 +450,15 @@ void PrepareShaders(rex::Runtime* runtime, const std::filesystem::path& cache_ro
       }
     }
     std::fclose(f);
-  } else {
-    REXLOG_WARN("ts3: pipeline recipe skipped: the cache file is another storage version");
-  }
+  };
+  add_pipelines("545407FF.fsi.vk.xpso", kPrepXpsoHeader, kPrepPipelines, kPrepPipelineCount);
+  add_pipelines("545407FF.fbo.vk.xpso", kPrepHostXpsoHeader, kPrepHostPipelines, kPrepHostPipelineCount);
   const double ms =
       std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
   REXLOG_INFO("ts3: shader preparation: {} shaders and {} pipelines added from the game files "
-              "({} not matching this game version), recipe {} shaders / {} pipelines, {:.0f} ms",
-              added, added_pipelines, failed, std::size(kPrepShaders), kPrepPipelineCount, ms);
+              "({} not matching this game version), recipe {} shaders / {} + {} host pipelines, {:.0f} ms",
+              added, added_pipelines, failed, std::size(kPrepShaders), kPrepPipelineCount,
+              kPrepHostPipelineCount, ms);
 }
 namespace {
 
@@ -458,9 +467,11 @@ std::filesystem::path SetupMarker(const std::filesystem::path& cache_root) {
 }
 
 std::string RecipeId() {
-  return fmt::format("recipe {} shaders {} pipelines {:016x}\n", std::size(kPrepShaders),
+  return fmt::format("recipe {} shaders {} pipelines {:016x} host {} {:016x}\n", std::size(kPrepShaders),
                      kPrepPipelineCount,
-                     XXH3_64bits(kPrepPipelines, kPrepPipelineCount * kPipelineRecordSize));
+                     XXH3_64bits(kPrepPipelines, kPrepPipelineCount * kPipelineRecordSize),
+                     kPrepHostPipelineCount,
+                     XXH3_64bits(kPrepHostPipelines, kPrepHostPipelineCount * kPipelineRecordSize));
 }
 
 }  // namespace

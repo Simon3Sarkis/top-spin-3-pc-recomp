@@ -191,8 +191,10 @@ release-notes line.
 
 ## 6. Stage C: Steam Deck
 
-Started 2026-12-19 (NOTES 39): match 39.7 FPS at defaults (FSI, GPU-bound); host render targets 54.5 but they lose
-the player shadow and lack prepared pipelines. Next: fix both on the PC, then the Deck A/B again.
+Started 2026-12-19 (NOTES 39): match 39.7 FPS at defaults (FSI, GPU-bound); host render targets 54.5 (they do draw the
+player shadow: an earlier "missing shadow" was a misreading, NOTES 39) but lack prepared pipelines. Under way (NOTES
+40): host pipelines prepared at start, the `vulkan_fsi_amd_host` switch, the native Linux build; then the Deck
+A/B (native vs Proton, host, FIFA Street 3's Deck options) toward a locked 60 at ~10 W.
 
 Locked 60 at 1280x800/720 in every mode with the FIFA Street 3 Deck A/B method. If the console ran
 some mode at 30, say so and ask before making 60 the Deck default. Uses `_shared\locks\deck.lock`.

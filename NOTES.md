@@ -1134,12 +1134,31 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     - Interleaved A/B `rthost` (2 pairs, warm caches, A = FSI default, B = `render_target_path_vulkan=host`):
       A 39.4 / 39.1, B 53.7 / 55.3 (60 held 60% / 73%): **B - A = +15.3 FPS**. Host: Main 10.6 ms, RtTransfer 6.9,
       PassEntry 4.5, CopyDump 2.3; GPU only ~800 MHz (the 15 W budget shared with a CPU at 3.2 GHz).
-    - Host is not usable as it is: (1) the player's shadow on the court is missing or much fainter (Deck snaps
-      `rthost_a1` vs `rthost_b1` p100, sheet `work/snaps/rthost_b1/sheet_vs_fsi.png`), a glitch; (2) the prepared
-      pipelines are FSI's: cold, host built 192 pipelines in play with 22 held frames (`rthost_b1`).
-    - Next for 60 on the Deck: host render targets with the shadow fixed (PC first, compared with FSI and the
-      console), pipelines prepared for the host path too, then RtTransfer / PassEntry (FIFA Street 3 NOTES 15:
-      barrier elision, CP spin under Proton, input polling). Nothing changed in the defaults.
+    - Host as it is lacks prepared pipelines: they are FSI's, so cold, host built 192 pipelines in play with 22
+      held frames (`rthost_b1`). **Correction (21:40):** host does draw the player's shadow. The first reading
+      ("shadow missing") came from a downscaled sheet; full-size crops (`work/snaps/rthost_b1/p100_zoom.png`) and
+      Deck host p110/p120 show it, as do PC host runs `shhost1` (host), `shhost2` (+ depth_float24_convert),
+      `shd32a` (+ the new SDK debug switch `vulkan_depth_unorm24_off`, the Deck's 32-bit float depth fallback on
+      NVIDIA) and `shd32b`. The dim P1 badge in one snap is its fade animation.
+    - Next for 60 on the Deck: pipelines prepared for the host path too, a glitch check of host vs FSI, then
+      RtTransfer / PassEntry (FIFA Street 3 NOTES 15: barrier elision, CP spin under Proton, input polling) and
+      the native Linux build. Nothing changed in the defaults.
+
+40. **Toward 60 at low power on the Deck (2026-12-19 21:40-, owner: "the same level of optimization or even better
+    than FIFA Street 3", i.e. a locked 60 at ~10 W).**
+    - SDK switch `vulkan_fsi_amd_host` (default false): with `render_target_path_vulkan = fsi`, an AMD GPU (vendor
+      0x1002) takes host render targets instead; logged. FSI stays the default everywhere else.
+    - Host pipelines prepared at start: `tools/make_host_pipelines.py` writes `src/topspin3_shader_prep_host.inc`
+      from the tours' `545407FF.fbo.vk.xpso` (pipelines whose shaders the main recipe lacks are left out);
+      `ts3::PrepareShaders` appends them to the fbo file as it does FSI's to the fsi file. First cut: 130 from the
+      Deck run `rthost` B (cache-ab-host). Full recording on the PC under way (`work/rec_host.sh`: 10 venue tours
+      of 4 venues + 6 mode tours on `work/bin/deck2`, host + `vulkan_depth_unorm24_off` so the keys are the
+      Deck's). `hv1` (venues 0-3): 162 first-use builds, 32 held frames, PC 51.2 FPS mean.
+    - Native Linux build (as FIFA Street 3 NOTES 16): `tools/wsl_sync.sh` -> /root/ts3 in WSL Ubuntu 24.04 (sources,
+      generated code and default.xex only), preset linux-amd64-relwithdebinfo with `-march=x86-64-v3` (Clang 20):
+      built first time (1150 steps). `tools/make_deck_package_linux.sh` -> dist/topspin3-deck-linux (214 MB);
+      `tools/deck/run_native.sh`. The SDK already has FIFA's write-watch interval map (memory_posix.cpp:244).
+    - Not measured on the Deck yet: deck.lock held by Knights Contract since 21:20.
 
 ## Test loop
 
