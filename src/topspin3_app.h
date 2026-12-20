@@ -52,6 +52,7 @@ class TopSpin3App : public rex::ReXApp {
       rex::cvar::LoadConfig(paths.config_path);
     }
     ts3::ApplyRecompLauncherMode();
+    ts3::PlaceLinuxLogs();
     paths.game_data_root = ts3::FindGame(exe_dir);
     PortablePaths(exe_dir, paths);
     if (!ts3::RunSetup(exe_dir, paths.cache_root, ts3::IsScriptedRun(), &paths.game_data_root)) {

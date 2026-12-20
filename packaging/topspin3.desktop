@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Top Spin 3 (PC port)
+Comment=Static recompilation of Top Spin 3 for Xbox 360; needs your own copy of the game
+Exec=AppRun
+Icon=topspin3-port
+Categories=Game;SportsGame;
+Terminal=false

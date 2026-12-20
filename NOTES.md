@@ -1194,6 +1194,26 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     21:9 (`kp219`, keyboard_match, and `ckeys219`, career_keys, 1680x720 windowed, `aspect_ratio=21:9`, build
     `kp219`; sheet `work/snaps/kp219/footers219.png`): the same, nothing touching. Nothing to fix.
 
+42. **Native Linux release (2026-12-19 23:45, owner via the coordinator: every port ships native Linux, a
+    tarball and an AppImage, RECOMP_BRIEF Stage C).** Built locally only.
+    - `tools/make_release_linux.sh [version]` (in WSL /root/ts3 after `tools/wsl_sync.sh` and the
+      linux-amd64-relwithdebinfo build): one folder, `AppRun`, `topspin3.desktop`, an original tennis-ball icon
+      (`packaging/topspin3-port.png`, `.DirIcon`), `recomplauncher.json`, README, VERSION, licences, `usr/bin/`
+      (topspin3, librexruntime / librexgpu-xenos, topspin3.toml). Made: `dist/topspin3-v0.1.0-linux-x86_64.tar.gz`
+      (24 MB). The AppImage (SquashFS of the same folder behind the AppImage type-2 runtime) needs that runtime
+      in `tools/appimage/runtime-x86_64`: none on this PC; downloading it needs the owner's OK.
+    - No portable.txt in the Linux release: beside the program is usr/bin (replaced by updates; read only in a
+      mounted AppImage). On Linux the player's settings and the logs go where the saves go
+      (`WritableFolder()`): RECOMPLAUNCHER_DATA, else beside the program with portable.txt (the Deck test
+      package), else ~/.local/share/topspin3; logs as `log_file` = <that>/logs/topspin3.log. Windows unchanged.
+    - Manifest: `start.program` topspin3.exe, topspin3-linux-x86_64.AppImage, AppRun (the first for the
+      player's system); settings `{data}/topspin3.user.toml` and logs `{data}/logs` when `{install}/AppRun`
+      exists, else `{install}/...` (Windows); `system.linux`: glibc 2.39 (built on Ubuntu 24.04; the binary
+      needs GLIBC_2.38 at most), Vulkan 1.1, AVX2 (`-march=x86-64-v3`). Schema check passes.
+    - Not yet run: `tools/deck/launcher_test_linux.sh` (the tarball unpacked and started as the launcher does,
+      every write under recompdata) - the Deck went to Knights Contract at 23:46. Not built on an older base
+      (Ubuntu 22.04 / Steam Runtime sniper): none on this PC.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).

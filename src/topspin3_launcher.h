@@ -11,8 +11,14 @@
 
 namespace ts3 {
 
-// topspin3.user.toml next to the exe: the player's choices, never shipped in a release.
+// Where the player's settings and (Linux) the logs go: beside the exe on Windows; on Linux
+// RECOMPLAUNCHER_DATA, else beside the program with portable.txt, else ~/.local/share/topspin3.
+std::filesystem::path WritableFolder();
+// topspin3.user.toml in WritableFolder(): the player's choices, never shipped in a release.
 std::filesystem::path UserSettingsPath();
+// Linux: logs in WritableFolder()/logs (log_file), unless portable or set on the command line. Called
+// from OnConfigurePaths, before the SDK opens the log.
+void PlaceLinuxLogs();
 
 // Runs driven by an input script (tests, benchmarks) use the shipped settings only and no setup.
 bool IsScriptedRun();

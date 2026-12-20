@@ -12,3 +12,6 @@
 /tools/deck/deck.local
 /tools/winsampler/*.exe
 __pycache__/
+
+# AppImage runtime (downloaded, not kept in the repo)
+tools/appimage/runtime-x86_64

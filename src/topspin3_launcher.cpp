@@ -100,8 +100,35 @@ rex::ui::LauncherDialog::GameCheck CheckXex(const std::vector<uint8_t>& xex) {
 
 }  // namespace
 
+std::filesystem::path WritableFolder() {
+  const auto exe_dir = rex::filesystem::GetExecutableFolder();
+#ifdef _WIN32
+  return exe_dir;
+#else
+  // Linux: beside the program may be an unpacked AppImage's usr/bin (replaced by every update) or a
+  // mounted one (read only), so the player's settings and the logs go where the saves go: RecompLauncher's
+  // data folder, else the portable folder (portable.txt beside the program), else ~/.local/share/topspin3.
+  if (auto data = RecompLauncherData(); !data.empty()) return data;
+  std::error_code ec;
+  if (std::filesystem::exists(exe_dir / "portable.txt", ec)) return exe_dir;
+  return rex::filesystem::GetUserFolder() / "topspin3";
+#endif
+}
+
 std::filesystem::path UserSettingsPath() {
-  return rex::filesystem::GetExecutableFolder() / "topspin3.user.toml";
+  return WritableFolder() / "topspin3.user.toml";
+}
+
+void PlaceLinuxLogs() {
+#ifndef _WIN32
+  const auto dir = WritableFolder();
+  if (dir == rex::filesystem::GetExecutableFolder() || !rex::cvar::Query<std::string>("log_file").empty()) {
+    return;  // portable: the SDK's logs/ beside the program
+  }
+  std::error_code ec;
+  std::filesystem::create_directories(dir / "logs", ec);
+  rex::cvar::SetFlagFromCommandLine("log_file", rex::path_to_utf8(dir / "logs" / "topspin3.log"));
+#endif
 }
 
 bool IsScriptedRun() { return !rex::cvar::Query<std::string>("input_script").empty(); }
