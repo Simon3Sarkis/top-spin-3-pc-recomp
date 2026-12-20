@@ -1335,6 +1335,24 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       (ResolveGap) grows by about as much: the frame is not held back by GPU work alone. Next: what the GPU waits
       for in that gap (CPU-side submission / resolve waits). Switch stays off until the venue picture check.
 
+47. **What the Deck's GPU waits on (02:18-, after NOTES 46).**
+    - Deck `skip2` match, per frame: GPU span 19.08 ms (off) / 19.07 ms (on) at 51.8 FPS (19.3 ms a frame); the
+      bucket times add up to 36.3 / 34.0 ms, so **buckets overlap** (the GPU runs them at once) and a bucket's
+      drop is not a frame's drop: the skipped copies were off the critical path. Command-processor thread per
+      frame: `wait_reg_mem` 6.81 / 6.43 ms (the game waiting for a GPU write), no commands 0.16 / 0.22, submit
+      2.12 / 2.11 ms (replay 1.30, vkQueueSubmit 0.62), swap 0.56; 12 submissions a frame.
+    - `ResolveGap` is not idle-by-definition: it is the GPU time from a resolve's end to the next timed point,
+      so it holds any GPU wait between submissions after a resolve.
+    - PC trace (run `trace1`, build `skipxfer3`, host + unorm24_off, match_quick, `vulkan_gpu_timestamp_trace_frames=3`
+      + `vulkan_gpu_timestamp_per_draw` set by the script at 89 s; new `tools/trace_report.py`): 3 frames,
+      span 15.9-17.1 ms, ~1,340 intervals, idle outside any interval 10 us. Main 1.4-1.8 ms (1,144 draws), one
+      **ResolveGap of 13.0 ms right after a CopyResolveFull32** (index 715 of 1,354); the GPU does ~1.9 ms, waits
+      13 ms, then ~1 ms. On the PC that wait is the 60 Hz pacing. Costliest draws (3 frames): vs 31A2FE40 / ps
+      E8734C7D 966 us (24 draws), vs 0A6D1DD7 / ps 2E372EA2 824 us (15), vs 29429549 / ps 45D5E59E 544 us (276).
+    - Next, on the Deck (`tests/input/deck_match_trace.txt` = deck_match + the same trace after snap p120): if the
+      Deck shows a GPU wait after a resolve while the CP thread sits in `wait_reg_mem`, the frame is serial
+      (GPU part 1 -> CPU sees the write -> CPU records part 2); the fix is then on the CPU side of that wait.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).

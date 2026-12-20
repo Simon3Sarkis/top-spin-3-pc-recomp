@@ -1,0 +1,63 @@
+# deck_match.txt plus a 3-frame per-draw GPU timestamp trace in the match (after snap p120).
+# Steam Deck: cold boot to a match and 60 s of play (cold_match.txt with phases for frame_stats.py and a
+# wait for the main menu instead of fixed START presses: the Deck loads slower). Marker: the main menu's red
+# footer bar at (40,660) of the 1280x720 game frame, 16:9 (final169/036_menu: 127,4,4; the title there is
+# 187,89,58, the white intro screens 255). Not the white focus bar: the white intro matched it (deckcold1).
+0 log phase: boot
+5000 pressuntil START 3000 40 660 127 4 4 30 180000
++1000 log phase: menus
++0 snap 036_menu
++100 press A 150
++3900 snap 040_mode
++100 press A 150
++3900 snap 044_assign
++100 press A 150
++3900 snap 048_positions
++100 press A 150
++3900 snap 052_player1
++100 press A 150
++3900 snap 056_player1b
++100 press A 150
++3900 snap 060_player2
++100 press A 150
++3900 snap 064_player2b
++100 press A 150
++3900 snap 068_court
++100 press A 150
++3900 snap 072_after_court
++100 press A 150
++3900 snap 076_x1
++100 press A 150
++3900 snap 080_x2
++100 press A 150
++3900 snap 084_m00
++100 press A 150
++4900 snap 089_m01
++100 press A 150
++4900 snap 094_m02
++3000 snap 097_m02b
++3000 log phase: match
++0 press A 150
++500 snap p100
++4500 press A 150
++5000 press A 150
++500 snap p110
++4500 press A 150
++5000 press A 150
++500 snap p120
++0 set vulkan_gpu_timestamp_per_draw true
++0 set vulkan_gpu_timestamp_trace_frames 3
++4500 press A 150
++5000 press A 150
++500 snap p130
++4500 press A 150
++5000 press A 150
++500 snap p140
++4500 press A 150
++5000 press A 150
++500 snap p150
++4500 press A 150
++5000 press A 150
++500 snap p160
++1500 log phase: end
++500 quit
