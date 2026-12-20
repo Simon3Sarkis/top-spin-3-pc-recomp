@@ -35,6 +35,7 @@ set(TS3_SOURCES
     src/topspin3_mouse.cpp
     src/topspin3_overlay.cpp
     src/topspin3_pc_settings.cpp
+    src/topspin3_power.cpp
     src/topspin3_shader_prep.cpp
     src/topspin3_widescreen.cpp
 )

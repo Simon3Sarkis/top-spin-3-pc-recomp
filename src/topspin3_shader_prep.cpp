@@ -95,7 +95,17 @@ struct PrepPatch {
 #include "topspin3_shader_prep.inc"
 #include "topspin3_shader_prep_host.inc"  // the host render-target path (AMD, the Steam Deck)
 
-constexpr size_t kPipelineRecordSize = 68;  // description hash + PipelineDescription
+constexpr size_t kPipelineRecordSize = 68;  // description hash + PipelineDescription, as recorded (MSVC)
+// This build's own record: the Itanium C++ ABI (Clang / GCC on Linux) packs the description's 45 bits of
+// render-state flags into 6 bytes where MSVC uses two 4-byte units, so there the description is 58 bytes,
+// not 60. The recipe (recorded on Windows) is converted on writing: the 2 padding bytes after byte 42 of
+// the description go and the hash is recomputed (checked: all 128 host pipelines a native Steam Deck run
+// recorded equal the converted Proton records, NOTES 40).
+#ifdef _WIN32
+constexpr size_t kLocalPipelineRecordSize = kPipelineRecordSize;
+#else
+constexpr size_t kLocalPipelineRecordSize = 66;
+#endif
 constexpr uint32_t kContainerMagic = 0x102A1100;
 
 std::atomic<rex::system::IGraphicsSystem*> g_graphics{nullptr};
@@ -321,7 +331,7 @@ size_t ShaderRecordSize(std::span<const uint8_t> d) {
 }
 
 size_t PipelineRecordSize(std::span<const uint8_t> d) {
-  return d.size() >= kPipelineRecordSize ? kPipelineRecordSize : 0;
+  return d.size() >= kLocalPipelineRecordSize ? kLocalPipelineRecordSize : 0;
 }
 
 }  // namespace
@@ -435,17 +445,26 @@ void PrepareShaders(rex::Runtime* runtime, const std::filesystem::path& cache_ro
       return;
     }
     std::set<uint64_t> present;
-    for (size_t p = 0; p + kPipelineRecordSize <= records.size(); p += kPipelineRecordSize) {
+    for (size_t p = 0; p + kLocalPipelineRecordSize <= records.size(); p += kLocalPipelineRecordSize) {
       uint64_t hash;
       std::memcpy(&hash, records.data() + p, 8);
       present.insert(hash);
     }
     for (size_t i = 0; i < count; ++i) {
       const uint8_t* r = recipe + i * kPipelineRecordSize;
+      uint8_t local[kPipelineRecordSize];
+      if constexpr (kLocalPipelineRecordSize == kPipelineRecordSize) {
+        std::memcpy(local, r, kPipelineRecordSize);
+      } else {
+        std::memcpy(local + 8, r + 8, 42);
+        std::memcpy(local + 8 + 42, r + 8 + 44, kPipelineRecordSize - 8 - 44);
+        const uint64_t local_hash = XXH3_64bits(local + 8, kLocalPipelineRecordSize - 8);
+        std::memcpy(local, &local_hash, 8);
+      }
       uint64_t hash;
-      std::memcpy(&hash, r, 8);
+      std::memcpy(&hash, local, 8);
       if (!present.count(hash)) {
-        std::fwrite(r, 1, kPipelineRecordSize, f);
+        std::fwrite(local, 1, kLocalPipelineRecordSize, f);
         ++added_pipelines;
       }
     }

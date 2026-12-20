@@ -1158,7 +1158,41 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       generated code and default.xex only), preset linux-amd64-relwithdebinfo with `-march=x86-64-v3` (Clang 20):
       built first time (1150 steps). `tools/make_deck_package_linux.sh` -> dist/topspin3-deck-linux (214 MB);
       `tools/deck/run_native.sh`. The SDK already has FIFA's write-watch interval map (memory_posix.cpp:244).
-    - Not measured on the Deck yet: deck.lock held by Knights Contract since 21:20.
+    - **Deck, 23:03-23:43** (lock handed over by the coordinator; deck_match, Roland Garros, interleaved A/B,
+      2 pairs each, every side its own new cache, so pair 1 is a cold run; packages from main 414ca02 + the
+      changes below):
+      | A/B | A | B | B - A | notes |
+      |---|---|---|---|---|
+      | `nat`: Proton host vs native host | 51.8 / 53.6 | 52.6 / 52.0 | -0.4 +-1.7 | no gain from native (FIFA got +7.7) |
+      | `fw`: native host, fence hook off vs `ts3_fence_wait_sleep_us=250` | 53.6 / 53.4 | 50.8 / 50.8 | -2.7 +-0.1 | APU 13.9 -> 10-11 W |
+      | `opt`: native host vs + FIFA's GPU/input/audio options | 51.8 / 58.0 | 53.5 / 51.4 | -2.5 +-5.9 | scene noise; copies -1.2 ms |
+      - **0 pipelines built in play on the host path, cold**, Proton (`nat_a1`, 129 prepared) and native after the
+        fix below (`fw_a1`, `fw_b1`): 0 first-use builds >= 5 ms, 0 held frames, in this scene.
+      - **Native Linux read no prepared pipelines at first** (`nat_b1`: "133 corrupted", 187 builds in play): the
+        Itanium ABI packs the PipelineDescription's 45 bits of flags into 6 bytes (description 58 bytes, record
+        66) where MSVC uses two 4-byte units (60 / 68). All 128 records the native run wrote equal the Proton
+        records with the 2 padding bytes after description byte 42 removed and the hash recomputed; the shader
+        preparation now converts on non-Windows builds (`kLocalPipelineRecordSize`).
+      - **Power:** stock host runs at CPU ~3.3 GHz, GPU ~800-980 MHz, APU ~14 W, GPU 67-94% busy: the CPU takes
+        the shared budget. The game's main thread is at 110% of a core: D3D's BlockOnFence step `sub_821A2500`
+        (the same code as FIFA Street 3's sub_82505678) spins. New hook in `src/topspin3_power.cpp`, switches
+        `ts3_fence_wait_spin_us` (200) / `ts3_fence_wait_sleep_us` (0 = stock): with 250 the main thread fell to
+        34% and the APU to 10-11 W, but the CP waited 3.9 ms a frame for commands ("no commands", 0.17 ms
+        stock): -2.7 FPS. Stays off. Top Spin 3 has no NtYieldExecution import (FIFA's second spin).
+      - **GPU per frame, host, match** (timestamp buckets, `opt_a*`): Main 9 ms, RtTransfer 6.3 (18 a frame),
+        PassEntry 4.0 (44), ResolveGap ~4, TexUpCopy 2.2, TexUpload 1.9, SMUpload 1.7, CopyDump 2.1. FIFA's
+        options cut CopyDump to 0.5 and Copy by 0.4 but add 0.9 to CopyResolveFast32: ~1.2 ms net.
+      - Next: why Top Spin 3 makes 18 render-target transfers a frame (format / depth-color aliasing of EDRAM)
+        and 44 pass entries, on the PC (`vulkan_depth_unorm24_off` gives the Deck's formats); a steadier Deck
+        scene than the AI rally (the stock side alone varied 51.8-58.0).
+
+41. **Wide-key prompts at 16:9 and 21:9 (2026-12-19 23:20, coordinator's check after Forza 3's Enter keycap
+    overlap).** Top Spin 3 draws no keycap: a key prompt is the key's name in brackets in the game's own font
+    ("[ENTER]", "[BACKSPACE]", "[ESC]", NOTES 27), on the line of the words around it. 16:9 (`kp7`, `school1`,
+    footers sheet `work/snaps/kp7/footers169.png`): every prompt on the text's line; gaps between prompts as
+    with the console's pad pictures (player select: ~16 px, ~20 px after RANDOM, the same in `fin1_pad`).
+    21:9 (`kp219`, keyboard_match, and `ckeys219`, career_keys, 1680x720 windowed, `aspect_ratio=21:9`, build
+    `kp219`; sheet `work/snaps/kp219/footers219.png`): the same, nothing touching. Nothing to fix.
 
 ## Test loop
 
