@@ -50,7 +50,7 @@ echo "release: dist/$NAME.tar.gz ($(du -h "dist/$NAME.tar.gz" | cut -f1))"
 RUNTIME=tools/appimage/runtime-x86_64
 if [ -f "$RUNTIME" ]; then
   rm -f "dist/$NAME.squashfs" "dist/$NAME.AppImage"
-  mksquashfs "$OUT" "dist/$NAME.squashfs" -root-owned -noappend -comp zstd -quiet
+  mksquashfs "$OUT" "dist/$NAME.squashfs" -root-owned -noappend -comp zstd -quiet -no-progress
   cat "$RUNTIME" "dist/$NAME.squashfs" > "dist/$NAME.AppImage"
   rm "dist/$NAME.squashfs"
   chmod 755 "dist/$NAME.AppImage"

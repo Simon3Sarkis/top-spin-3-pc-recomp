@@ -1200,8 +1200,11 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       linux-amd64-relwithdebinfo build): one folder, `AppRun`, `topspin3.desktop`, an original tennis-ball icon
       (`packaging/topspin3-port.png`, `.DirIcon`), `recomplauncher.json`, README, VERSION, licences, `usr/bin/`
       (topspin3, librexruntime / librexgpu-xenos, topspin3.toml). Made: `dist/topspin3-v0.1.0-linux-x86_64.tar.gz`
-      (24 MB). The AppImage (SquashFS of the same folder behind the AppImage type-2 runtime) needs that runtime
-      in `tools/appimage/runtime-x86_64`: none on this PC; downloading it needs the owner's OK.
+      (24 MB) and `dist/topspin3-v0.1.0-linux-x86_64.AppImage` (23 MB, 23:55): a zstd SquashFS of the same folder
+      behind the AppImage type-2 runtime (`tools/appimage/runtime-x86_64`, git-ignored; downloaded with the
+      owner's OK from AppImage/type2-runtime "continuous", 944,632 bytes, SHA-256 617aa773...0ed98a46 = GitHub's
+      digest). Unpacked with unsquashfs at the runtime's offset, the AppImage equals the tarball's folder
+      (`diff -r`), `recomplauncher.json` at its root.
     - No portable.txt in the Linux release: beside the program is usr/bin (replaced by updates; read only in a
       mounted AppImage). On Linux the player's settings and the logs go where the saves go
       (`WritableFolder()`): RECOMPLAUNCHER_DATA, else beside the program with portable.txt (the Deck test
