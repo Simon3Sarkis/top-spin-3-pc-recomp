@@ -227,6 +227,7 @@ void Loop() {
   int64_t target_since = 0;
   bool lmb_was = false, esc_was = false;
   float last_px = -1, last_py = -1;
+  bool have_pointer = false;  // the first pointer position seen is not a move (the pointer may rest on a row)
   bool taken = false;
   bool escape_taken = false;
   int64_t back_prompt_seen = -100000;  // a B prompt and no START prompt drawn (a box's CANCEL)
@@ -402,7 +403,8 @@ void Loop() {
     int hover = -1;
     bool moved = false;
     if (mnk::PointerInWindow(&px, &py, &aspect)) {
-      moved = px != last_px || py != last_py;
+      moved = have_pointer && (px != last_px || py != last_py);
+      have_pointer = true;
       last_px = px;
       last_py = py;
       // 0..1 of the window -> frame units: the 16:9 picture fits inside the window (bars at the sides
