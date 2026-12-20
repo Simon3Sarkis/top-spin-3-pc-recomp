@@ -25,6 +25,14 @@ block, then NOTES.md entries 40-47 (numbered log, newest last before "## Test lo
 State: main 8219761 pushed; SDK `third_party/rexglue-sdk` branch `topspin3` 7ecb539e pushed (remote origin =
 github.com/Simon3Sarkis/fifa-street-3-rexglue-sdk). Nothing running, no wait file or slot held by Top Spin 3.
 
+**Update 2026-12-20 13:20 (DeepSeek, later session):** the four Vulkan reuse flags are now default ON
+(SDK `199274f3`, main `78bc43f`), and the fence-wait sleep default is **100 us** (main `b20c961`): Deck A/B
+13.9 -> 11.8 W with the same 60-held windows; defaults validation **ts3final2 = 10.7 W APU in the match** with
+all gameplay stretches 60.0 FPS / 16.67 ms (NOTES 49). Open items 1-4 of the block below are superseded by this
+(NOTES 44-49): host path is the default for Deck runs, the reuse flags are on, the sleep default is 100 us, and
+`gpu_fast_state_register_writes` was ported and measured neutral for Top Spin 3. Remaining: below 10 W if
+possible (150 us gave 11.3 W; 250 us loses frames), and PC 120 FPS / VRAM / CPU checks.
+
 **Focus (owner): the native Linux build on the Steam Deck at a locked 60 FPS at low watts (FIFA Street 3 does 60
 at ~10 W).** Today: host render targets, native, Roland Garros match = 51.5-53.5 FPS at 13.3-15 W (NOTES 44, 46).
 Default FSI path is far slower on the Deck (~40). Zero pipeline builds in play on a cold boot with the host path
@@ -53,8 +61,9 @@ Open items:
    shorten.
 3. **Forza 3's SDK command-thread fixes** (as they land in `_shared\SDK-FIXES.md`, e.g. gpu_batch_type0_writes):
    cherry-pick onto `topspin3`, A/B on the Deck natively with watts. Expect lower CPU/W, maybe not FPS.
-4. Fence-wait hook `ts3_fence_wait_sleep_us` (src/topspin3_power.cpp, default 0 = stock): 250 cut W ~3 but cost
-   -2.7 FPS (NOTES 40). Revisit only once the frame is at 60.
+4. Fence-wait hook `ts3_fence_wait_sleep_us` (src/topspin3_power.cpp): DONE 2026-12-20 13:20: default now
+   100 us (0 = stock spin). Deck A/B: 100 us 13.9 -> 11.8 W, 60-held 67% both; 150 us 13.9 -> 11.3 W, 60%
+   vs 63%; 250 us costs frames (47%). Defaults run ts3final2: 10.7 W APU in the match (NOTES 49).
 5. Linux release: `bash tools/make_release_linux.sh 0.1.0` (WSL) -> dist tar.gz + AppImage; launcher-style test
    passed on the Deck (NOTES 44). Nothing released; releases need the owner's OK.
 6. Watch for a crash in `sub_82372278` (seen once with heavy logging, NOTES 43).

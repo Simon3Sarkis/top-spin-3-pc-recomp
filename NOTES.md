@@ -1446,6 +1446,20 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       lost frames; 100 us keeps 60-held exactly. **Default set to 100 us** (0 restores stock spin).
     - **`gpu_fast_state_register_writes`** ported to `topspin3` (off by default): Deck A/B `ts3fast1` on top of the
       new defaults: 51.9 vs 51.9 FPS, 63% vs 60%, 14.2 vs 13.9 W: no gain for Top Spin 3, stays off.
+    - Defaults run `ts3final2` (sleep 100 us default, no flags, host): **APU 10.7 W in the match** (CPU 2933 MHz,
+      GPU 911 MHz), 45 of 72 2 s windows at 59.5+ FPS, all gameplay stretches 60.0 FPS / 16.67 ms; the rest are the
+      game's own 30 FPS close-ups (14 windows in this run vs 9 in final1) and transition windows (12). 60-type
+      windows average the same in both final runs (58.2 FPS). The lower overall match FPS vs final1 (51.8 vs 55.7)
+      is this run's larger share of close-up windows, not a regression; the A/B pair had 60-held 67% both.
+    - PC check (`ts3pc1`, FSI path, defaults): 52.7 FPS mean over the last 25 windows, no errors. PC A/B of
+      sleep 0 vs the 100 us default (`ts3pc_s0`/`ts3pc_h0`/`ts3pc_h100`, `match_quick_plain`, 25 two-second
+      windows): FSI sleep 0 52.3 FPS / 16 windows at 59.5+, sleep 100 52.7 / 17; host sleep 0 53.5 / 18, sleep
+      100 52.9 / 17; median ms 16.67 and worst frames within noise in all four: 100 us default does not hurt
+      the PC.
+    - PC VRAM baseline (`ts3_vram1`, 13:44, `match_quick_plain`, PC defaults = FSI path, 4K display, 1280x720
+      internal): dedicated VRAM peak **580 MB** (median 393), shared peak 141 MB, working set max 1829 MB,
+      private max 2506 MB. Much lower than Forza (1.38 GB, host/FBO path) because the FSI path keeps no host
+      render-target images.
 
 ## Test loop
 
