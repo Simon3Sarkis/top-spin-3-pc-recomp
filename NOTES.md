@@ -1268,6 +1268,13 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       the Deck A/B (`bench_ab.sh` with `RUN=run_native.sh`, power in W next to each FPS).
     - First measure: add the resolve clears to `log_rt_transfers` (which tiles each clear covers, at which MSAA),
       to count how many of the ~25 copies a frame come from cleared regions.
+    - Measured (01:00, run `rtlog2`, build `rtlog2` = SDK resolve clears in `log_rt_transfers`, match_quick, host +
+      unorm24_off): **1,500 transfers logged, 0 resolve clears** over the whole run (it reached its quit). Top Spin 3
+      never clears EDRAM through a resolve, so the copies are not of resolve-cleared regions: the idea above does
+      not apply. The copies happen at draw time (`Update`). Next idea: the game probably clears each pass with a
+      draw (or overwrites it whole); a draw that covers the pass's whole target with no blending and depth
+      "always" + write reads nothing old, so its pass needs no copy. That needs the draw's extent at `Update`
+      (the SDK's draw_util bounds) and a log of each pass's first draw state first.
 
 ## Test loop
 
