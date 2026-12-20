@@ -65,3 +65,19 @@ REX_HOOK_RAW(sub_821A2500) {
   }
   __imp__sub_821A2500(ctx, base);
 }
+
+#ifndef _WIN32
+#include <sys/prctl.h>
+#include <cstdlib>
+namespace {
+// Profiling aid for the native Linux build (as Forza 3's FORZA3_ALLOW_PTRACE): with TS3_ALLOW_PTRACE=1 any
+// process of the same user may attach (SteamOS has kernel.yama.ptrace_scope = 1), so
+// tools/deck/stacksample.sh (eu-stack) can sample a running game. Off unless the variable is set.
+struct AllowPtraceIfRequested {
+  AllowPtraceIfRequested() {
+    const char* value = std::getenv("TS3_ALLOW_PTRACE");
+    if (value && value[0] == '1') prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY, 0, 0, 0);
+  }
+} allow_ptrace_if_requested;
+}  // namespace
+#endif
