@@ -1214,7 +1214,7 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       exists, else `{install}/...` (Windows); `system.linux`: glibc 2.39 (built on Ubuntu 24.04; the binary
       needs GLIBC_2.38 at most), Vulkan 1.1, AVX2 (`-march=x86-64-v3`). Schema check passes.
     - Not yet run: `tools/deck/launcher_test_linux.sh` (the tarball unpacked and started as the launcher does,
-      every write under recompdata) - the Deck went to Knights Contract at 23:46. Not built on an older base
+      every write under recompdata) - run 00:56-00:58 (see below). Not built on an older base
       (Ubuntu 22.04 / Steam Runtime sniper): none on this PC.
 
 43. **Host path: why it copies (2026-12-20 00:13, run `rtlog1`, build `rtlog`, match_quick, host +
@@ -1241,6 +1241,18 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       script, without the log: `cr_def1` (default) and `cr_host1` (host + unorm24_off) both reach the quit at
       97.5 s, no access violation. So not a regular fault of this build: the heavy logging's timing or an
       intermittent one. Watch for sub_82372278 in later runs.
+
+44. **Deck, 00:53-00:59 (native package with the 1,084 host pipelines, main a05d005).**
+    - `deckcold3`: cold boot to a match, native Linux, `render_target_path_vulkan=host`, its own new cache,
+      `MESA_SHADER_CACHE_DISABLE=true` (the driver's own cache off too): **1,083 pipelines prepared at start,
+      0 builds or translations >= 5 ms in play, 0 held frames**. Menus 52.0 FPS (71% at 60), match 53.5 FPS
+      (60% at 60) at 13.3 W APU (CPU 3.34 GHz, GPU 829 MHz). Roland Garros, one scene: not every mode.
+    - `tools/deck/launcher_test_linux.sh` on the release tarball (`topspin3-v0.1.0-linux-x86_64.tar.gz`), unpacked
+      in ~/ts3-rltest and started from /tmp as RecompLauncher does (APPIMAGE unset, RECOMPLAUNCHER=1,
+      RECOMPLAUNCHER_DATA={install}/recompdata): run 1 scripted to the main menu and quit; run 2 unscripted with
+      the launcher's `{data}/topspin3.user.toml` holding game_data_root ("Setup: game ... Ready"), stopped by its
+      pid after 60 s. **Written outside recompdata: nothing** (none beside the program, none in
+      ~/.local/share). In recompdata: profile, user toml, icon, cache/shaders, logs/topspin3.log, snaps.
 
 ## Test loop
 
