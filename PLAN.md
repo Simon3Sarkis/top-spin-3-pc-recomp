@@ -198,6 +198,9 @@ A/B (native vs Proton, host, FIFA Street 3's Deck options) toward a locked 60 at
 Measured 23:03-23:43 (NOTES 40): host 52-54 on the Deck with 0 pipeline builds cold (Proton and native); native
 = Proton (-0.4); the fence-wait hook gives 10-11 W but -2.7 FPS; FIFA's options -1.2 ms GPU. Next: the host
 path's 18 render-target transfers (6.3 ms) and 44 pass entries (4.0 ms) a frame, on the PC.
+Done 00:13-00:59 (NOTES 43-44): the copies are EDRAM reuse across 1x/2x/4x MSAA; host recipe 1,084 pipelines, Deck
+cold boot native host 0 builds, match 53.5 FPS at 13.3 W; Linux release passes the launcher-style test. Next: NOTES 45
+(copies of resolve-cleared regions -> clears, behind a switch).
 
 Locked 60 at 1280x800/720 in every mode with the FIFA Street 3 Deck A/B method. If the console ran
 some mode at 30, say so and ask before making 60 the Deck default. Uses `_shared\locks\deck.lock`.

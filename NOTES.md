@@ -1254,6 +1254,21 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       pid after 60 s. **Written outside recompdata: nothing** (none beside the program, none in
       ~/.local/share). In recompdata: profile, user toml, icon, cache/shaders, logs/topspin3.log, snaps.
 
+45. **Plan for the host path's copies (2026-12-20 01:05, hand-over; nothing changed yet).**
+    - Where: `RenderTargetCache::ChangeOwnership` (SDK `src/graphics/pipeline/render_target/cache.cpp` ~1253) makes
+      the transfer list; draws call it from `Update` (~692), resolve clears from
+      `PrepareHostRenderTargetsResolveClear` (~1128 / ~1134: a resolve that clears takes the region in the resolve's
+      own MSAA and format). Vulkan does the copies in `VulkanRenderTargetCache::PerformTransfersAndResolveClears`
+      (`src/graphics/vulkan/render_target_cache.cpp` ~4745). `log_rt_transfers` (SDK, off) logs each transfer.
+    - Idea: Top Spin 3 switches the same EDRAM between 1x / 2x / 4x and pitch 13 / 16 tiles (NOTES 43). If the
+      region a transfer copies was last written by a resolve clear (no draw since), the copy carries only the clear
+      value: clear the destination with it instead (same k_8_8_8_8 or D24S8 across MSAA = the same value), or skip it
+      when the destination's next pass clears too. Track "cleared, value V, no draw since" per render target and
+      tile range; a draw drops it. Behind a switch (default off), picture-checked against FSI on every venue and
+      the Deck A/B (`bench_ab.sh` with `RUN=run_native.sh`, power in W next to each FPS).
+    - First measure: add the resolve clears to `log_rt_transfers` (which tiles each clear covers, at which MSAA),
+      to count how many of the ~25 copies a frame come from cleared regions.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).
