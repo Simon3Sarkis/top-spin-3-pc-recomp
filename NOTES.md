@@ -1234,8 +1234,10 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       read; then a switch that skips (or turns into a clear) the transfers nothing reads. Picture check
       against FSI on every venue.
     - `rtlog1` stopped ~75 s in, after the court screen: guest access violation (read of 0x73D9812C) in
-      sub_82372278. Not seen before (earlier ones were sub_823653D0 in pause-menu experiments). Checking whether
-      it is this build (`cr_def1` default, `cr_host1` host).
+      sub_82372278. Not seen before (earlier ones were sub_823653D0 in pause-menu experiments). Same build, same
+      script, without the log: `cr_def1` (default) and `cr_host1` (host + unorm24_off) both reach the quit at
+      97.5 s, no access violation. So not a regular fault of this build: the heavy logging's timing or an
+      intermittent one. Watch for sub_82372278 in later runs.
 
 ## Test loop
 
