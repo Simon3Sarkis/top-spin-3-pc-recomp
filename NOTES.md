@@ -1092,6 +1092,33 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       `flyon2` / `iov219` too). The game's pictures at 21:9 are its 2560x720 frame, as in every 21:9 run.
     - Not covered: 120 (smoothed) (off by default; NOTES 32), the pause rows (off; NOTES 22).
 
+38. **RecompLauncher ready (2026-12-19 ~20:45, owner's task, _shared/RECOMPLAUNCHER-TASK.md and audit 2.3).**
+    - `packaging/recomplauncher.json`: one `game` input (ISO or folder, `check.ids` 545407FF), `start`
+      `topspin3.exe --ts3_setup=false`, `config` `{install}/topspin3.user.toml` with `game_path`
+      `game_data_root`, 12 settings rows mirroring PC SETTINGS (window, picture shape, V-Sync, internal
+      resolution, upscaling, anti-aliasing, texture filtering, frame rate 60 / 120 smoothed, FPS counter,
+      button pictures, keyboard, mouse in menus; defaults = the game's), saves, folders, actions, exit
+      codes. `tools/check_manifest.py` checks it against the schema (no jsonschema here: the keywords the
+      schema uses, tested on the docs' examples and a broken copy) and that every key is a cvar in the build.
+      No `dumps` (no Redump values yet), no `prepare`: the game builds what it lacks as it starts (37 ms,
+      below), and `final1` had 0 shader builds in play on cold caches (NOTES 37).
+    - Code, all only with the launcher's variables: `RECOMPLAUNCHER_DATA` is the user data root (over
+      portable.txt), its `cache` the cache root; under `RECOMPLAUNCHER` a playable copy starts with no
+      window first, and the setup window (Easy Setup skipped) installs in place, no shortcuts, no
+      portable.txt; `RECOMPLAUNCHER_MODE=bigpicture` starts full screen (a PC SETTINGS change still wins);
+      `RECOMPLAUNCHER_PAD` starts the prompts with that pad's buttons while button pictures are "device in use".
+    - `tools/make_release.ps1` -> `dist/topspin3-v0.1.0-windows-x64.zip` (23.4 MB; the manifest at the top).
+    - Test `rl1` (`tools/launcher_test.ps1`, build = this commit, one slot): the zip unpacked into a fresh
+      `{install}`, the user file as Easy Setup writes it (the ISO, windowed), the launcher's variables, 75 s
+      boot to the title. Written: `{data}` = `{install}/recompdata`: the profile (545407FF/profile, 3 files),
+      the icon, the shader cache (45 MB pipelines + 0.6 MB shaders, "736 shaders and 794 pipelines added ...
+      37 ms"); `{install}`: the log only. Nothing new in Documents\topspin3, %APPDATA%, %LOCALAPPDATA% or
+      the temp folder; the ISO unchanged. Log: "RecompLauncher: data ..., mode desktop, pad xbox", "Input:
+      now xbox (was keyboard)". The saves folder (B13E07DFF9AB6772) and achievements come with the first
+      save, at the same place relative to the user data root as in `work/saves/created_player`.
+    - Left for the owner: a release, the catalog listing (then the README badge), Redump `dumps` values, a run
+      in the real launcher.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).

@@ -41,13 +41,17 @@ class TopSpin3App : public rex::ReXApp {
   // portable.txt beside the exe (the setup writes one) keeps saves and caches there too (an explicit
   // user_data_root / cache_root, as test runs pass, still wins). Without a playable game, the setup
   // window (topspin3_install) runs first, before the game's window exists; closed, or the installed
-  // copy started in this one's place, this process ends here.
+  // copy started in this one's place, this process ends here. Started by RecompLauncher:
+  // RECOMPLAUNCHER_DATA holds the saves and (its cache subfolder) the shaders, over portable.txt; the
+  // setup window installs in place only, never copies the program or makes shortcuts; Big Picture
+  // mode starts full screen (topspin3_launcher.h).
   void OnConfigurePaths(rex::PathConfig& paths) override {
     const auto exe_dir = rex::filesystem::GetExecutableFolder();
     if (!ts3::IsScriptedRun()) {
       paths.config_path = ts3::UserSettingsPath();
       rex::cvar::LoadConfig(paths.config_path);
     }
+    ts3::ApplyRecompLauncherMode();
     paths.game_data_root = ts3::FindGame(exe_dir);
     PortablePaths(exe_dir, paths);
     if (!ts3::RunSetup(exe_dir, paths.cache_root, ts3::IsScriptedRun(), &paths.game_data_root)) {
@@ -113,6 +117,7 @@ class TopSpin3App : public rex::ReXApp {
   }
 
   void OnPreLaunchModule() override {
+    ts3::ApplyRecompLauncherPad();
     // PC SETTINGS, drawn by the game (topspin3_menu.cpp): the setup window's settings, used on the UI
     // thread (this one).
     if (window() && !pc_model_) {
@@ -170,8 +175,12 @@ class TopSpin3App : public rex::ReXApp {
 
  private:
   static void PortablePaths(const std::filesystem::path& exe_dir, rex::PathConfig& paths) {
-    if (std::filesystem::exists(exe_dir / "portable.txt")) {
-      if (!rex::cvar::HasNonDefaultValue("user_data_root")) paths.user_data_root = exe_dir / "userdata";
+    std::filesystem::path data = ts3::RecompLauncherData();
+    if (data.empty() && std::filesystem::exists(exe_dir / "portable.txt")) {
+      data = exe_dir / "userdata";
+    }
+    if (!data.empty()) {
+      if (!rex::cvar::HasNonDefaultValue("user_data_root")) paths.user_data_root = data;
       if (!rex::cvar::HasNonDefaultValue("cache_root")) paths.cache_root = paths.user_data_root / "cache";
     }
   }

@@ -201,7 +201,9 @@ void WriteDisplayDefaults(const fs::path& install) {
 }
 
 fs::path InstalledCache(const fs::path& install) {
-  return install / "userdata" / "cache";
+  // RecompLauncher: its data folder's (the installed exe's own start, below, gets the same variables).
+  const fs::path data = RecompLauncherData();
+  return data.empty() ? install / "userdata" / "cache" : data / "cache";
 }
 
 // The driver-side step: the installed exe prepares and builds every shader and pipeline (headless, the
@@ -240,7 +242,9 @@ setup::Step ShaderStep(const fs::path& install) {
 }
 
 std::vector<setup::Step> MakeSteps(const setup::Choices& c, const fs::path& exe_dir) {
-  const fs::path install = c.install_dir;
+  // RecompLauncher's folder is the install: the program stays where the launcher put it.
+  const bool launcher = UnderRecompLauncher();
+  const fs::path install = launcher ? exe_dir : c.install_dir;
   const fs::path exe = install / kExe;
   std::vector<setup::Step> steps;
   // Again just before copying: the disc may have changed since it was picked.
@@ -270,8 +274,8 @@ std::vector<setup::Step> MakeSteps(const setup::Choices& c, const fs::path& exe_
                      }
                      WriteDisplayDefaults(install);
                      // Saves, settings, shaders and logs stay in the install folder (one folder to keep or
-                     // delete).
-                     if (!fs::exists(install / "portable.txt", ec)) {
+                     // delete). RecompLauncher: the saves go to its data folder instead.
+                     if (!launcher && !fs::exists(install / "portable.txt", ec)) {
                        if (FILE* f = rex::filesystem::OpenFile(install / "portable.txt", "wb")) {
                          fclose(f);
                        }
@@ -282,6 +286,13 @@ std::vector<setup::Step> MakeSteps(const setup::Choices& c, const fs::path& exe_
                      return setup::ExtractDiscImage(disc, install / "game", ctx);
                    }});
   steps.push_back(ShaderStep(install));
+  if (launcher) {  // no shortcuts: the game is started from RecompLauncher
+    steps.push_back({"Finishing", 0.01, [=](setup::StepContext& ctx) {
+                       ctx.Progress(1.0);
+                       return WriteMarker(install);
+                     }});
+    return steps;
+  }
   const bool desktop = c.desktop_shortcut, start_menu = c.start_menu_shortcut;
   steps.push_back({"Creating shortcuts", 0.2, [=](setup::StepContext& ctx) {
                      ctx.Detail("Icon");
@@ -352,6 +363,12 @@ bool RunSetup(const fs::path& exe_dir, const fs::path& cache_root, bool scripted
   }
   const bool playable = CheckGame(*game_path).ok;
   const int marker = ReadMarker(exe_dir);
+  // RecompLauncher placed the disc (or the player did): Play starts the game, no window first. The
+  // shaders the game lacks are built as it starts (ts3::PrepareShaders).
+  const bool launcher = UnderRecompLauncher();
+  if (launcher && playable && !test && !REXCVAR_GET(ts3_setup_force)) {
+    return true;
+  }
   // An installed copy (scripted runs too): shaders redone before play, never during it.
   if (playable && marker >= kSetupVersion && !test && !REXCVAR_GET(ts3_setup_force)) {
     if (!ShadersPrepared(cache_root)) {
@@ -401,6 +418,16 @@ bool RunSetup(const fs::path& exe_dir, const fs::path& cache_root, bool scripted
   if (marker > 0) {
     options.preset.install_dir = exe_dir;  // run again where it is installed (repair)
   }
+  if (launcher) {  // Easy Setup skipped: installs into RecompLauncher's folder, no shortcuts
+    options.intro = "Installs the game into RecompLauncher's folder for it, from your own disc image or game "
+                    "folder. It is only read.";
+    options.default_install_dir = exe_dir;
+    options.preset.install_dir = exe_dir;
+    options.preset.desktop_shortcut = false;
+    options.preset.start_menu_shortcut = false;
+    options.done_text = "Start it from RecompLauncher. The disc image isn't needed any more. The options are in "
+                        "PC SETTINGS in the game's main menu.";
+  }
   // A disc image next to the program is filled in.
   if (!playable && !game_path->empty() && !fs::is_directory(*game_path)) {
     options.preset.discs[0] = *game_path;
@@ -417,7 +444,7 @@ bool RunSetup(const fs::path& exe_dir, const fs::path& cache_root, bool scripted
       break;
   }
   std::error_code ec;
-  if (fs::equivalent(chosen.install_dir, exe_dir, ec)) {
+  if (launcher || fs::equivalent(chosen.install_dir, exe_dir, ec)) {
     *game_path = exe_dir / "game";
     return true;
   }

@@ -45,6 +45,17 @@ native Windows program, built with a fork of the
 
 Details are in [PLAN.md](PLAN.md), [NOTES.md](NOTES.md) and [docs/PARITY.md](docs/PARITY.md).
 
+## RecompLauncher
+
+The port is ready for [RecompLauncher](https://recomplauncher.com): every release zip
+(`topspin3-vX-windows-x64.zip`, made by `tools/make_release.ps1`) carries
+[packaging/recomplauncher.json](packaging/recomplauncher.json) at its top. Easy Setup checks your disc
+(title ID 545407FF), the launcher starts the game directly, keeps the saves in its data folder and shows
+the PC SETTINGS rows on the game's page. Started by the launcher, the port writes only to its install and
+data folders, never copies itself or makes shortcuts, and follows Big Picture mode and your controller's
+button pictures. Without the launcher nothing changes. It isn't in the launcher's catalog yet; there is no
+release yet either.
+
 ## Bring your own game
 
 **No game files are in this repository**, and nothing generated from them. You need your own copy of the

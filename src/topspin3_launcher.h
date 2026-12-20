@@ -17,6 +17,21 @@ std::filesystem::path UserSettingsPath();
 // Runs driven by an input script (tests, benchmarks) use the shipped settings only and no setup.
 bool IsScriptedRun();
 
+// Started by RecompLauncher (RECOMPLAUNCHER set; packaging/recomplauncher.json): the launcher checks and
+// places the disc, keeps the saves and starts the game, so the setup window never copies the program,
+// makes shortcuts or updates anything. Without the launcher's variables nothing changes.
+bool UnderRecompLauncher();
+// RECOMPLAUNCHER_DATA: the folder for everything the game writes (saves, profile, shader cache in its
+// cache subfolder); it wins over portable.txt. Empty when not set.
+std::filesystem::path RecompLauncherData();
+// RECOMPLAUNCHER_MODE=bigpicture: full screen for this start (the player's window setting otherwise;
+// a change in PC SETTINGS still wins). Called before the window exists.
+void ApplyRecompLauncherMode();
+// RECOMPLAUNCHER_PAD (xbox / playstation): with button pictures left on "device in use", the prompts
+// start with that controller's buttons instead of key names, until a key is pressed. Logs the
+// launcher's variables. Called once logging is up.
+void ApplyRecompLauncherPad();
+
 // The game location: game_data_root (command line or the player's settings), else an extracted
 // game folder next to the exe ("game"), else a disc image next to the exe. Empty if none.
 std::filesystem::path FindGame(const std::filesystem::path& exe_dir);

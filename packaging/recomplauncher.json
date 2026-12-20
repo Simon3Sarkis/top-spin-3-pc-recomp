@@ -1,0 +1,482 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Top Spin 3 (PC port)",
+  "repo": "Simon3Sarkis/top-spin-3-pc-recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Top Spin 3",
+      "help": "Your own Top Spin 3 for Xbox 360 (USA, Europe): the disc image (.iso), or a folder with its files (default.xex).",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "iso"
+          ]
+        },
+        {
+          "type": "folder"
+        }
+      ],
+      "check": {
+        "ids": [
+          "545407FF"
+        ]
+      }
+    }
+  ],
+  "start": {
+    "program": [
+      "topspin3.exe"
+    ],
+    "args": [
+      "--ts3_setup=false"
+    ]
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [
+        {
+          "path": "{install}/topspin3.user.toml"
+        }
+      ],
+      "game_path": "game_data_root"
+    }
+  ],
+  "saves": [
+    "{data}/B13E07DFF9AB6772",
+    "{data}/545407FF/profile",
+    "{data}/achievements"
+  ],
+  "folders": {
+    "saves": [
+      {
+        "path": "{data}"
+      }
+    ],
+    "logs": [
+      {
+        "path": "{install}/logs"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "saves",
+      "label": "Saves",
+      "help": "Your Top Spin 3 profile, career players and saves.",
+      "open": "saves"
+    },
+    {
+      "id": "cache",
+      "label": "Shader cache",
+      "help": "Shaders the game has built for your graphics card. Clearing only helps if graphics look wrong after an update; the next start builds them again.",
+      "clear": "saves/cache"
+    },
+    {
+      "id": "logs",
+      "label": "Logs",
+      "help": "The game's log files, for a bug report.",
+      "open": "logs"
+    }
+  ],
+  "exit_codes": {
+    "0": "ok"
+  },
+  "system": {
+    "windows": {
+      "version": "10",
+      "graphics": {
+        "vulkan": "1.1"
+      }
+    }
+  },
+  "groups": [
+    {
+      "id": "Display"
+    },
+    {
+      "id": "Graphics"
+    },
+    {
+      "id": "Performance"
+    },
+    {
+      "id": "Controls"
+    }
+  ],
+  "settings": [
+    {
+      "id": "window",
+      "label": "Window",
+      "group": "Display",
+      "help": "Borderless full screen fills your screen and lets you switch apps quickly. Exclusive gives the game the screen to itself. Big Picture mode always starts full screen.",
+      "choices": [
+        {
+          "label": "Borderless full screen",
+          "set": {
+            "fullscreen": "true",
+            "fullscreen_mode": "\"borderless\""
+          }
+        },
+        {
+          "label": "Exclusive full screen",
+          "set": {
+            "fullscreen": "true",
+            "fullscreen_mode": "\"exclusive\""
+          }
+        },
+        {
+          "label": "Windowed",
+          "set": {
+            "fullscreen": "false"
+          }
+        }
+      ],
+      "defaults": {
+        "fullscreen": "true",
+        "fullscreen_mode": "\"borderless\""
+      }
+    },
+    {
+      "id": "picture_shape",
+      "label": "Picture shape",
+      "group": "Display",
+      "help": "Wider shapes show more of the court and crowd at the sides; the menus keep 16:9. Auto takes your display's shape.",
+      "choices": [
+        {
+          "label": "16:9 (console)",
+          "set": {
+            "aspect_ratio": "\"16:9\""
+          }
+        },
+        {
+          "label": "Auto (your display)",
+          "set": {
+            "aspect_ratio": "\"auto\""
+          }
+        },
+        {
+          "label": "16:10",
+          "set": {
+            "aspect_ratio": "\"16:10\""
+          }
+        },
+        {
+          "label": "21:9 (ultrawide)",
+          "set": {
+            "aspect_ratio": "\"21:9\""
+          }
+        },
+        {
+          "label": "32:9 (super ultrawide)",
+          "set": {
+            "aspect_ratio": "\"32:9\""
+          }
+        }
+      ],
+      "defaults": {
+        "aspect_ratio": "\"16:9\""
+      }
+    },
+    {
+      "id": "vsync",
+      "label": "V-Sync",
+      "group": "Display",
+      "help": "On waits for your display, so the picture never tears. The game's own speed stays the console's either way.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "vulkan_allow_present_mode_immediate": "true"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "vulkan_allow_present_mode_immediate": "false"
+          }
+        }
+      ],
+      "defaults": {
+        "vulkan_allow_present_mode_immediate": "true"
+      }
+    },
+    {
+      "id": "render_scale",
+      "label": "Internal resolution",
+      "group": "Graphics",
+      "help": "What the game draws at. 720p is the console's own; 1440p is sharp on a 1080p screen; 4K and 5K need a fast graphics card.",
+      "choices": [
+        {
+          "label": "720p (console)",
+          "set": {
+            "draw_resolution_scale_x": "1",
+            "draw_resolution_scale_y": "1"
+          }
+        },
+        {
+          "label": "1440p (2x)",
+          "set": {
+            "draw_resolution_scale_x": "2",
+            "draw_resolution_scale_y": "2"
+          }
+        },
+        {
+          "label": "4K (3x)",
+          "set": {
+            "draw_resolution_scale_x": "3",
+            "draw_resolution_scale_y": "3"
+          }
+        },
+        {
+          "label": "5K (4x)",
+          "set": {
+            "draw_resolution_scale_x": "4",
+            "draw_resolution_scale_y": "4"
+          }
+        }
+      ],
+      "defaults": {
+        "draw_resolution_scale_x": "1",
+        "draw_resolution_scale_y": "1"
+      }
+    },
+    {
+      "id": "upscaling",
+      "label": "Upscaling",
+      "group": "Graphics",
+      "help": "How the picture is stretched to your window. FSR is best when the window is larger than the internal resolution.",
+      "choices": [
+        {
+          "label": "Bilinear (console)",
+          "set": {
+            "present_effect": "\"bilinear\""
+          }
+        },
+        {
+          "label": "AMD FSR 1",
+          "set": {
+            "present_effect": "\"fsr\""
+          }
+        },
+        {
+          "label": "AMD CAS",
+          "set": {
+            "present_effect": "\"cas\""
+          }
+        }
+      ],
+      "defaults": {
+        "present_effect": "\"bilinear\""
+      }
+    },
+    {
+      "id": "antialiasing",
+      "label": "Anti-aliasing",
+      "group": "Graphics",
+      "help": "FXAA smooths jagged edges a little, at a small cost in sharpness.",
+      "choices": [
+        {
+          "label": "Off (console)",
+          "set": {
+            "swap_post_effect": "\"none\""
+          }
+        },
+        {
+          "label": "FXAA",
+          "set": {
+            "swap_post_effect": "\"fxaa\""
+          }
+        },
+        {
+          "label": "FXAA extreme",
+          "set": {
+            "swap_post_effect": "\"fxaa_extreme\""
+          }
+        }
+      ],
+      "defaults": {
+        "swap_post_effect": "\"none\""
+      }
+    },
+    {
+      "id": "filtering",
+      "label": "Texture filtering",
+      "group": "Graphics",
+      "help": "Sharper court lines and textures far away.",
+      "choices": [
+        {
+          "label": "Game's own (console)",
+          "set": {
+            "anisotropic_override": "-1"
+          }
+        },
+        {
+          "label": "2x",
+          "set": {
+            "anisotropic_override": "2"
+          }
+        },
+        {
+          "label": "4x",
+          "set": {
+            "anisotropic_override": "3"
+          }
+        },
+        {
+          "label": "8x",
+          "set": {
+            "anisotropic_override": "4"
+          }
+        },
+        {
+          "label": "16x",
+          "set": {
+            "anisotropic_override": "5"
+          }
+        }
+      ],
+      "defaults": {
+        "anisotropic_override": "-1"
+      }
+    },
+    {
+      "id": "frame_rate",
+      "label": "Frame rate",
+      "group": "Performance",
+      "help": "The game runs 60 frames a second as on the console. 120 draws an in-between frame for each, at the game's own speed; it needs a 120 Hz or faster display.",
+      "choices": [
+        {
+          "label": "60 (console)",
+          "set": {
+            "frame_interpolation": "false"
+          }
+        },
+        {
+          "label": "120 (smoothed)",
+          "set": {
+            "frame_interpolation": "true"
+          }
+        }
+      ],
+      "defaults": {
+        "frame_interpolation": "false"
+      }
+    },
+    {
+      "id": "fps_counter",
+      "label": "FPS counter",
+      "group": "Performance",
+      "help": "Frames a second in a corner of the screen.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "show_fps_counter": "false"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "show_fps_counter": "true"
+          }
+        }
+      ],
+      "defaults": {
+        "show_fps_counter": "false"
+      }
+    },
+    {
+      "id": "button_pictures",
+      "label": "Button pictures",
+      "group": "Controls",
+      "help": "The prompts' buttons. Device in use shows key names while you play on the keyboard and your controller's own buttons while you play on it.",
+      "choices": [
+        {
+          "label": "Device in use",
+          "set": {
+            "ts3_key_prompts": "\"auto\""
+          }
+        },
+        {
+          "label": "Keys",
+          "set": {
+            "ts3_key_prompts": "\"keyboard\""
+          }
+        },
+        {
+          "label": "Xbox",
+          "set": {
+            "ts3_key_prompts": "\"pad\""
+          }
+        },
+        {
+          "label": "PlayStation",
+          "set": {
+            "ts3_key_prompts": "\"playstation\""
+          }
+        },
+        {
+          "label": "Switch",
+          "set": {
+            "ts3_key_prompts": "\"nintendo\""
+          }
+        }
+      ],
+      "defaults": {
+        "ts3_key_prompts": "\"auto\""
+      }
+    },
+    {
+      "id": "keyboard",
+      "label": "Keyboard controls",
+      "group": "Controls",
+      "help": "Play with the keyboard and mouse: the keys stand in for the controller's buttons.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "mnk_mode": "false"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "mnk_mode": "true"
+          }
+        }
+      ],
+      "defaults": {
+        "mnk_mode": "false"
+      }
+    },
+    {
+      "id": "menu_mouse",
+      "label": "Mouse in menus",
+      "group": "Controls",
+      "help": "Point at a row to move the game's focus there, click to pick it, Escape to go back. Off keeps the console's pad-only menus.",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "ts3_menu_mouse": "true"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "ts3_menu_mouse": "false"
+          }
+        }
+      ],
+      "defaults": {
+        "ts3_menu_mouse": "true"
+      }
+    }
+  ]
+}

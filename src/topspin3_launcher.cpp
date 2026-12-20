@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <span>
@@ -23,6 +24,7 @@
 #include <rex/filesystem/devices/disc_image_device.h>
 #include <rex/filesystem/entry.h>
 #include <rex/filesystem/file.h>
+#include <rex/input/active_device.h>
 #include <rex/logging.h>
 #include <rex/system/xtypes.h>
 
@@ -103,6 +105,48 @@ std::filesystem::path UserSettingsPath() {
 }
 
 bool IsScriptedRun() { return !rex::cvar::Query<std::string>("input_script").empty(); }
+
+bool UnderRecompLauncher() {
+  const char* v = std::getenv("RECOMPLAUNCHER");
+  return v && *v && std::strcmp(v, "0") != 0;
+}
+
+std::filesystem::path RecompLauncherData() {
+#ifdef _WIN32
+  const wchar_t* v = _wgetenv(L"RECOMPLAUNCHER_DATA");  // the wide form: any folder name
+  return v && *v ? std::filesystem::path(v) : std::filesystem::path();
+#else
+  const char* v = std::getenv("RECOMPLAUNCHER_DATA");
+  return v && *v ? std::filesystem::u8path(v) : std::filesystem::path();
+#endif
+}
+
+void ApplyRecompLauncherMode() {
+  const char* mode = std::getenv("RECOMPLAUNCHER_MODE");
+  if (mode && std::strcmp(mode, "bigpicture") == 0 &&
+      rex::cvar::GetFlagSource("fullscreen") != rex::cvar::Source::kCommandLine) {
+    rex::cvar::SetFlagFromCommandLine("fullscreen", "true");
+  }
+}
+
+void ApplyRecompLauncherPad() {
+  if (!UnderRecompLauncher()) {
+    return;
+  }
+  const char* mode = std::getenv("RECOMPLAUNCHER_MODE");
+  const char* pad = std::getenv("RECOMPLAUNCHER_PAD");
+  REXLOG_INFO("RecompLauncher: data {}, mode {}, pad {}", rex::path_to_utf8(RecompLauncherData()),
+              mode ? mode : "-", pad ? pad : "-");
+  if (!pad || rex::cvar::Query<std::string>("ts3_key_prompts") != "auto" ||
+      rex::cvar::Query<std::string>("input_prompts") != "auto") {
+    return;
+  }
+  if (std::strcmp(pad, "playstation") == 0) {
+    rex::input::NoteInputUsed(rex::input::InputFamily::kPlayStation);
+  } else if (std::strcmp(pad, "xbox") == 0) {
+    rex::input::NoteInputUsed(rex::input::InputFamily::kXbox);
+  }
+}
 
 std::filesystem::path FindGame(const std::filesystem::path& exe_dir) {
   // 1. The command line or the player's settings file.

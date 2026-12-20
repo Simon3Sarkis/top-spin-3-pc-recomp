@@ -185,7 +185,7 @@ release-notes line.
 7. **Frame rate above 60 at the real game speed** (option, never default). Tennis timing: measure
    rally and shot-window timing at 60 vs higher before offering it.
 8. SDL controllers with the right button pictures, keyboard and mouse, in-app updater,
-   RecompLauncher manifest (title ID 545407FF).
+   RecompLauncher manifest (title ID 545407FF): done (NOTES 38; no release or listing yet).
 
 ## 6. Stage C: Steam Deck
 
