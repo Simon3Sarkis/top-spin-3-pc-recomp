@@ -195,6 +195,9 @@ Started 2026-12-19 (NOTES 39): match 39.7 FPS at defaults (FSI, GPU-bound); host
 player shadow: an earlier "missing shadow" was a misreading, NOTES 39) but lack prepared pipelines. Under way (NOTES
 40): host pipelines prepared at start, the `vulkan_fsi_amd_host` switch, the native Linux build; then the Deck
 A/B (native vs Proton, host, FIFA Street 3's Deck options) toward a locked 60 at ~10 W.
+Measured 23:03-23:43 (NOTES 40): host 52-54 on the Deck with 0 pipeline builds cold (Proton and native); native
+= Proton (-0.4); the fence-wait hook gives 10-11 W but -2.7 FPS; FIFA's options -1.2 ms GPU. Next: the host
+path's 18 render-target transfers (6.3 ms) and 44 pass entries (4.0 ms) a frame, on the PC.
 
 Locked 60 at 1280x800/720 in every mode with the FIFA Street 3 Deck A/B method. If the console ran
 some mode at 30, say so and ask before making 60 the Deck default. Uses `_shared\locks\deck.lock`.
