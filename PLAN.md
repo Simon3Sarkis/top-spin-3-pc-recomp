@@ -186,6 +186,8 @@ release-notes line.
    rally and shot-window timing at 60 vs higher before offering it.
 8. SDL controllers with the right button pictures, keyboard and mouse, in-app updater,
    RecompLauncher manifest (title ID 545407FF): done (NOTES 38; no release or listing yet).
+   Parked (owner focus 20:40: glitches, shader stutter, Steam Deck): the release, the catalog listing and
+   README badge, Redump `dumps` values and a run in the real launcher are the owner's; nothing more to do here.
 
 ## 6. Stage C: Steam Deck
 
