@@ -1352,6 +1352,25 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     - Next, on the Deck (`tests/input/deck_match_trace.txt` = deck_match + the same trace after snap p120): if the
       Deck shows a GPU wait after a resolve while the CP thread sits in `wait_reg_mem`, the frame is serial
       (GPU part 1 -> CPU sees the write -> CPU records part 2); the fix is then on the CPU side of that wait.
+    - **Deck trace (`decktrace1`, 02:26-02:30, native, host, deck_match_trace, Roland Garros match): the GPU is
+      busy the whole frame.** 3 frames, span 17.95 / 14.63 / 16.70 ms, **idle inside the span 3 us each** (time
+      not inside any timed interval), ~1,330 intervals. Unions per bucket (us; buckets also overlap each other,
+      so they add up past the span): Main 8,214-11,271 (1,114 draws), RtTransfer 5,151-5,231 (18), PassEntry
+      3,900-3,927 (46-47), CopyDump ~2,040, TexUpCopy ~2,080, TexUpload ~1,710, SMUpload 1,450-1,800, Copy ~1,180,
+      CopyResolveFast32 ~1,110, Depth ~880, ResolveGap 799-5,065. Per-draw timestamps slow the GPU a little, so
+      these are upper bounds.
+    - Per-thread CPU in the `skip2` match (monitor, % of a core): game main thread 110% (spins in D3D's
+      BlockOnFence `sub_821A2500`, NOTES 40), **GPU command thread 78%** (waits 6.8 ms a frame in wait_reg_mem
+      for the GPU), the rest < 15%. So unlike Forza 3 (command thread at its limit, SDK-FIXES), Top Spin 3 on
+      the Deck is **GPU-bound**: the command thread is ahead and waits for the GPU. Forza's command-thread fixes
+      should cut CPU (watts) here, not frame time; A/B them anyway when they land.
+    - Costliest draws on the Deck (3 frames, summed, overlapping): vs 5D7BF2E0 / ps FFB149AF 66.5 ms (270
+      draws), vs 941874E6 / ps D9CA66FA 36.7 ms (162), vs 65CD73EF / ps F198F54E 36.4 ms (552), vs 1CE57A0F / ps
+      AE10BB67 29.9 ms (570), vs C049A8C9 / ps 2E372EA2 18.7 ms (144). Next: find what those are (snap with each
+      pair skipped, PC) and what makes them costly on RADV; and why taking 2.4 ms of copies away did not shorten
+      a GPU-bound frame (the copies may sit in a part of the frame that waits on a barrier anyway).
+    - Added for stack sampling: `TS3_ALLOW_PTRACE=1` (Linux, off unless set) and `tools/deck/stacksample.sh`
+      (from Forza 3). Not used yet: the trace already shows the CPU is not the limit.
 
 ## Test loop
 
