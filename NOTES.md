@@ -1320,6 +1320,20 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       touched (on the Deck the pointer rests where the last program left it). A player could hit this on the PC
       too (game started with the mouse over the window). Fixed (main, "Menu mouse: a pointer resting on a row"):
       the first position seen is not a move. Numbers from `skip` are not used.
+    - `skip2` (2 pairs, 02:08-02:28, native, host, deck_match, menu-mouse fix in; all four reached the match,
+      Roland Garros clay in p150):
+
+      | run | FPS | 60 held | APU W | RtTransfer ms | PassEntry ms | Main ms | ResolveGap ms |
+      |---|---|---|---|---|---|---|---|
+      | A1 off | 51.5 | 63% | 14.6 | 6.22 | 3.92 | 9.80 | 4.02 |
+      | B1 on  | 51.6 | 60% | 14.3 | 4.88 | 2.88 | 9.51 | 4.93 |
+      | A2 off | 52.0 | 60% | 13.9 | 6.22 | 3.93 | 9.57 | 4.00 |
+      | B2 on  | 53.4 | 67% | 15.0 | 4.88 | 2.88 | 9.73 | 4.49 |
+
+      B - A = **+0.75 +- 0.92 FPS** (within noise), power unchanged (14.25 vs 14.65 W mean). The switch takes
+      **~2.4 ms of GPU work off each frame** (copies -1.34, pass entries -1.04), but the GPU's idle gap
+      (ResolveGap) grows by about as much: the frame is not held back by GPU work alone. Next: what the GPU waits
+      for in that gap (CPU-side submission / resolve waits). Switch stays off until the venue picture check.
 
 ## Test loop
 
