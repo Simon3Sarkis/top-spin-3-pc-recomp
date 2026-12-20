@@ -1161,11 +1161,11 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     - **Deck, 23:03-23:43** (lock handed over by the coordinator; deck_match, Roland Garros, interleaved A/B,
       2 pairs each, every side its own new cache, so pair 1 is a cold run; packages from main 414ca02 + the
       changes below):
-      | A/B | A | B | B - A | notes |
+      | A/B (match FPS @ mean APU power in the match) | A | B | B - A | notes |
       |---|---|---|---|---|
-      | `nat`: Proton host vs native host | 51.8 / 53.6 | 52.6 / 52.0 | -0.4 +-1.7 | no gain from native (FIFA got +7.7) |
-      | `fw`: native host, fence hook off vs `ts3_fence_wait_sleep_us=250` | 53.6 / 53.4 | 50.8 / 50.8 | -2.7 +-0.1 | APU 13.9 -> 10-11 W |
-      | `opt`: native host vs + FIFA's GPU/input/audio options | 51.8 / 58.0 | 53.5 / 51.4 | -2.5 +-5.9 | scene noise; copies -1.2 ms |
+      | `nat`: Proton host vs native host | 51.8 @ 14.5 W / 53.6 @ 14.1 W | 52.6 @ 14.1 W / 52.0 @ 14.9 W | -0.4 +-1.7 | no gain from native (FIFA got +7.7) |
+      | `fw`: native host, fence hook off vs `ts3_fence_wait_sleep_us=250` | 53.6 @ 13.8 W / 53.4 @ 13.9 W | 50.8 @ 9.9 W / 50.8 @ 11.3 W | -2.7 +-0.1 | APU 13.9 -> 10-11 W |
+      | `opt`: native host vs + FIFA's GPU/input/audio options | 51.8 @ 13.6 W / 58.0 @ 14.4 W | 53.5 @ 14.2 W / 51.4 @ 13.5 W | -2.5 +-5.9 | scene noise; copies -1.2 ms |
       - **0 pipelines built in play on the host path, cold**, Proton (`nat_a1`, 129 prepared) and native after the
         fix below (`fw_a1`, `fw_b1`): 0 first-use builds >= 5 ms, 0 held frames, in this scene.
       - **Native Linux read no prepared pipelines at first** (`nat_b1`: "133 corrupted", 187 builds in play): the
