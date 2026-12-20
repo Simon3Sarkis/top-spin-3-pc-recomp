@@ -1296,6 +1296,19 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       they cover is in the vertex data, not in registers. Next: read the clear rectangle's 3 vertices (its vertex
       fetch constant, from shared memory) at `Update`, or match D3D's clear shader pair (vs / ps hashes) and
       read its position constants. Not done; the switch stays off and does nothing in this state.
+    - Done (01:16-01:22, build `skipxfer3`): the SDK's DrawExtentEstimator gained
+      `EstimateRectangleListBounds` (runs the clear's 3 vertices through the CPU shader interpreter, as the SDK
+      already does for draw heights), and the switch checks those bounds plus the scissor. PC, match_quick, host +
+      unorm24_off: **~22,500 copies skipped** in `skon3`. Clears it refuses (`skdbg3` log) cover only part of the
+      copied range (e.g. x 960..1024 of 0..1040, or 0..480 of 0..520): rightly kept.
+    - Pictures (16 snaps, menus to match): switch off vs off (`skoff1` vs `rtlog3`) = 0 px differ on all 10 menu
+      snaps; on vs off 0-12,441 px >24, and **on vs on (`skdbg3` vs `skon3`) differs as much, in the same places**
+      (spinning globe, sliding venue panels, curtain, selector): a timing shift, not a drawing change (that
+      would repeat in every run). Match snaps differ ~100k-700k px between any two runs (rally play varies).
+      Side-by-side of 068_court: `work/skip_068_court_cmp.png` - nothing wrong to see.
+    - PC GPU (avg of the last 20 profile lines, us/frame): RtTransfer 245 -> 187, PassEntry 48 -> 34, Main 2770 ->
+      2108. The PC GPU is fast; the test that matters is the Deck (RtTransfer 6.3 ms there): next, A/B on the
+      native build when the Deck is free, then the venue tours' pictures against FSI.
 
 ## Test loop
 
