@@ -1372,6 +1372,60 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     - Added for stack sampling: `TS3_ALLOW_PTRACE=1` (Linux, off unless set) and `tools/deck/stacksample.sh`
       (from Forza 3). Not used yet: the trace already shows the CPU is not the limit.
 
+48. **Where the Deck's "match 51-55 FPS" comes from: the game's own 30 FPS close-ups (2026-12-20 03:00-04:45,
+    DeepSeek session).** Native build, host render targets, Deck OLED 1280x800 stock power, all runs on the 4090 PC
+    only where named.
+    - **The slow seconds are not gameplay.** New script `tests/input/deck_match_q.txt` = `deck_match.txt` with a
+      snap every 0.5 s after the match starts; run `snapmap1` (native, host, `--log_hitch_ms=26`): the 33.3 ms
+      stretches (04:31:54.2-58.1, 04:32:08.8-13.1) are snaps 013-020: the player close-up with the crowd behind and
+      `[W] TO REPLAY`, then the players walking back. The 60 FPS stretches (009-012, 021-024, ...) are the baseline
+      gameplay view. That is NOTES 12's finding (the game waits two vblanks on purpose in close-ups), now matched
+      to picture.
+    - **Proof it is the game's pacing, not our cost:** `diagskipall` (answer `--debug_skip_draws_ps='*'`, all draws
+      skipped, `debug_log_frame_timing=100000`): the same two 30 FPS clusters, with GPU work **1.5 ms of each
+      33.3 ms** and `wait_reg_mem` 26.4 ms a frame (`thread_cpu` 6.7 ms, `no_commands` 0.03 ms): the command stream
+      waits two vblanks. So no amount of GPU or draw work changes those seconds; they are 30 FPS on the console's
+      design too (owner/console footage check still open, NOTES 12).
+    - **Gameplay frames (60 FPS windows, `framet2`, build = main 49d7460 + only debug cvars):** interval median
+      16.66 ms, GPU span 16.65 ms, **GPU busy median 12.40 ms (p90 12.88)**, 12-13 submissions, CP thread CPU
+      13.40 ms, `wait_reg_mem` 3.20 ms, submit 1.96 ms, draws ~1,190, copies 10, texture loads 15.5, 512-656 KB
+      uploaded; worst frame 17.6 ms, 0 frames > 33 ms in every 60 FPS window. GPU idle 4.2 ms a frame: gameplay is
+      locked 60 with headroom. The 30 FPS close-up frames: GPU busy median 18.2 ms (so they render 1.5x the
+      gameplay work: extra passes/resolves for the close-up), CP thread CPU 14.9 ms, `wait_reg_mem` 18.0 ms.
+    - **`bench_ab.sh`'s match FPS mixes both** (63-68% of 2 s windows at 60): it under-reports gameplay. Use the
+      per-window `[frame stats]` (or a gameplay-only metric) for this game from now on; the 51-55 FPS "match"
+      figure in NOTES 44/46/47 and DEEPSEEK-HANDOFF is not a gameplay frame rate.
+    - **GPU cost of a gameplay frame** (`skip` diagnostics, same instrumentation): skipping all draws drops busy
+      from 12.4 to 1.1 ms (copies/resolves floor 1.1 ms); skipping the crowd shaders F198F54E/AE10BB67 (368 draws,
+      the spectators vanish from the stand) leaves busy at 12.16 vs 12.46 ms; skipping vs 5D7BF2E0/ps FFB149AF +
+      vs 941874E6/ps D9CA66FA (144 draws, no visible change in snap 094_m02) was +0.1 FPS and GPU clock +86 MHz
+      (type0 A/B below). The costliest-pair ranking from NOTES 47 is unreliable: in per-draw traces ~28 draws in
+      the 8104-8147 us band all get the same end timestamp (8845-8856 us), so their summed durations are an
+      artefact.
+    - **Forza 3's `gpu_batch_type0_writes`** cherry-picked onto `topspin3` (`bf850c67`; cvar block conflict kept
+      `frame_interpolation`'s cvars, `debug_log_shader_loads` not taken). Deck A/B `type0` (native, host, 2 pairs,
+      cache-sk): A 51.8 fps @13.9 W (GPU 948 MHz) / 55.3 @13.9 (837); B on 53.4 @14.0 (842) / 51.9 @14.4 (956):
+      B-A -0.90 +-3.54 FPS (scene noise). Not a win for Top Spin 3; off.
+    - **Texture reloads that are byte-identical** (new SDK debug cvars in this session, all default off):
+      `debug_log_frame_timing` now also logs `[frame buckets]` per frame; `debug_log_texture_loads` logs each load
+      with hashes of the guest bytes; `debug_log_texture_invalidations` logs watch invalidations (CPU or GPU);
+      frame summaries list up to 24 resolves. Findings: every other rendered frame the game's CPU invalidates
+      ~13 (gameplay) to ~28 (close-up) compressed DXT1/CTX1/DXT4_5 textures and the SDK reloads them, but their
+      byte content is identical on every load (65 textures in a match, 1 distinct hash each; render targets show
+      constant guest-RAM hashes because the GPU writes the Vulkan buffer, so they are excluded by the feature).
+      New SDK switch `texture_skip_unchanged_reloads` (default off): keeps a snapshot of the last upload for
+      textures loaded more than once, never for GPU-written parts; on an outdated part whose guest bytes memcmp
+      equal it re-arms the watch and skips the reload. Deck `skipc1` (on) vs `framet2` (off): fast-frame loads
+      15.5 -> 9.0 (only the render-target loads remain), close-up loads 30.5 -> 15.1, GPU busy fast 12.50 -> 12.05
+      ms, close-up 18.13 -> 17.73 ms, CP thread CPU 13.40 -> 13.20 ms, submit 1.96 -> 1.85 ms; FPS unchanged
+      (gameplay 60 either way, close-ups 30 by design). Not needed for Top Spin 3; stays off (may help other
+      ports; needs a picture check there before use). PC A/B `skippc_a`/`skippc_b` (host + unorm24_off,
+      match_quick): 200 skips logged in 97 s, no errors; menu snaps differ only by animation timing as usual.
+    - **Stack sample** `ss1` (`TS3_ALLOW_PTRACE=1`, 80 samples in a match): Main XThread mostly in D3D's
+      BlockOnFence spin `sub_821A2500` (callers `sub_8219BCB8`/`sub_821A3860`/`sub_822225E8`, sometimes
+      `sub_82372C90`), GPU Commands thread busiest in `ExecutePacketType3_WAIT_REG_MEM`, `UpdateBindings`/
+      `IssueDraw` and `WriteRegister` (type 0). No new CPU hot spot beyond what NOTES 40/47 already name.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).

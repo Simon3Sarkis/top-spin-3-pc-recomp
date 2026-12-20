@@ -1,3 +1,22 @@
+## DeepSeek session (2026-12-20 03:00-04:45): gameplay is already locked 60 on the Deck; the 30 FPS windows are
+the game's own close-ups
+
+- **Result:** native Deck gameplay frames hold 60 FPS (16.66 ms, worst 17.6 ms, 0 frames >33 ms) with GPU busy
+  12.4 ms of 16.65 ms and CP thread CPU 13.4 ms; ~13.5-14.5 W. The "match 51-55 FPS" in the handoff and NOTES
+  44/46/47 is `bench_ab.sh` averaging the game's own 30 FPS close-ups/replays between points (NOTES 12), proved
+  by snapshot mapping (`tests/input/deck_match_q.txt`, run `snapmap1`) and by skipping all draws
+  (`diagskipall`: still 30 FPS windows at 1.5 ms GPU work). See NOTES 48. The console comparison for those
+  close-ups (NOTES 12) is still the owner's call; nothing to fix in the port for them.
+- **Open items 1-3 answered:** the per-draw "costliest draws" ranking was a timestamp artefact (NOTES 48);
+  `gpu_batch_type0_writes` (cherry-picked, `bf850c67`) is no gain for Top Spin 3 (Deck A/B -0.9 +-3.5 FPS),
+  stays off; `texture_skip_unchanged_reloads` (new, default off) skips 6.5-15 byte-identical texture reloads a
+  frame with a small GPU/CPU saving and no FPS change; not needed here.
+- **Still open:** an optional gameplay-only Deck metric in `bench_ab.sh`/`frame_stats.py` (e.g. count only 2 s
+  windows of the baseline gameplay camera, or a "60 FPS gameplay share" that excludes the game's 30 FPS
+  cameras); lowering watts further (CP thread ~13.4 ms at 3.3 GHz: the remaining lever is command-thread work,
+  same as Forza 3's fixes); copy-skip picture check on every venue; fence hook stays off; Linux release needs the
+  owner's OK. SDK debug cvars added for profiling (NOTES 48).
+
 ## Handoff (DeepSeek, 2026-12-20)
 
 Written 02:35 by Claude at the owner's 98% pause. Read `F:\Xbox 360 Recomps\DEEPSEEK-HANDOFF.md` first, then this

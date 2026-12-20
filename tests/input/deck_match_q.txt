@@ -1,0 +1,108 @@
+﻿# Steam Deck: cold boot to a match and 60 s of play (cold_match.txt with phases for frame_stats.py and a
+# wait for the main menu instead of fixed START presses: the Deck loads slower). Marker: the main menu's red
+# footer bar at (40,660) of the 1280x720 game frame, 16:9 (final169/036_menu: 127,4,4; the title there is
+# 187,89,58, the white intro screens 255). Not the white focus bar: the white intro matched it (deckcold1).
+0 log phase: boot
+5000 pressuntil START 3000 40 660 127 4 4 30 180000
++1000 log phase: menus
++0 snap 036_menu
++100 press A 150
++3900 snap 040_mode
++100 press A 150
++3900 snap 044_assign
++100 press A 150
++3900 snap 048_positions
++100 press A 150
++3900 snap 052_player1
++100 press A 150
++3900 snap 056_player1b
++100 press A 150
++3900 snap 060_player2
++100 press A 150
++3900 snap 064_player2b
++100 press A 150
++3900 snap 068_court
++100 press A 150
++3900 snap 072_after_court
++100 press A 150
++3900 snap 076_x1
++100 press A 150
++3900 snap 080_x2
++100 press A 150
++3900 snap 084_m00
++100 press A 150
++4900 snap 089_m01
++100 press A 150
++4900 snap 094_m02
++3000 snap 097_m02b
++3000 log phase: match
++0 press A 150
++0 press A 150
++500 snap 001
++500 snap 002
++500 snap 003
++500 snap 004
++500 snap 005
++500 snap 006
++500 snap 007
++500 snap 008
++500 snap 009
++500 snap 010
++0 press A 150
++500 snap 011
++500 snap 012
++500 snap 013
++500 snap 014
++500 snap 015
++500 snap 016
++500 snap 017
++500 snap 018
++500 snap 019
++500 snap 020
++0 press A 150
++500 snap 021
++500 snap 022
++500 snap 023
++500 snap 024
++500 snap 025
++500 snap 026
++500 snap 027
++500 snap 028
++500 snap 029
++500 snap 030
++0 press A 150
++500 snap 031
++500 snap 032
++500 snap 033
++500 snap 034
++500 snap 035
++500 snap 036
++500 snap 037
++500 snap 038
++500 snap 039
++500 snap 040
++0 press A 150
++500 snap 041
++500 snap 042
++500 snap 043
++500 snap 044
++500 snap 045
++500 snap 046
++500 snap 047
++500 snap 048
++500 snap 049
++500 snap 050
++0 press A 150
++500 snap 051
++500 snap 052
++500 snap 053
++500 snap 054
++500 snap 055
++500 snap 056
++500 snap 057
++500 snap 058
++500 snap 059
++500 snap 060
++0 press A 150
++100 log phase: end
++400 quit
