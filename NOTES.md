@@ -1219,9 +1219,12 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
 
 43. **Host path: why it copies (2026-12-20 00:13, run `rtlog1`, build `rtlog`, match_quick, host +
     `vulkan_depth_unorm24_off`, new SDK debug switch `log_rt_transfers=4000`).**
-    - Host-path recipe now 1,083 pipelines (`src/topspin3_shader_prep_host.inc`) from the 16 PC tours `hv1`-`hv10`,
+    - Host-path recipe now 1,084 pipelines (`src/topspin3_shader_prep_host.inc`) from the 16 PC tours `hv1`-`hv10`,
       `hm1`-`hm6` (`work/rec_host.sh`; every tour reached its quit) and the Deck run `rthost` B. Built in play
-      by those tours against the old 130: 89-175 per venue tour, 1-53 per mode tour. Cold check still to do.
+      by those tours against the old 130: 89-175 per venue tour, 1-53 per mode tour. Cold check (00:28-00:40, build
+      `host1083` = 1,039 stored, PC, host + unorm24_off, new empty caches): `hc1` venue tour 1 **2 builds in play
+      (162 before), 1 held frame** (one pipeline no tour had met: vs 05DF68A25454EE56 ps 008C10E540EEA3D4);
+      `hc2` career **0 builds, 0 held** (27 before). Both added to the recipe.
     - The ~25 transfers a frame are one cycle: the game reuses EDRAM from tile 0 for its passes at different
       MSAA and pitch, colour k_8_8_8_8 at 0t and D24S8 behind it (720t / 768t / 832t / 64t):
       `0t <16t> 2x -> 1x` (720 tiles), `64t <4t> 1x <-> 4x` depth (a small pass), `0t <16t> 1x -> 0t <13t> 1x`,
