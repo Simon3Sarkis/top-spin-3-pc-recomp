@@ -14,11 +14,13 @@ vsync = true
 # (FIFA Street 3: even frame pacing 99.8-100% vs 33-90%). To re-measure on this game.
 vblank_from_display = true
 
-# Renderer: Vulkan with the exact EDRAM path (fragment shader interlock) as the 1:1 reference;
-# FIFA Street 3 needed it for shadows drawn with stencil in the main pass. Host render targets
-# are faster and get compared against this once the game runs.
+# Renderer: Vulkan. Host render targets are the default (the Steam Deck's path too): measured
+# 2026-12-20 on the RTX 4090 (NOTES 51): GPU busy 34% -> 21% at 60 FPS, 70% -> 39% with 120
+# (smoothed), 184 W -> 166 W at the 4K internal render; picture check vs FSI (ts3par_fsi/host):
+# menus, court, HUD identical, only animation timing differs. The exact EDRAM path (fragment
+# shader interlock, the 1:1 reference) stays available: render_target_path_vulkan = 'fsi'.
 gpu_backend = 'vulkan'
-render_target_path_vulkan = 'fsi'
+render_target_path_vulkan = 'host'
 
 # Video mode the game reads (VdQueryVideoMode): 720p, as a 360 set to 720p output.
 resolution = '720p'

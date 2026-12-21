@@ -1,3 +1,16 @@
+## Update 2026-12-20 21:15: PC performance: host path default, 120 smoothed draws twice (NOTES 51)
+
+- **Host render-target path is the PC default now** (`config/topspin3.runtime.toml`): GPU busy 34% -> 21% at
+  60 FPS, 70% -> 39% at 120 smoothed, 4K internal 184 -> 166 W; picture check vs FSI (`ts3par_fsi`/`ts3par_host`):
+  UI/static art identical, diffs are animation timing only.
+- **120 (smoothed) captures the exact frame instead of replaying it** (SDK `frame_interpolation_capture_exact`,
+  default ON; presenter held output slot + `PresentDelayThread`): one replay per guest frame instead of two.
+  Defaults validation (`ts3fin120b`): 60.0 FPS, 32% GPU busy, **94.0 W** GPU board power (was 139 W FSI / 127 W
+  host), CPU 1.07 cores / 51.9 W package, presents 8.33 ms avg, jitter 0.08-0.17 ms. Default 60 FPS
+  (`ts3fin60b`): 87.1 W, 21% busy, 1.00 cores. 0 errors.
+- Left (larger job): draw-count / command-processor work (draw merging or caching, worker thread) for low-end
+  CPUs; the 4K present blit.
+
 ## Update 2026-12-20 19:45: 120 (smoothed) fixed on the PC; gameplay-only Deck metric added (NOTES 50)
 
 - **PC 120 (smoothed)** now holds **60.0 FPS** guest in play and presents **120.0/s evenly** (present-paint

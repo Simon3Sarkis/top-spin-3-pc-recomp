@@ -1514,6 +1514,48 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     - Note: `frame_interpolation` itself is still off by default (60 console default); the Deck's 60 Hz gate
       relies on `DisplayRefreshHz()`, which is 0 on Linux (no DWM) - the option is a PC option.
 
+51. **PC performance: host render-target path by default, and 120 (smoothed) draws a frame twice instead of
+    three times (2026-12-20 20:30-21:15; SDK `topspin3` `1d442e0c`, main commit "Top Spin 3: performance -
+    host render targets by default, 120 smoothed captures the exact frame").**
+    - Setup: RTX 4090 + Ryzen 9 9950X3D, 27" Dell U2725QE at 3840x2160@120 Hz, game borderless 4K output,
+      720p internal unless noted, sampled in a match point (`work/match_120_dwell.txt`); idle desktop
+      4K/120 Hz: 41 W GPU, 36 W CPU package. Tools: `work/meas_sampler.ps1` (nvidia-smi power/util, process
+      CPU time, RAPL package power), `work/meas_analyze.py`, logs `work/meas/*.csv`.
+    - **Where it started** (gameplay, 60 FPS unless noted): FSI path 34% GPU busy / 89 W / 0.93 cores /
+      48.6 W package; host path 21% / 87 W / 0.94 / 48.6; FSI + 120 smoothed 70% / 139 W / 1.22 / 53.0;
+      host + 120 smoothed 39% / 127 W / 1.22 / 53.0; FSI 4K internal (3x) 69% / 184 W / 0.95 / 48.5; host 4K
+      internal 56% / 166 W / 1.06 / 48.9.
+    - **Host path is now the PC default** (`config/topspin3.runtime.toml`: `render_target_path_vulkan = 'host'`;
+      `'fsi'` stays as the 1:1 reference option): GPU busy -40% at 60 FPS, -45% at 120 smoothed, 120 smoothed
+      139 -> 127 W, 4K internal 184 -> 166 W; +0.1 GB VRAM at 720p. Picture check `ts3par_fsi` vs
+      `ts3par_host` (`match_120_dwell`, 13 snaps: main menu, setup, venue selection, close-ups): all UI text,
+      panels and static art pixel-identical, diffs are animation phases only (clouds, players, camera); the
+      shadow check on the PC host path was NOTES 39 (`shhost*`). Host is the Deck's path as well.
+    - **120 (smoothed): the exact frame is captured instead of replayed** (SDK `frame_interpolation_capture_exact`,
+      default ON). The guest's own draws leave the exact frame in the render targets and frontbuffer; at the
+      swap, before the in-between replay, the frame is captured into the presenter's held output (4th guest
+      output slot `kGuestOutputHeldIndex`, `RefreshGuestOutput(..., hold_output = true)`,
+      `ScheduleHeldGuestOutput(due)`), then only the in-between frame is replayed and presented, and
+      `PresentDelayThread` paints the captured exact frame half a guest frame after it. On Windows borderless
+      the composited FIFO path paints from the UI thread (implicit vsync), so `ConsumeGuestOutput` takes the
+      held output on the UI-thread paint the delay thread requests (it paints an unpainted mailbox output
+      first if there is one). The render targets stay as the in-between replay left them (the exact replay
+      used to redraw the frame over that state): `match_quick_plain` snaps 089/094/097 and the dwell run's
+      court, close-up and HUD look clean (no ghosting, shadows and HUD right). `frame_interpolation_capture_exact=false`
+      restores the two-replay flow.
+    - **A/B, host + 120 smoothed, same script:** two replays 39% GPU busy / 127.1 W / 1.22 cores / 53.0 W
+      package / swap 5.5 ms / present jitter 0.72 ms; capture-exact 32% / 96.2 W / 1.15 cores / 52.1 W /
+      swap 3.1 ms / present jitter 0.19 ms, 60.0 FPS. **Defaults runs** (`ts3fin60b` = no flags; `ts3fin120b`
+      = `--frame_interpolation=true` only): 60 FPS default: host path, 60.0 FPS, 21% GPU, 87.1 W, 1.00 cores,
+      49.2 W package. 120 smoothed: **60.0 FPS, 32% GPU busy, 94.0 W GPU board power (41 W idle -> +53 W),
+      1.07 cores (3.3%), 51.9 W CPU package, 2.77 GB VRAM; presents 8.33 ms avg, sd 0.16-0.40, jitter
+      0.08-0.17 ms, 582-596 of 600 in 7.5-9 ms, 0 at 15+ ms**; 0 errors. The 4K 120 smoothed option is now
+      within ~7 W of the 60 FPS default's GPU power (87 W) and ~22 W below where it started (139 W FSI,
+      127 W host).
+    - Still left for lower-end hardware: ~1,200 draws per guest frame on the single command-processor thread
+      (draw merging / culling, cached replay command buffers, a worker thread: 13.4 ms/frame on the Deck's
+      CP thread), and the 4K present blit. 85-90 W is the 4090's P0 floor at 2.5-2.8 GHz for any 3D load.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).
