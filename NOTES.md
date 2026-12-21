@@ -1556,6 +1556,82 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       (draw merging / culling, cached replay command buffers, a worker thread: 13.4 ms/frame on the Deck's
       CP thread), and the 4K present blit. 85-90 W is the 4090's P0 floor at 2.5-2.8 GHz for any 3D load.
 
+52. **Owner's list 2026-12-21: menu OPTIONS flash fixed, PERFORMANCE OVERLAY on the first DISPLAY page, pause-menu
+    rows on, PC SETTINGS overlay from the pause menu, FXAA row removed; 120 smoothed rate-switch spacing; 120
+    audience and sinking-opponent checks.** Runs `ts3dec21a` (pages), `ts3dec21pages`/`ts3f_pages` (after), `ts3dec21pause2`/`ts3f_pause` (`ts3dec21ovl`), `ts3dec21draw`, `ts3winA/B/C`, `ts3f120`, `ts3play_host`/`ts3play_fsi`;
+    RTX 4090, 27" Dell 3840x2160@120 Hz, defaults unless noted. Scripts `tests/input/pc_settings_open.txt` (pages)
+    and `tests/input/pc_pause_rows.txt` (pause rows). SDK changes `c9f4e871`; all hot-path runs 0 errors.
+    - **The split second of stock OPTIONS when opening a PC SETTINGS category** (owner: "defaults to the options
+      for a second showing a split second of the options"): pressing A on a category runs the game's own OPTIONS
+      open action (`$SMainMenu.A6234`); its slide takes ~1 s and the Lua step `__Action_177` (which ran
+      `TS3PcShowPage`, filling the page) only fires at its end, so the stock OPTIONS rows (AUDIO OPTIONS, SPEED
+      UNITS, CREDITS, ...) were shown for that second (`ts3dec21a` log: A on DISPLAY at 41.0 s, `page 1` and the
+      page's values at 41.97 s). Now `kPcSettingsLua` **prefills the OPTIONS rows** with the focused category's
+      first page while the categories are shown: `TS3PcSettings` saves the stock rows (`saveOpt()`) and calls
+      `prefill(1)` after `TS3PcShowCats()`; `TS3PcCatMove` prefills on every Up/Down; `restorePrefill()` (after
+      backing out of a page, in `TS3PcLater` and the `__Action_110` wrapper) restores the stock rows, saves them
+      again and prefills the category; `TS3PcShowPage` no longer saves the rows, `TS3PcExit` restores them.
+      `ts3f_pages`: `041_open_a..g` (41.0-42.3 s, 150 ms apart) show SCREEN MODE / DISPLAY / REFRESH RATE /
+      PERFORMANCE OVERLAY from the first frame of the slide (previously stock options for ~1 s), `051_open_a..e`
+      the same for GRAPHICS; the real OPTIONS later still shows MPH/TV/YES/NORMAL (`ts3dec21pages` 058).
+    - **Performance overlay setting not found**: it was the 6th DISPLAY row and only 4 show (needed two Down
+      presses). `PcPages()` now moves `fps_counter` to the 4th row: SCREEN MODE, DISPLAY, REFRESH RATE,
+      PERFORMANCE OVERLAY (Off / Basic / Advanced), then VSYNC, PICTURE SHAPE; `hint()` appends the range to the
+      bar while rows are hidden: `PC SETTINGS - DISPLAY  (1-4 OF 6)` (`ts3f_pages` 043, 046).
+    - **Pause menu: PC SETTINGS and EXIT GAME now on by default** (`ts3_pc_pause_rows`, `ts3_pause_rows_own`,
+      `ts3_pause_rows_borrow` = true). `ts3dec21pause2` / `ts3f_pause` 001-006: under EXIT MATCH the two rows draw
+      with the borrowed never-shown arrow text objects of RESUME MATCH / EXIT MATCH (labels; no white bars: the
+      panel's four bars are four single-geometry meshes and copies don't draw, NOTES 22), their focus mark draws,
+      Up/Down reaches them, **EXIT GAME** opens the game's WARNING "Are you sure you want to exit?" box (ENTER OK /
+      BACKSPACE CANCEL; B cancels - answer 1371193412 - and the pause menu stays). The footer line moves two rows
+      down for every SInGame patch (its text node, not only with `ts3_pause_rows_panel`), so `[P] RESUME
+      [BACKSPACE] BACK` is clear of EXIT GAME. Cost of the borrow: a small blue arrow picture shows at EXIT MATCH's
+      left edge (the borrowed arrow node); the text sits on the court below the panel. **PC SETTINGS** prints
+      `ts3:settings` -> the SDK's in-game overlay (`OpenPcSettings`: LauncherDialog `in_game`, tabs DISPLAY /
+      GRAPHICS / PERFORMANCE / AUDIO / CONTROLS, RESTORE DEFAULTS / QUIT GAME / BACK TO GAME) over the paused
+      court (`ts3f_pause` present captures `present_000000`..`present_004814`, `ts3dec21ovl`); its footer says the
+      frame rate (60 / 120 smoothed) and keyboard/mouse options are in the main menu's PC SETTINGS. SDK:
+      `LauncherDialog::Options::hide_frame_rate` and `hide_anti_aliasing`, set by Top Spin 3 (the video-mode rate
+      above 60 plays this game fast; the FXAA row was removed, NOTES 23/32). On close the app rebuilds the
+      `SettingsModel` (`CreatePcSettingsModel` in `topspin3_app.h`) so the game-drawn main-menu pages see what the
+      overlay changed. Not checked: closing the overlay with a real pad/keyboard (the scripted virtual pad doesn't
+      reach SDL).
+    - **Anti-aliasing**: the FXAA row (model row `anti_aliasing`, the present pass's `swap_post_effect`) is left
+      out of the GRAPHICS page (`ts3f_pages` 052: INTERNAL RESOLUTION, TEXTURE FILTERING, UPSCALING, SHARPENING).
+      **MSAA 2x / 4x / 6x / 8x choices are not implemented**: the game itself draws its 3D passes with guest MSAA
+      (new debug log `vulkan_debug_log_msaa_samples`, run `ts3dec21draw`: in play ~2x 40k, 1x 6k, 4x 2k render
+      passes/s, ~600 of ~1,200 draws at 2x; venue/match intros 2x ~125k/s), and overriding the host sample count
+      under the guest EDRAM layouts needs the dump / ownership-transfer / resolve shaders reworked for other sample
+      counts (and Vulkan has no 6x sample count). Internal resolution remains the supersampling control.
+    - **120 (smoothed): audience check and rate-switch spacing** (owner: "flickering at 120fps ... the audience at
+      120fps is making everything flicker and weird"). New debug log `frame_interpolation_debug_draws=N` (GPU/Debug;
+      `ts3dec21draw`, 4 frames): the audience is drawn by two pixel shaders (`305916BC264FD25F`,
+      `6DADA39802251098`; 306+340 draws in a play frame, 598 in a crowd close-up, ~50-70 each in play when only the
+      far stands are in view). Their per-person 48-write draws change 11 constants (two shared transform sets,
+      smooth: e.g. 8.43257 -> 8.44606); the 336-416-write batch draws change ~250 constants (maxrel 0.03-0.28,
+      smooth transforms); 100 % matched, jumped only when a constant jumps > 50 %. Content check: `ts3winC`
+      (`frame_interpolation_exact=true`, windowed 1080p, 10-present bursts) has every in-between replay
+      **pixel-identical** to that frame's exact output (diff 0.00 on every pair); `ts3winA` (defaults, blended
+      in-betweens + capture exact) bursts: in-between and exact frames alternate in pairs, the blended crowd and
+      player frames are clean (diff heat maps show only motion outlines, no garbled sprites); the `snap` callback
+      (`CaptureGuestOutput`) takes the mailbox (in-between) output at 120, and the in-play / crowd close-up snaps
+      (`ts3dec120A2` 087-104) are clean as well. So no content fault was found in the in-between audience frames.
+      A timing fix went in for the switches between 60 FPS play and the game's 30 FPS close-ups (the crowd shots):
+      the exact present's half-frame spacing was computed from the 0.1-smoothed swap interval, so the first frames
+      at the new rate kept the old spacing and the exact present could land after the next frame's in-between one.
+      `InterpSwap` now uses the last measured swap interval (`interp_last_delta_ms_`) for
+      `round(delta / guest_ms)` in both paths. `ts3f120` (`match_120_dwell`, defaults + `presenter_paint_cadence_log`):
+      gameplay 60.0 FPS (0 > 33 ms in the last windows); play cadence windows avg 8.33-8.35 ms, sd 0.03-0.57,
+      jitter 0.04-0.37; windows mixing the 30 FPS close-ups avg 11-15 ms with 15+ counts = 16.67 ms presents there,
+      jitter 0.68-0.83 (was 0.85-1.08). Not reproduced: a flicker in the audience itself; to hear from the owner:
+      does it remain with this build, in 60 (console) mode too, with the overlay on, or at a particular venue.
+    - **Opponent sinking (owner: "the player against me is sinking at any frame rate into the ground"): not
+      reproduced.** `ts3play_host` / `ts3play_fsi` (`dec21_play.txt`, 20 snaps through a point and the between-point
+      shots at Roland Garros, 60 FPS, host path vs FSI): the far (CPU) player's full body, feet and shadow are
+      drawn on the court in every play snap; host and FSI snaps 009-020 match (mean diff 1.1-1.9, animation phase
+      only). Needs the owner's details: venue, mode (exhibition / career / doubles), when (serve, rally, replay,
+      close-up) and how deep, or a picture.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).

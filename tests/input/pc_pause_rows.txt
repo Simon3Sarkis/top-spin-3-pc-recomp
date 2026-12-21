@@ -1,0 +1,46 @@
+# Dec 21: pause menu rows (borrowed labels, footer moved), EXIT GAME's popup from the pause menu,
+# then PC SETTINGS from the pause menu.
+0 log boot
+5000 press START 150
+8000 press START 150
+11000 press START 150
+14000 press START 150
+17000 press START 150
+20000 press START 150
+23000 press START 150
+26000 press START 150
+29000 press START 150
+32000 press START 150
+36000 press A 150
+40000 press A 150
+44000 press A 150
+48000 press A 150
+52000 press A 150
+56000 press A 150
+60000 press A 150
+64000 press A 150
+68000 press A 150
+72000 press A 150
+76000 press A 150
+80000 press A 150
+84000 press A 150
+89000 press A 150
+94000 press A 150
+96500 pressuntil START 1500 760 300 161 19 6 25 60000
++800 snap 001_pause1
++700 press DOWN 120
++700 press DOWN 120
++700 press DOWN 120
++700 press DOWN 120
++1000 snap 002_pc_row
++700 press DOWN 120
++1000 snap 003_exitgame_row
++700 press A 150
++2000 snap 004_exit_popup
++700 press B 150
++1800 snap 005_after_cancel
++700 press UP 120
++1000 snap 006_pc_row_again
++700 press A 150
++2500 snap 007_pc_settings_from_pause
++3000 quit

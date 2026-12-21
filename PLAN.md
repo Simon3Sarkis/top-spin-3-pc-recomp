@@ -1,3 +1,26 @@
+## Update 2026-12-21 02:25: owner's list - menu OPTIONS flash, overlay row, pause rows, PC SETTINGS from pause, AA row removed; 120 checks (NOTES 52)
+
+- **Menu no longer flashes the stock OPTIONS rows** when a PC SETTINGS category opens: the OPTIONS rows are
+  prefilled with the focused category's first page while the categories are shown (entering, Up/Down, after
+  backing out); `ts3f_pages` 041/051 show the PC page from the first frame of the slide.
+- **PERFORMANCE OVERLAY is the 4th DISPLAY row** (was 6th, hidden below the 4-row fold); the bar shows
+  `(1-4 OF 6)` when rows are hidden.
+- **Pause menu: PC SETTINGS and EXIT GAME on by default** (borrowed label objects; no white bars; footer moved
+  down; EXIT GAME's WARNING box works, B cancels). **PC SETTINGS** from pause opens the SDK in-game overlay
+  (Display/Graphics/Performance/Audio/Controls; its Frame rate and Anti-aliasing rows hidden for this game; footer
+  points to the main menu for 60 / 120 smoothed and keyboard options); the game-drawn model is rebuilt on close.
+- **Anti-aliasing**: FXAA row removed. MSAA 2x/4x/6x/8x choices not implemented (the game's own guest MSAA - 2x
+  scene in play - is fixed by the EDRAM layouts; needs the dump/transfer/resolve shaders reworked). Internal
+  resolution stays the supersampling control.
+- **120 smoothed**: in-between frames verified pixel-identical to exact with `frame_interpolation_exact`
+  (`ts3winC`), blended in-between crowd/player frames clean (`ts3winA`), audience constants smooth
+  (`frame_interpolation_debug_draws`, `ts3dec21draw`); rate-switch spacing now uses the last swap interval
+  (`interp_last_delta_ms_`) - `ts3f120` play presents avg 8.33-8.35 ms, jitter 0.04-0.37, 60.0 FPS, 0 > 33 ms.
+  Owner's audience flicker not reproduced; ask for build retest / mode / venue.
+- **Sinking opponent not reproduced** (`ts3play_host` vs `ts3play_fsi`, 20 play snaps): feet and shadow right in
+  both; need venue/mode/when from the owner.
+- Open: owner retest of 120 flicker/audience and sinking; MSAA override if wanted (renderer work).
+
 ## Update 2026-12-20 21:15: PC performance: host path default, 120 smoothed draws twice (NOTES 51)
 
 - **Host render-target path is the PC default now** (`config/topspin3.runtime.toml`): GPU busy 34% -> 21% at

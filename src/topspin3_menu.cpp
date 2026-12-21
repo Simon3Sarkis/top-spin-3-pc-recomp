@@ -53,9 +53,10 @@ REXCVAR_DEFINE_BOOL(ts3_pc_menu_rows, true, "Top Spin 3",
                     "menu (under EXIT MATCH): the game's own buttons, text and OK / CANCEL popup. "
                     "Off = the console's rows")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
-REXCVAR_DEFINE_BOOL(ts3_pc_pause_rows, false, "Top Spin 3",
-                    "Work in progress: the same two rows in the in-match pause menu. They work (focus, "
-                    "popup, quit) but the game doesn't draw them yet (NOTES 22)")
+REXCVAR_DEFINE_BOOL(ts3_pc_pause_rows, true, "Top Spin 3",
+                    "The same two rows (PC SETTINGS, EXIT GAME) in the in-match pause menu, under EXIT "
+                    "MATCH: the game's own buttons and popup; their labels borrow the unshown arrow "
+                    "objects (they have no white bars of their own: NOTES 22). Off = the console's rows")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
 REXCVAR_DEFINE_BOOL(ts3_pc_settings_overlay, false, "Top Spin 3/Debug",
                     "Test only: PC SETTINGS opens the SDK's settings overlay instead of the pages the game "
@@ -532,13 +533,13 @@ end
         "local b = SceneData.Graph.Children[2].Children[1].Children[1].Children[8]\n"
         "if b.Name == \"Color_BackButtonText\" then b.PositioningInfo = {} end\n",
         NodePosition(0, -10 - 2 * p.step));
+    // The text under it moves too (its node, stock (-69.86, -46.69) at scale 0.4: the line's own
+    // node keeps its stock place in pborrow1, so something sets it).
+    lua += fmt::format(
+        "local bt = b.Children[1]\n"
+        "if bt.Name == \"BackButtonText\" then bt.PositioningInfo = {} end\n",
+        NodePosition(-69.86321f, -46.69073f - 2 * p.step, 0.4f));
     if (PausePanel(p)) {
-      // The text under it moves too (its node, stock (-69.86, -46.69) at scale 0.4: the line's own
-      // node keeps its stock place in pborrow1, so something sets it).
-      lua += fmt::format(
-          "local bt = b.Children[1]\n"
-          "if bt.Name == \"BackButtonText\" then bt.PositioningInfo = {} end\n",
-          NodePosition(-69.86321f, -46.69073f - 2 * p.step, 0.4f));
       lua += fmt::format(R"LUA(
 local g1 = SceneData.Graph.Children[2].Children[1].Children[1]
 local g2 = g1.Children[1].Children[1]
@@ -868,6 +869,10 @@ if not TS3PcReady then
   local function hint()
     local data = TS3Pc.page.rows[TS3Pc.top + TS3Pc.f]
     local text = "PC SETTINGS - " .. TS3Pc.page.title
+    local n = table.getn(TS3Pc.page.rows)
+    if n > TS3Pc.nvis then
+      text = text .. "  (" .. (TS3Pc.top + 1) .. "-" .. (TS3Pc.top + TS3Pc.nvis) .. " OF " .. n .. ")"
+    end
     if data and data.restart then text = text .. "  (APPLIES AT THE NEXT START)" end
     sceneName(text)
   end
@@ -895,15 +900,56 @@ if not TS3PcReady then
     end
     TS3Pc.filling = false
   end
+  -- The OPTIONS rows for category k's first page, filled while the categories are shown: opening a
+  -- category runs the game's OPTIONS open action, whose slide shows the rows for ~1 s before
+  -- __Action_177 runs (the stock OPTIONS rows, a flash of the real options). With the rows already
+  -- holding the page, the slide shows the PC page from its first frame. The stock rows' state was
+  -- saved on entering PC SETTINGS (saveOpt).
+  local function prefill(k)
+    local page = TS3PcData and TS3PcData[k]
+    if not page then return end
+    local cc = ctl()
+    local n = table.getn(page.rows)
+    local nvis = n
+    if nvis > 4 then nvis = 4 end
+    for _, r in ipairs(OTHER) do cc["|ButtonOption" .. r].visibility = false end
+    TS3Pc.filling = true
+    for slot = 1, 4 do
+      local row = "|ButtonOption" .. SLOTS[slot]
+      if slot <= nvis then
+        local data = page.rows[slot]
+        cc[row].visibility = true
+        cc[row .. "|ValueLeft"].textCRC = TEXT
+        SetTextValue(row .. "|ValueLeft", data.label)
+        local vl = cc[row .. "|ValueList"]
+        print("ts3:pcv " .. hex(vl) .. " " .. data.choices[data.index + 1])
+        setItems(vl, data, slot)
+      else
+        cc[row].visibility = false
+      end
+    end
+    TS3Pc.filling = false
+  end
+  -- The stock OPTIONS rows back, then the focused category's page prefilled again (while the
+  -- categories are shown; not while a page is open).
+  local function restorePrefill()
+    restoreOpt()
+    if TS3Pc.on and not TS3Pc.page then
+      saveOpt()
+      if TS3PcData and TS3PcData[TS3Pc.cat] then prefill(TS3Pc.cat) end
+    end
+  end
   function TS3PcSettings()
     if currentScene ~= Scenes.SMainMenu then print("ts3:settings") return end
     TS3PcData = nil
     print("ts3:pc load")
     if TS3PcData == nil or table.getn(TS3PcData) == 0 then return end
     saveMain()
+    saveOpt()
     TS3Pc.on = true
     TS3Pc.cat = 1
     TS3PcShowCats()
+    if TS3PcData and TS3PcData[1] then prefill(1) end
   end
   function TS3PcShowCats()
     local cc = ctl()
@@ -940,6 +986,7 @@ if not TS3PcReady then
     -- On the way back from a page the focus goes on the category once the slide is over.
     if TS3Pc.backing then return end
     SetActiveControl(catRow(k) .. "|Interaction", GetMasterPad())
+    if TS3PcOptSaved then prefill(k) end
   end
   function TS3PcExit()
     print("ts3:pc hold 0")
@@ -952,7 +999,6 @@ if not TS3PcReady then
   function TS3PcShowPage()
     TS3Pc.backing = false
     TS3Pc.gen = (TS3Pc.gen or 0) + 1
-    saveOpt()
     local cc = ctl()
     local page = TS3PcData[TS3Pc.cat]
     TS3Pc.page = page
@@ -1023,7 +1069,7 @@ if not TS3PcReady then
         return
       end
       TS3Pc.backing = false
-      TS3PcHooks.restoreOpt()
+      restorePrefill()
       if not TS3Pc.on then return end
       TS3PcHooks.sceneName("PC SETTINGS")
       SetActiveControl(TS3PcHooks.catRow(TS3Pc.cat) .. "|Interaction", GetMasterPad())
@@ -1180,7 +1226,8 @@ if not TS3PcReady then
     end
     print("ts3:pc later 300")
   end
-  TS3PcHooks = {restoreOpt = restoreOpt, sceneName = sceneName, catRow = catRow}
+  TS3PcHooks = {restoreOpt = restoreOpt, restorePrefill = restorePrefill, sceneName = sceneName,
+                catRow = catRow}
 end
 local s = Scenes.SMainMenu
 if TS3PcWrapped ~= s then
@@ -1208,7 +1255,7 @@ if TS3PcWrapped ~= s then
   local back = s.__Action_110
   s.__Action_110 = function(self, a, b)
     local r = back(self, a, b)
-    TS3PcHooks.restoreOpt()
+    TS3PcHooks.restorePrefill()
     return r
   end
 end
@@ -1653,19 +1700,18 @@ int MainMenuButtonKey(int made) {
 // objects (shared with RESUME and the next row) to see whether a row with objects draws at all.
 REXCVAR_DEFINE_BOOL(ts3_pause_rows_share, false, "Top Spin 3/Debug",
                     "Research: the pause menu's new rows use stock copies 0 / 1's baked text");
-REXCVAR_DEFINE_BOOL(ts3_pause_rows_borrow, false, "Top Spin 3/Debug",
-                    "Research (with ts3_pause_rows_own): the new rows' labels get the pack objects of the "
-                    "arrows RESUME MATCH / EXIT MATCH never show, their focus mark and bar EXIT MATCH's, "
-                    "and no value text (NOTES 22)");
+REXCVAR_DEFINE_BOOL(ts3_pause_rows_borrow, true, "Top Spin 3",
+                    "The pause menu's new rows' labels use the pack objects of the arrows RESUME MATCH / "
+                    "EXIT MATCH never show, their focus mark EXIT MATCH's, and no value text (NOTES 22)");
 REXCVAR_DEFINE_BOOL(ts3_pause_rows_table, false, "Top Spin 3/Debug",
                     "Research (with ts3_pause_rows_own): the copies are added to the pack's entry table (a "
                     "longer table in heap memory), to see whether the draw walks that table (NOTES 22)");
 REXCVAR_DEFINE_BOOL(ts3_pause_rows_swap, false, "Top Spin 3/Debug",
                     "Research (with ts3_pause_rows_own): the stock rows get the copies and the new rows the "
                     "pack's own objects, to see whether a pack object's address is what draws");
-REXCVAR_DEFINE_BOOL(ts3_pause_rows_own, false, "Top Spin 3/Debug",
-                    "Research: the pause menu's new rows get copies of stock copies 0 / 1's baked text "
-                    "objects (their own, made in guest memory)");
+REXCVAR_DEFINE_BOOL(ts3_pause_rows_own, true, "Top Spin 3",
+                    "The pause menu's new rows' baked objects come from the pack hook below (borrowed "
+                    "with ts3_pause_rows_borrow; off = copies of their own, which draw nothing)");
 
 REX_HOOK_RAW(sub_82814E10) {
   const uint32_t inner = ctx.r3.u32, out = ctx.r6.u32;

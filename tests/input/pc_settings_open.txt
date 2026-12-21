@@ -1,0 +1,47 @@
+# Dec 21: PC SETTINGS pages check: category open shows the PC page from the first frame (no stock
+# OPTIONS flash), DISPLAY's first four rows include PERFORMANCE OVERLAY, category move prefills.
+0 log boot
+5000 press START 150
+8000 press START 150
+11000 press START 150
+14000 press START 150
+17000 press START 150
+20000 press START 150
+23000 press START 150
+26000 press START 150
+29000 press START 150
+32000 press START 150
+36000 snap 036_menu
+36300 press UP 120
+37000 press UP 120
+37600 snap 037_pc_row
+38100 press A 150
+40500 snap 040_cats
+40800 press A 150
+41000 snap 041_open_a
+41150 snap 041_open_b
+41300 snap 041_open_c
+41500 snap 041_open_d
+41750 snap 041_open_e
+42000 snap 041_open_f
+42300 snap 041_open_g
+43500 snap 043_display
+44000 press DOWN 120
+44600 press DOWN 120
+45200 press DOWN 120
+45800 snap 046_overlay_visible
+46400 press B 150
+49000 snap 049_cats
+49500 press DOWN 120
+50900 press A 150
+51100 snap 051_open_a
+51300 snap 051_open_b
+51500 snap 051_open_c
+51800 snap 051_open_d
+52100 snap 051_open_e
+52600 snap 052_graphics
+53100 press B 150
+55600 snap 055_cats
+56100 press B 150
+58600 snap 058_main
+59000 quit

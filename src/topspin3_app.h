@@ -91,16 +91,26 @@ class TopSpin3App : public rex::ReXApp {
     options.settings_path = ts3::UserSettingsPath();
     options.defaults_path = rex::filesystem::GetExecutableFolder() / "topspin3.toml";
     options.in_game = true;
-    options.in_game_note = "B: back to the main menu";
+    options.in_game_note =
+        "B: back to the game. Frame rate (60 / 120 smoothed) and the keyboard and mouse options are in "
+        "the main menu's PC SETTINGS.";
+    // Top Spin 3 has its own rows for these (main menu PC SETTINGS): the video mode's rate above 60
+    // plays the game fast, and the FXAA row was removed.
+    options.hide_frame_rate = true;
+    options.hide_anti_aliasing = true;
     auto close = [this](const std::filesystem::path&) {
       app_context().CallInUIThreadDeferred([this]() {
         settings_.reset();
+        ts3::SetPcSettingsModel(nullptr, {}, {});
+        pc_model_.reset();
+        CreatePcSettingsModel();
         SetGuestInputBlocked(false);
       });
     };
     auto quit = [this]() {
       app_context().CallInUIThreadDeferred([this]() {
         settings_.reset();
+        ts3::SetPcSettingsModel(nullptr, {}, {});
         CloseGameWindow();
       });
     };
@@ -117,39 +127,49 @@ class TopSpin3App : public rex::ReXApp {
     }
   }
 
+  // The settings model behind PC SETTINGS (the game-drawn pages and the in-game overlay from the
+  // pause menu share the same settings file): created before launch and rebuilt after the overlay
+  // closes, so the game's pages show what the overlay changed.
+  void CreatePcSettingsModel() {
+    if (!window()) {
+      return;
+    }
+    rex::ui::SettingsModel::Config config;
+    config.settings_path = ts3::UserSettingsPath();
+    config.defaults_path = rex::filesystem::GetExecutableFolder() / "topspin3.toml";
+    config.in_game = true;
+    // A new render scale applies at once: the GPU's host state is rebuilt with it (SDK
+    // RequestContextReset; the game's own 720p / 1080p mode still waits for the next start).
+    config.reset_gpu_context = [this]() {
+      return runtime() && runtime()->graphics_system() &&
+             runtime()->graphics_system()->RequestContextReset();
+    };
+    // A new picture shape applies at once too: the wide-picture settings, then (when the X render
+    // scale changes) the GPU state rebuilt as for the render scale.
+    config.apply_aspect_ratio = [this]() {
+      const std::string factor = rex::cvar::GetFlagByName("draw_resolution_scale_x_factor");
+      ts3::ApplyWideScreenSettings();
+      if (rex::cvar::GetFlagByName("draw_resolution_scale_x_factor") != factor && runtime() &&
+          runtime()->graphics_system()) {
+        runtime()->graphics_system()->RequestContextReset();
+      }
+    };
+    config.aspect_values = {"16:9", "auto", "16:10", "21:9", "32:9"};
+    config.aspect_label = "Picture shape";
+    config.aspect_help = ts3::kPictureShapeHelp;
+    pc_model_ = std::make_unique<rex::ui::SettingsModel>(window(), std::move(config));
+    ts3::SetPcSettingsModel(
+        pc_model_.get(),
+        [this](std::function<void()> task) { app_context().CallInUIThreadDeferred(std::move(task)); },
+        ts3::UserSettingsPath());
+  }
+
   void OnPreLaunchModule() override {
     ts3::ApplyRecompLauncherPad();
     // PC SETTINGS, drawn by the game (topspin3_menu.cpp): the setup window's settings, used on the UI
     // thread (this one).
-    if (window() && !pc_model_) {
-      rex::ui::SettingsModel::Config config;
-      config.settings_path = ts3::UserSettingsPath();
-      config.defaults_path = rex::filesystem::GetExecutableFolder() / "topspin3.toml";
-      config.in_game = true;
-      // A new render scale applies at once: the GPU's host state is rebuilt with it (SDK
-      // RequestContextReset; the game's own 720p / 1080p mode still waits for the next start).
-      config.reset_gpu_context = [this]() {
-        return runtime() && runtime()->graphics_system() &&
-               runtime()->graphics_system()->RequestContextReset();
-      };
-      // A new picture shape applies at once too: the wide-picture settings, then (when the X render
-      // scale changes) the GPU state rebuilt as for the render scale.
-      config.apply_aspect_ratio = [this]() {
-        const std::string factor = rex::cvar::GetFlagByName("draw_resolution_scale_x_factor");
-        ts3::ApplyWideScreenSettings();
-        if (rex::cvar::GetFlagByName("draw_resolution_scale_x_factor") != factor && runtime() &&
-            runtime()->graphics_system()) {
-          runtime()->graphics_system()->RequestContextReset();
-        }
-      };
-      config.aspect_values = {"16:9", "auto", "16:10", "21:9", "32:9"};
-      config.aspect_label = "Picture shape";
-      config.aspect_help = ts3::kPictureShapeHelp;
-      pc_model_ = std::make_unique<rex::ui::SettingsModel>(window(), std::move(config));
-      ts3::SetPcSettingsModel(
-          pc_model_.get(),
-          [this](std::function<void()> task) { app_context().CallInUIThreadDeferred(std::move(task)); },
-          ts3::UserSettingsPath());
+    if (!pc_model_) {
+      CreatePcSettingsModel();
     }
     ts3::SetMenuActions({
         [this]() { app_context().CallInUIThreadDeferred([this]() { OpenPcSettings(); }); },

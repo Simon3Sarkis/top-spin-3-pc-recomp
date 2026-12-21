@@ -171,7 +171,10 @@ std::vector<PcPage> PcPages() {
     PcPage page;
     page.title = name.title;
     for (const auto& row : rows) {
-      if (row.page != name.model || row.choices.empty() || row.key == "frame_rate") {
+      // anti_aliasing (the present pass's FXAA) is left out: the owner asked for MSAA levels instead,
+      // and the game's own MSAA (guest 2x for the 3D scene) is fixed by the guest render targets.
+      if (row.page != name.model || row.choices.empty() || row.key == "frame_rate" ||
+          row.key == "anti_aliasing") {
         continue;
       }
       PcRow r;
@@ -183,6 +186,17 @@ std::vector<PcPage> PcPages() {
       r.index = std::clamp(row.index, 0, int(r.choices.size()) - 1);
       r.restart = row.restart;
       page.rows.push_back(std::move(r));
+    }
+    if (std::string_view(name.model) == "Display") {
+      // Keep the performance overlay within the four rows shown without scrolling.
+      for (size_t i = 0; i < page.rows.size(); ++i) {
+        if (page.rows[i].key == "fps_counter" && i > 3) {
+          PcRow row = std::move(page.rows[i]);
+          page.rows.erase(page.rows.begin() + i);
+          page.rows.insert(page.rows.begin() + 3, std::move(row));
+          break;
+        }
+      }
     }
     for (const CvarRow& c : CvarRows()) {
       if (c.page && std::string_view(c.page) == name.model) {
