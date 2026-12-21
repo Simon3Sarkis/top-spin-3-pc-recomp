@@ -48,3 +48,19 @@ for path in sys.argv[1:]:
             print(f'  {"":10} CP waits per frame: wait_reg_mem {mean[0]:.2f} ms ({mean[1]:.1f}x), '
                   f'no commands {mean[2]:.2f} ms ({mean[3]:.1f}x), gpu fence {mean[4]:.2f} ms ({mean[5]:.1f}x), '
                   f'swap {mean[6]:.2f} ms, submit {mean[7]:.2f} ms ({mean[8]:.1f}x)')
+        # Gameplay-only metric: Top Spin 3 plays its own close-ups / replays at 30 FPS (2 s windows
+        # at 30.0 FPS, 33.3 ms; NOTES 12 and 48), so a phase average mixes them with the 60 FPS
+        # gameplay. Report the gameplay windows alone (not the 30 FPS cameras, not the transitions
+        # between the two), and how much of the phase is locked-60 gameplay.
+        closeups = [r for r in rows if r[0] < 34.5]
+        gameplay = [r for r in rows if r[0] >= 40.0]
+        if closeups and gameplay:
+            gfps = sum(r[0] for r in gameplay) / len(gameplay)
+            gavg = sum(r[1] for r in gameplay) / len(gameplay)
+            gworst = max(r[2] for r in gameplay)
+            gheld = sum(1 for r in gameplay if r[0] >= 59.5) / len(gameplay)
+            locked = sum(1 for r in gameplay if r[0] >= 59.5) / len(rows)
+            print(f'  {name:10} gameplay only: {gfps:5.1f} fps  avg {gavg:5.2f} ms  worst {gworst:6.1f} ms  '
+                  f'60-held {gheld:4.0%}  ({len(gameplay)} of {len(rows)} x 2 s; '
+                  f'{len(closeups)} close-up, {len(rows) - len(gameplay) - len(closeups)} transition); '
+                  f'locked-60 gameplay {locked:4.0%} of the phase')

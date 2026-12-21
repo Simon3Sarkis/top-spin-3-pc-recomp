@@ -1,3 +1,17 @@
+## Update 2026-12-20 19:45: 120 (smoothed) fixed on the PC; gameplay-only Deck metric added (NOTES 50)
+
+- **PC 120 (smoothed)** now holds **60.0 FPS** guest in play and presents **120.0/s evenly** (present-paint
+  avg 8.33 ms, sd 0.72, jitter 0.72, none >= 15 ms; was 45 FPS, jitter 5.0-5.7 ms): SDK `topspin3` `2ae6435c`,
+  `frame_interpolation_deferred_present` default ON (the presenter paints the exact frame at its due time on
+  `Presenter::PresentDelayThread`; the CP thread no longer waits; due = half a guest frame after the
+  in-between present was submitted). The 30 FPS close-ups stay 30 FPS (game's design); default 60 path checks
+  0 errors.
+- **Gameplay-only Deck metric:** `tools/frame_stats.py` prints `gameplay only: ... locked-60 gameplay %` for
+  phases with the 30 FPS close-ups; `tools/deck/bench_ab.sh` shows it per run.
+- Still open (optional, not goals): lowering watts further (CP thread ~13.4 ms on the Deck), copy-skip picture
+  check on every venue, fence hook stays off (250 us loses frames), Linux release needs the owner's OK.
+  Pause-menu rows: skipped by the owner.
+
 ## DeepSeek session (2026-12-20 03:00-04:45): gameplay is already locked 60 on the Deck; the 30 FPS windows are
 the game's own close-ups
 

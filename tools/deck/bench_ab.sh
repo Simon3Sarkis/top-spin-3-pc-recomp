@@ -27,6 +27,8 @@ def run_stats(run):
     m = re.search(phase + r'\s+([\d.]+) fps.*60-held\s+(\d+)%', out)
     if not m:
         return None
+    g = re.search(phase + r'\s+gameplay only:\s+([\d.]+) fps.*60-held\s+(\d+)%.*locked-60 gameplay\s+(\d+)%', out)
+    glm = (float(g[1]), int(g[2]), int(g[3])) if g else None
     log = open(f'work/runs/{run}.log', encoding='utf-8', errors='replace').read()
     start = re.search(r'(\d\d:\d\d:\d\d)\.\d+\].*phase: ' + phase, log)
     end = re.search(r'(\d\d:\d\d:\d\d)\.\d+\].*phase: end', log)
@@ -39,7 +41,7 @@ def run_stats(run):
     except OSError:
         pass
     avg = [sum(x[i] for x in mon) / len(mon) for i in range(3)] if mon else [0, 0, 0]
-    return float(m[1]), int(m[2]), avg
+    return float(m[1]), int(m[2]), avg, glm
 res = {'a': [], 'b': []}
 diffs = []
 for i in range(1, pairs + 1):
@@ -49,7 +51,9 @@ for i in range(1, pairs + 1):
         row[side] = s
         if s:
             res[side].append(s[0])
-            print(f'{label}_{side}{i}: {s[0]:.1f} fps, 60 held {s[1]}%, cpu {s[2][0]:.0f} MHz gpu {s[2][1]:.0f} MHz apu {s[2][2]:.1f} W')
+            extra = (f', gameplay {s[3][0]:.1f} fps / 60 held {s[3][1]}% / locked-60 {s[3][2]}%'
+                     if s[3] else '')
+            print(f'{label}_{side}{i}: {s[0]:.1f} fps, 60 held {s[1]}%, cpu {s[2][0]:.0f} MHz gpu {s[2][1]:.0f} MHz apu {s[2][2]:.1f} W{extra}')
         else:
             print(f'{label}_{side}{i}: excluded (not in a match / no stats)')
     if row['a'] and row['b']:

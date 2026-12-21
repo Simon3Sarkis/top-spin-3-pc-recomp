@@ -1466,6 +1466,54 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       9 ms, 472 in 10-16 ms: the smoothed presents are uneven in play (two presents per guest frame at 120 Hz
       plus jitter), not a locked 120. No change made.
 
+50. **PC 120 (smoothed): a locked 60 FPS guest and 120 presents a second, evenly spaced (2026-12-20 19:00-19:45,
+    PC, 3840x2160@165 Hz desktop, FSI path; SDK `2ae6435c`).**
+    - **What was wrong.** (a) The exact frame was presented half a guest frame after the guest's swap packet
+      arrived (`now`), and the in-between replay + present took 2.5-3 ms before it, so in play the two presents
+      came **6.0 / 10.7 ms** apart (the `[frame cpu]` 6.0/10.5 pattern of the 15:31 run). (b) The wait for the
+      exact present ran on the GPU command processor thread inside the swap packet, so the guest's next frame
+      waited for it: `[frame stats]` in the point gameplay showed swap 8.3-12 ms, **45 FPS** (22 ms frames)
+      with the new default flags, and because the wait was `0.5 x measured interval`, missing one vblank grew
+      the wait and locked the game at 45 FPS for good. The 15:31 "9.68 ms" mean also mixed the game's own
+      30 FPS close-ups with play. (The four default Vulkan reuse/fetch-skip flags from NOTES 49 had already
+      helped the old path 45 -> 57-58 FPS: `ts3pc120A`.)
+    - **Fix (SDK `2ae6435c`, topspin3).** New `frame_interpolation_deferred_present` (default ON; `false` = the
+      old wait on the CP thread): the CP submits the exact frame's GPU work at once and gives the presenter
+      its due time; `Presenter::PresentDelayThread` waits until due (sleep, then spin the last ~1 ms) and
+      paints it on its own thread (or asks the UI thread when UI drawers are active); the hold in
+      `ConsumeGuestOutput` stops any other paint (UI ticks) taking the exact output early. The due time is
+      half a whole guest frame (of `video_mode_refresh_rate`) after the in-between present was **submitted**,
+      so a late guest frame cannot stretch it (`frame_interpolation_even_presents`, implied). Only Vulkan
+      forwards the time (`SupportsDeferredPresent`), so D3D12 keeps the old behaviour. New debug log
+      `presenter_paint_cadence_log` (actual swapchain presents that took a new output: avg/sd/jitter/max and
+      a histogram per 600).
+    - **PC A/B (`work/match_120_dwell.txt`, to the point + 20 s of play, both slots held, `match_120_dwell`):**
+      - switch off (`ts3pc120L1`): gameplay **45.0-45.8 FPS**, swap 11.5 ms, paint jitter **5.0-5.7 ms**.
+      - defaults (`ts3pc120K1/K2`): gameplay **60.0 FPS** (avg 16.66-16.67 ms, worst 18.9-21.1 ms, K2 had 0
+        frames > 33 ms), swap 5.2-5.4 ms, CP `no commands` 6.2-6.6 ms (the guest sets the pace now);
+        `present-paint cadence` in play: **avg 8.33 ms (120.0/s), sd 0.72, jitter 0.72, max 12.3 ms**; of 600
+        presents 50-55 under 7.5 ms, 465-496 in 7.5-9, 52-78 in 9-11, 2-4 in 11-15, **0 at 15 ms or more**.
+      - The 30 FPS close-up stays 30 FPS / 33.33 ms by the game's design (presents 16.67 ms apart = 60/s); the
+        transition into it is now 57-60 FPS (was 48-38).
+      - Default path (`ts3pc120L0`, interpolation off): 60.0 in play, 30.0 in the close-ups, 0 errors.
+      - Tried and not used: the anchored wait **without** the deferred present (`ts3pc120G_B/C`: 27-33 FPS):
+        the CP still waits on the guest's critical path and a late frame rounds up to 2 guest frames' wait.
+    - Remaining wobble is +-0.4 ms frame to frame (the guest's own vblank-work jitter moves the in-between
+      present); the pair spacing itself is the due time.
+    - **The display here:** LG ULTRAGEAR+ 32" (GSM7857) at 3840x2160@165 Hz, EDID 48-165 Hz range and a
+      DisplayID VRR block; 165 Hz cannot show 120/s evenly on a fixed refresh (6.06 ms grid: 1, 1, 2
+      refreshes). A DWM vblank probe (`work/dwm_probe.ps1`, qpcVBlank cadence) stayed at 165.05 Hz with
+      `--present_variable_refresh=true` too, so VRR is not active on this desktop; the presents are computed
+      and submitted evenly, a 120/240 Hz display or active VRR shows them evenly.
+    - **Gameplay-only Deck metric (the open tooling item):** `tools/frame_stats.py` now prints, for a phase
+      that has the game's 30 FPS close-ups, `gameplay only: fps / avg / worst / held (n of N x 2 s; close-ups,
+      transitions); locked-60 gameplay % of the phase` (2 s windows < 34.5 FPS = close-ups, >= 40 = gameplay,
+      between = transitions), and `tools/deck/bench_ab.sh` shows `gameplay X fps / 60 held Y% / locked-60 Z%`
+      per run. Checked on `cput1` and `ts3final1` (match 55.7 FPS overall; gameplay only 57.5 FPS, 79% of 28
+      windows held, 2 close-ups).
+    - Note: `frame_interpolation` itself is still off by default (60 console default); the Deck's 60 Hz gate
+      relies on `DisplayRefreshHz()`, which is 0 on Linux (no DWM) - the option is a PC option.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).
