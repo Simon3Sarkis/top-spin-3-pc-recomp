@@ -21,6 +21,21 @@ vblank_from_display = true
 # shader interlock, the 1:1 reference) stays available: render_target_path_vulkan = 'fsi'.
 gpu_backend = 'vulkan'
 render_target_path_vulkan = 'host'
+# 4K / high-res Vulkan GPU weight reductions (verified on ts3perf_h4k + topspin3_145):
+# - vulkan_storage_image_texture_loads: writes 32-bit scaled resolve textures directly via storage
+#   image, eliminating the staging scratch buffer + vkCmdCopyBufferToImage (TexUpCopy = 3.81 ms/frame
+#   at 3x3 4K in play, 5.61 ms in close-ups).
+# - rt_skip_overwritten_transfers: skips full-screen clear ownership transfers (RtTransfer = 1.80 ms
+#   across 18 transfers/frame at 4K; NOTES 45/46 verified clean across menus and match).
+# - vulkan_deferred_resolve_clears: merges resolve clears into the next render pass entry.
+# - vulkan_scaled_resolve_write_barrier_overlap_only: skips barriers between non-overlapping resolves.
+# - vulkan_submit_on_primary_buffer_end = false: stops OnPrimaryBufferEnd from splitting a frame into
+#   ~31 tiny submissions that break the active 4K 2x-MSAA render pass and flush/reload VRAM 31x/frame.
+vulkan_storage_image_texture_loads = true
+rt_skip_overwritten_transfers = true
+vulkan_deferred_resolve_clears = true
+vulkan_scaled_resolve_write_barrier_overlap_only = true
+vulkan_submit_on_primary_buffer_end = false
 
 # Video mode the game reads (VdQueryVideoMode): 720p, as a 360 set to 720p output.
 resolution = '720p'

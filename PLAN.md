@@ -1,3 +1,40 @@
+## Update 2026-12-21 09:05: 120 (smoothed) cinematics in-between self-shadowing fixed (NOTES 55)
+
+- **120 smoothed cinematics flicker / "out of place" fixed**: in-between replay frames of the 30 FPS intro close-ups
+  darkened the player and smeared hair/headband shadows across the face. Cause: the skinned VS mixes the camera view
+  matrix with a precomputed shadow-lookup matrix, and both the shadow-map pass and the background quad upload their
+  light/shadow constants in 2048-constant snapshots; blending them drifted the shadow lookup against the replayed
+  shadow map. `InterpBuildTable` now blends only the leading bone matrices (slerped rotations + linear 4th column) of
+  skinned draws, depth-only draws and whole-constant-file uploads; all other constants stay at the current frame's
+  value. Non-skinned draws keep normal blending (camera pans stay interpolated).
+- **Checks**: `ts3ap_bone15`, `ts3ar_verify_a` (626 present captures each, `dec22_cine_cap10`): 0 dark in-between
+  frames (before: 24-59 dips); `ts3as_rally3x` (1,200 gameplay captures, 3x, 120 smoothed): 60.0 fps, bursts clean.
+- **Open**: owner's "players going into the ground when they hit the ball" not reproduced (3x 120 smoothed rallies
+  clean); please retest with this build (NOTES 55). MSAA 2x/4x/6x/8x still not implemented. Steam Deck unchanged.
+
+## Update 2026-12-21 04:00: root-cause fixes for slowdown, sinking, 120 FPS flicker/animations, PC SETTINGS focus & pause menu (NOTES 53)
+
+- **Progressive slowdown (60 -> mid-40s FPS) & 120 Hz FIFO drift fixed**: `ts3_fence_wait_sleep_us` now defaults to `0` on
+  Windows (100 us on Linux/Steam Deck) and resets `wait_start` on gaps `> 250 us` (was `2 ms`, which fused per-frame fence
+  checks into continuous 0.5 ms Windows timer sleeps); `graphics_system.cpp` now keeps `vblank_from_display` locked when
+  `frame_interpolation` doubles outputs to match a 120 Hz VRR display (`n <= outputs_per_frame`).
+- **Players sinking under the ground (60 & 120 FPS) fixed**: `VulkanCommandProcessor::WriteRegister` /
+  `WriteRegistersFromMem` now always invalidate vertex buffer residency for written fetch constant ranges even when
+  `gpu_skip_unchanged_fetch_constant_writes` skips unchanged dwords, so in-place dynamic/XPS vertex updates are never
+  skipped in `IssueDraw`.
+- **120 FPS broken animations & audience flicker fixed**: `InterpBuildTable` now keys `prev_draws` by layout, uses
+  frustum-shift-resilient nearest-neighbor matching for repeated keys, restricts jump checks & blending to vertex shader
+  constants (`< 0x4400`) with a cm-safe scale floor (`8.0`) + unit-basis flip check, and `frame_interpolation_capture_exact`
+  defaults back to `false` so EDRAM/resolved targets are always restored cleanly by the exact replay (deferred present stays on).
+- **PC SETTINGS focus jump fixed**: wrapped all 5 back-completion `SceneName` steps (`__Action_56/68/110/112/159`) to finish
+  back immediately at slide end instead of waiting 900 ms, and intercepted `|Button8|Interaction.Focus` while a non-last
+  category is selected so focus never flashes onto `KEYBOARD AND MOUSE`.
+- **Pause menu & `LauncherDialog` cleaned up**: `ts3_pc_pause_rows` / `ts3_pause_rows_own` / `ts3_pause_rows_borrow` back to
+  `false` by default, and the SDK ImGui `LauncherDialog` (`OpenPcSettings` / `ts3:settings` / `ts3_pc_settings_overlay`) is
+  removed completely.
+- Built `out/build/win-amd64-relwithdebinfo` (`topspin3.exe` + `rexgpu-xenosrd.dll`) cleanly with 0 errors; game was not
+  launched (awaiting owner play verification).
+
 ## Update 2026-12-21 02:25: owner's list - menu OPTIONS flash, overlay row, pause rows, PC SETTINGS from pause, AA row removed; 120 checks (NOTES 52)
 
 - **Menu no longer flashes the stock OPTIONS rows** when a PC SETTINGS category opens: the OPTIONS rows are

@@ -7,7 +7,6 @@ namespace ts3 {
 
 // What the rows do on the host side. Called on a guest thread: hand the work to the UI thread.
 struct MenuActions {
-  std::function<void()> open_pc_settings;
   std::function<void()> quit_game;
 };
 void SetMenuActions(MenuActions actions);

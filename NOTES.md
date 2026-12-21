@@ -1631,6 +1631,123 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       drawn on the court in every play snap; host and FSI snaps 009-020 match (mean diff 1.1-1.9, animation phase
       only). Needs the owner's details: venue, mode (exhibition / career / doubles), when (serve, rally, replay,
       close-up) and how deep, or a picture.
+53. **2026-12-21 — Root-cause fixes for all 5 owner-reported issues (built, awaiting owner play verification — game not launched):**
+    - **Progressive slowdown (60 -> mid-40s FPS) on RTX 4090 (`src/topspin3_power.cpp`, SDK `graphics_system.cpp`):**
+      - `topspin3_141.log` showed `gpu fence = 0.00 ms` while `no commands` climbed `0.15 ms (1.1x) -> 18.97 ms (40.1x)`
+        and FPS dropped `60.0 -> 42.2`. Each stall was `0.40-0.47 ms` (one Windows timer tick from `NtDelayExecution(-1000)`
+        in `ts3_fence_wait_sleep_us = 100`). Because `wait_start` only reset on gaps `> 2 ms`, per-frame `BlockOnFence`
+        checks `< 2 ms` apart never reset `wait_start` and slept on every poll. Fixed by defaulting `ts3_fence_wait_sleep_us`
+        to `0` on `_WIN32` (`100` on Linux/Steam Deck) and tightening the new-wait gap threshold to `250 us`.
+      - In 120 smoothed exclusive fullscreen on a 120 Hz VRR display (`topspin3_141.log`), `graphics_system.cpp` disabled
+        `vblank_from_display` (`n > 1.0 && present_variable_refresh`), letting the free-running 60 Hz timer drift against the
+        120 Hz FIFO swapchain (`gpu fence` 5.9 -> 11.2 ms, `swap` 4.3 -> 12.6 ms). Fixed by checking `n > outputs_per_frame`
+        (`2.0` when `frame_interpolation` is on, `1.0` otherwise), so 120 smoothed locks 1:2 to a 120 Hz display.
+    - **Players sinking under the ground in 60 & 120 FPS (SDK `vulkan/command_processor.cpp`):**
+      - `gpu_skip_unchanged_fetch_constant_writes = true` skipped `InvalidateVertexBufferResidency` when fetch constant
+        dwords matched their prior value. Because `vertex_buffers_in_sync_` is not cleared by write watches, `IssueDraw`
+        skipped both `gpu_reupload_xps_window` and `shared_memory_->RequestRangeForDraw` for in-place dynamic vertex
+        buffer updates. Fixed by always invalidating vertex buffer residency for written fetch constant ranges even when
+        dwords are unchanged (still skipping `kConstantBufferFetch` and `texture_cache_` invalidations when unchanged).
+    - **120 FPS broken animations & audience flicker (SDK `command_processor.cpp`):**
+      - `ts3dec21draw.log` showed three defects in `InterpBuildTable` / `InterpSwap`: (1) `prev_draws` keyed only by
+        `draw_key` and matched strictly by occurrence index, so frustum shifts cross-matched spectators across the stadium
+        and mixed 336-write batches with 48-write single-spectator draws; (2) the `0.5 * max(|a|, |b|, 1.0)` jump check
+        falsely rejected centimeter-scale player bone translations crossing zero (`0.28 -> -2.05`, `-0.037 -> -0.924`),
+        splitting body parts between `t=0.5` and `t=1.0`; (3) `frame_interpolation_capture_exact = true` skipped the exact
+        replay, leaving EDRAM/depth/resolved targets holding the `t=0.5` blended frame into frame N+1.
+      - Fixed by keying `prev_draws` by `(draw_key, write_count, first_reg, last_reg)`, using a per-bucket cursor with
+        nearest-neighbor search over unused candidates for repeated keys, restricting jump checks and blending to vertex
+        shader float constants (`< 0x4400`), using a scale floor of `8.0` plus a unit-basis dot-product flip check
+        (`dot < -0.25` for unit 3-vectors), and defaulting `frame_interpolation_capture_exact` to `false` (keeping
+        `frame_interpolation_deferred_present = true`).
+    - **PC SETTINGS focus jump to last category & back (`src/topspin3_menu.cpp`):**
+      - Backing out of a PC Settings `ValueList` row runs `$SMainMenu.B6329/B6341/...`, which focuses `|Button8|Interaction`
+        (`KEYBOARD AND MOUSE`) and runs `__Action_56` / `__Action_68` / `__Action_112` / `__Action_159` (`|ValueList|..|..|BottomBar|SceneName`),
+        none of which were wrapped (only `__Action_110` for `|Interaction` was), leaving focus on `Button8` until the 900 ms
+        `TS3PcLater` timer fired. Fixed by wrapping all five back-completion steps (`__Action_56`, `__Action_68`,
+        `__Action_110`, `__Action_112`, `__Action_159`) to call `finishBack()` immediately at slide end, plus intercepting
+        `|Button8|Interaction.Focus` (`TS3PcBounceFocus()`) whenever a non-last category is selected (restored on selecting
+        the last category or exiting PC SETTINGS).
+    - **Pause menu out-of-place rows & removed `LauncherDialog` overlay (`src/topspin3_menu.cpp`, `src/topspin3_menu.h`, `src/topspin3_app.h`):**
+      - Defaulted `ts3_pc_pause_rows`, `ts3_pause_rows_borrow`, and `ts3_pause_rows_own` back to `false` (restoring the
+        clean stock 4-row pause menu). Removed `OpenPcSettings()`, `LauncherDialog settings_`, `ts3_pc_settings_overlay`,
+        and the `ts3:settings` overlay hook completely so the old ImGui `LauncherDialog` cannot open anywhere.
+    - Built `win-amd64-relwithdebinfo` (`topspin3.exe` + `rexgpu-xenosrd.dll`) with zero errors; awaiting owner testing.
+54. **2026-12-21 — Post-playtest follow-up (`topspin3_145.log`, `ts3perf_h4k.log`, `ts3dec21draw.log`):**
+    - Verified working from entry 53 in `topspin3_145.log`: PC SETTINGS back-focus jump fixed (6-7 ms vs 918 ms),
+      stock 4-row pause menu restored with `LauncherDialog` removed, 60 FPS progressive slowdown eliminated
+      (`no commands` 18.97 -> 0.06 ms, locked 60.0 FPS for 74 s), 120 Hz vblank lock active in exclusive fullscreen.
+    - **120 (smoothed) 44 FPS slowdown & heavy 4K GPU load (`command_processor.cpp`, `vulkan/texture_cache.cpp`,
+      `config/topspin3.runtime.toml`):**
+      - Restored `frame_interpolation_capture_exact = true`: turning it off forced 3 full 4K 2x-MSAA frames per
+        guest frame (22.5 ms = 44.2-45.6 FPS on RTX 4090 in `topspin3_145.log`, slowing game speed to 73%).
+      - `ts3perf_h4k.log` (4K `3x3` host path on RTX 4090) showed `TexUpCopy = 3.71-3.81 ms (16x)` in play
+        (`5.61 ms` in close-ups = 45% of total 4K GPU work), `RtTransfer = 1.80 ms (18x)` (22%), and
+        `topspin3_145.log` showed `submit = 31.6x/frame` (`OnPrimaryBufferEnd` breaking the 4K 2x-MSAA render
+        pass 31 times/frame and flushing/reloading VRAM).
+      - Enabled `vulkan_storage_image_texture_loads = true` (guarded by `texture_key.tiled && !pipeline_float_convert`,
+        deferring scratch buffer acquisition when unused), `rt_skip_overwritten_transfers = true`,
+        `vulkan_deferred_resolve_clears = true`, `vulkan_scaled_resolve_write_barrier_overlap_only = true`, and
+        `vulkan_submit_on_primary_buffer_end = false` in `config/topspin3.runtime.toml` (+ synced `topspin3.toml`).
+    - **120 (smoothed) crowd flickering / teleporting & split bones (`command_processor.cpp` `InterpBuildTable`):**
+      - `ts3dec21draw.log` lines 455-470 showed the O(1) cursor fast path accepted shifted crowd spectators 1-3 m
+        apart (`rel = 0.17-0.49 < 0.5`) instead of searching for their real `rel = 0.003` match, teleporting
+        spectators between seats on `t=0.5` and snapping back on `t=1.0` at 120 Hz; and player bone deltas
+        (`6.73 -> 1.44`) still tripped `jumped = true` under the `8.0` floor.
+      - Fixed `InterpBuildTable`: multi-instance draws (`bucket.draws.size() > 1 && writes <= 64`) require a tight
+        cursor match (`cur_rel < 0.02 && cur_abs < 8.0`) or full bucket scan (up to 512) with strict acceptance
+        (`cand_rel < 0.12 && cand_abs < 20.0`), never cross-blending across seats; newly visible edge spectators
+        keep their world position exact and borrow only exact-matching shared camera registers from the bucket's
+        last matched draw; skeletal/unique draws use a `30.0` scale floor.
+    - **Players going into the ground (open):** Confirmed still occurring in both 60 and 120 FPS after the
+      `InvalidateVertexBufferResidency` fix. Audited Vulkan vertex residency, constant/push descriptors,
+      resolution scaling / NDC, and PPC/VMX/FPU codegen (`floating_point.cpp`, `vector.cpp`, `memory.cpp`,
+      `arithmetic.cpp`, `logical.cpp`, `system.cpp`) with no clear fault found in code; needs reproduction
+      details (screenshot/clip, venue/player/mode, and whether it still happens at 1x 720p or `fsi`).
+55. **2026-12-21 - 120 (smoothed) cinematics: in-between self-shadowing fixed (owner: at 120 fps the 60 FPS cinematics flicker and look out of place):**
+    - **Symptom:** at 120 smoothed the 30 FPS intro close-ups present 60/s; every other present (the in-between replay)
+      drew the player darker, with hair and headband shadows smeared across the forehead and face (bright red shirt
+      pixels fell 35-90 % against the exact frame beside it). Seen in `ts3s_cap8d`, `ts3q_fix_a`, `ts3ac_dump`,
+      `ts3ao_fix2_a/b` (present captures); `ts3x_exact120` (`frame_interpolation_exact=true`) clean.
+    - **Frame layout** (shader dumps `shaderdump/`, `debug_log_draws_ps=...`): first a 512x512 shadow-map depth pass
+      (VS `2EFD54`, PS `5B6E5E` alpha-test discard, `COLOR_MASK=0`, two 10-draw light groups); then per 640x360 EDRAM
+      tile a full-screen background/lighting quad (VS `68F576`, PS `7686DF`, re-uploads all 2048 float constants = the
+      shared lighting/shadow state) and the skinned characters and crowd (VS `EBE06B`, PS `15CD6D12`; 53 bone matrices
+      + 33 float4 per character draw, crowd 21 bones). A bone matrix is a row-major 3x4 block of 12 dwords (`[R|t]`,
+      t in the 4th column); the VS fetches 4 bones per vertex through indexed constants `c[0+a0]` (address register =
+      bone index * 3, set by `maxas`), transforms by the camera view/projection and computes shadow coordinates from
+      the view-space position with a precomputed shadow matrix.
+    - **Cause:** the skinned VS mixes the camera view matrix (view-space position) with a precomputed shadow-lookup
+      matrix (constants `c207..c223`, uploaded in the 2048-constant snapshot) while the shadow map is rendered with
+      the light view-projection (`c177..c184`, in the shadow pass's 2048-constant upload). Blending any of those
+      constants makes the in-between shadow lookup drift against the replayed shadow map (first-order error -> whole
+      character in shadow / smeared hair shadows; `ts3ao_fix2` with the shadow constants cur but the camera blended:
+      52-59 dips at 0.11). `blend_skip_ps` bisect: skipping all four families (`ts3ae`) clean, skipping one family at
+      a time still showed dips (5B6E5E white -> `ts3aj`, 15CD6D12 -> `ts3ai`, 7686DF -> `ts3af`, 2E372EA2 -> `ts3ak`);
+      constant dumps (`frame_interpolation_debug_dump_ps/from/to/min_w/min_reg`, `ts3al`, `ts3an`) showed the changing
+      light/shadow constants in the 2048-dword uploads of the shadow pass (`5B6E5E w2048`, `r2D0/r2D2` light view
+      translation, `r2E0..r2E2` projection) and of the background quad (`7686DF w2048`, `r320..r323`, `r34C..r35E`).
+    - **Fix** (SDK `command_processor.cpp` `InterpBuildTable` + `InterpFrame::draw_flags`): matched draws whose write
+      list starts with a run of >= 4 rigid 3x4 rotation blocks (skinned meshes), depth-only draws (RB_MODECONTROL not
+      colour-depth, or colour mask 0) and whole-constant-file uploads (>= 2048 float constant dwords) now blend
+      **only** their leading bone matrices (rotations slerped by `InterpBlendRotation3x3`, 4th column linear); every
+      other constant of those draws stays the current frame's value, so the shadow map, the shadow lookup and the
+      lighting all agree on the in-between pose. Non-skinned draws keep the normal blend (camera pans stay
+      interpolated at 60 Hz: `ts3ar_verify_a` close-up shifts are uniform every present). Earlier items kept: slerp of
+      bone rotations, crowd multi-instance strict matching (multi-instance <= 96 writes with >= 4 draws), `InterpReplay`
+      consumed-table warning. Debug switches added (GPU/Debug, off/empty by default): `frame_interpolation_debug_match`,
+      `frame_interpolation_blend_scope`, `frame_interpolation_debug_dump_ps/from/to/min_w/min_reg`,
+      `frame_interpolation_blend_skip_ps`, `frame_interpolation_bone_only_ps`.
+    - **Verified:** `ts3am_fix_a` (depth-only rule only): 24 alternating dark in-betweens (ratio 0.63-0.85);
+      `ts3ao_fix2_a/b` (shadow constants cur, camera still blended): 52-59 dips (0.11); with the final rule
+      `ts3ap_bone15` and `ts3ar_verify_a` (`dec22_cine_cap10`, 626 captures each: intro cinematics incl. panning
+      close-ups, walking shots, crowd shots): **0** in-between dark frames; `ts3as_rally3x` (`dec22_rally120`, 3x,
+      1,200 gameplay captures over the rally keys): 60.0 fps outside capture bursts, sampled bursts clean, players and
+      shadows on the court.
+    - **Owner sinking report** ("players going into the ground when they hit the ball"): still not reproduced
+      (`ts3as_rally3x` 3x 120 smoothed rally hits, earlier 1x/60/120 runs). The in-between bone blend is now slerped
+      and only touches bone matrices (plain linear blending shrank fast-rotating skeletons on in-between frames, a
+      plausible cause at hits); please retest and send venue/mode/screenshot if it remains.
 
 ## Test loop
 

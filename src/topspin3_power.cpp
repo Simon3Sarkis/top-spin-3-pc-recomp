@@ -17,10 +17,18 @@
 
 REXCVAR_DEFINE_INT32(ts3_fence_wait_spin_us, 200, "Top Spin 3",
                      "D3D fence wait: spin this long before sleeping between fence checks");
-REXCVAR_DEFINE_INT32(ts3_fence_wait_sleep_us, 100, "Top Spin 3",
+#if defined(_WIN32)
+// Native Windows timers snap 100 us sleeps to 0.5-1.5 ms ticks, which stalls the command processor
+// as per-frame fence checks grow during a match. Default to 0 (spin) on Windows; Linux/Steam Deck
+// honours fine sleeps to save APU power.
+constexpr int32_t kDefaultFenceWaitSleepUs = 0;
+#else
+constexpr int32_t kDefaultFenceWaitSleepUs = 100;
+#endif
+REXCVAR_DEFINE_INT32(ts3_fence_wait_sleep_us, kDefaultFenceWaitSleepUs, "Top Spin 3",
                      "D3D fence wait: sleep between fence checks after the spin (0 = always spin, the "
-                     "game's own behaviour; default 100 us cuts the Deck 13.9 -> 11.8 W with the same 60 FPS "
-                     "windows; 250 us loses frames)");
+                     "game's own behaviour; 100 us on Linux/Steam Deck cuts 13.9 -> 11.8 W; default 0 "
+                     "on Windows where NtDelayExecution snaps to 0.5-1.5 ms timer ticks)");
 
 namespace {
 
@@ -54,8 +62,10 @@ REX_HOOK_RAW(sub_821A2500) {
     thread_local std::chrono::steady_clock::time_point wait_start;
     thread_local std::chrono::steady_clock::time_point last_step;
     const auto now = std::chrono::steady_clock::now();
-    // A gap of more than 2 ms since the previous step means this is a new wait.
-    if (now - last_step > std::chrono::milliseconds(2)) {
+    // Consecutive polls inside the same BlockOnFence spin are microseconds apart (last_step is
+    // updated after any sleep too). A gap > 250 us means the game returned to do work and started a
+    // new wait — reset wait_start so separate fence checks in a frame do not fuse into one sleep.
+    if (now - last_step > std::chrono::microseconds(250)) {
       wait_start = now;
     }
     last_step = now;

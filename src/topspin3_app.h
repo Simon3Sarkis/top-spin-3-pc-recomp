@@ -76,50 +76,6 @@ class TopSpin3App : public rex::ReXApp {
     return defaults;
   }
 
-  // Test only (ts3_pc_settings_overlay, off): PC SETTINGS opens the SDK's settings overlay instead of
-  // the pages the game draws. EXIT GAME's Yes quits as the window's close does.
-  void OpenPcSettings() {
-    if (settings_ || !imgui_drawer()) {
-      return;
-    }
-    rex::ui::LauncherDialog::Options options;
-    options.aspect_values = {"16:9", "auto", "16:10", "21:9", "32:9"};
-    options.aspect_label = "Picture shape";
-    options.aspect_help = ts3::kPictureShapeHelp;
-    options.title = "PC SETTINGS";
-    options.subtitle = "Top Spin 3";
-    options.settings_path = ts3::UserSettingsPath();
-    options.defaults_path = rex::filesystem::GetExecutableFolder() / "topspin3.toml";
-    options.in_game = true;
-    options.in_game_note =
-        "B: back to the game. Frame rate (60 / 120 smoothed) and the keyboard and mouse options are in "
-        "the main menu's PC SETTINGS.";
-    // Top Spin 3 has its own rows for these (main menu PC SETTINGS): the video mode's rate above 60
-    // plays the game fast, and the FXAA row was removed.
-    options.hide_frame_rate = true;
-    options.hide_anti_aliasing = true;
-    auto close = [this](const std::filesystem::path&) {
-      app_context().CallInUIThreadDeferred([this]() {
-        settings_.reset();
-        ts3::SetPcSettingsModel(nullptr, {}, {});
-        pc_model_.reset();
-        CreatePcSettingsModel();
-        SetGuestInputBlocked(false);
-      });
-    };
-    auto quit = [this]() {
-      app_context().CallInUIThreadDeferred([this]() {
-        settings_.reset();
-        ts3::SetPcSettingsModel(nullptr, {}, {});
-        CloseGameWindow();
-      });
-    };
-    SetGuestInputBlocked(true);
-    settings_ = std::make_unique<rex::ui::LauncherDialog>(imgui_drawer(), window(),
-                                                          std::move(options), ts3::CheckGame,
-                                                          std::move(close), std::move(quit));
-  }
-
   // As the window's close button (and the SDK's quit dialog): the game ends, the process exits.
   void CloseGameWindow() {
     if (window()) {
@@ -127,9 +83,7 @@ class TopSpin3App : public rex::ReXApp {
     }
   }
 
-  // The settings model behind PC SETTINGS (the game-drawn pages and the in-game overlay from the
-  // pause menu share the same settings file): created before launch and rebuilt after the overlay
-  // closes, so the game's pages show what the overlay changed.
+  // The settings model behind the game-drawn PC SETTINGS pages.
   void CreatePcSettingsModel() {
     if (!window()) {
       return;
@@ -172,7 +126,6 @@ class TopSpin3App : public rex::ReXApp {
       CreatePcSettingsModel();
     }
     ts3::SetMenuActions({
-        [this]() { app_context().CallInUIThreadDeferred([this]() { OpenPcSettings(); }); },
         [this]() { app_context().CallInUIThreadDeferred([this]() { CloseGameWindow(); }); },
     });
     ts3::SetupPerfOverlay(runtime());
@@ -206,6 +159,5 @@ class TopSpin3App : public rex::ReXApp {
     }
   }
 
-  std::unique_ptr<rex::ui::LauncherDialog> settings_;  // test only: ts3_pc_settings_overlay
   std::unique_ptr<rex::ui::SettingsModel> pc_model_;   // PC SETTINGS' values
 };

@@ -49,18 +49,14 @@ REXCVAR_DEFINE_BOOL(ts3_lua_trace, false, "Top Spin 3",
                     "that activates")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
 REXCVAR_DEFINE_BOOL(ts3_pc_menu_rows, true, "Top Spin 3",
-                    "PC SETTINGS and EXIT GAME rows in the main menu (under OPTIONS) and the pause "
-                    "menu (under EXIT MATCH): the game's own buttons, text and OK / CANCEL popup. "
-                    "Off = the console's rows")
+                    "PC SETTINGS and EXIT GAME rows in the main menu (under OPTIONS): the game's "
+                    "own buttons, text and OK / CANCEL popup. Off = the console's rows")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
-REXCVAR_DEFINE_BOOL(ts3_pc_pause_rows, true, "Top Spin 3",
-                    "The same two rows (PC SETTINGS, EXIT GAME) in the in-match pause menu, under EXIT "
-                    "MATCH: the game's own buttons and popup; their labels borrow the unshown arrow "
-                    "objects (they have no white bars of their own: NOTES 22). Off = the console's rows")
+REXCVAR_DEFINE_BOOL(ts3_pc_pause_rows, false, "Top Spin 3/Debug",
+                    "Experimental: add PC SETTINGS and EXIT GAME rows in the in-match pause menu "
+                    "(default off: SInGame only has four baked row bars and no game-drawn PC SETTINGS "
+                    "page)")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
-REXCVAR_DEFINE_BOOL(ts3_pc_settings_overlay, false, "Top Spin 3/Debug",
-                    "Test only: PC SETTINGS opens the SDK's settings overlay instead of the pages the game "
-                    "draws");
 REXCVAR_DEFINE_STRING(ts3_lua_layout, "", "Top Spin 3",
                       "Research: 'chunk name:@file' runs the file's Lua in a layout chunk's state "
                       "right after the chunk ran (before the game reads its SceneData)")
@@ -793,7 +789,8 @@ if not TS3PcReady then
       if cc[row] then
         local it = cc[row .. "|Interaction"]
         local tx = cc[row .. "|BouttonText"]
-        saved[i] = {crc = tx.textCRC, up = it.Up, down = it.Down, a = it.AButton, b = it.BButton}
+        saved[i] = {crc = tx.textCRC, up = it.Up, down = it.Down, a = it.AButton, b = it.BButton,
+                    focus = it.Focus}
       end
     end
     saved.optionsA = cc["|Button8|Interaction"].AButton
@@ -814,6 +811,7 @@ if not TS3PcReady then
         it.Down = v.down
         it.AButton = v.a
         it.BButton = v.b
+        it.Focus = v.focus
         if v.crc and v.crc ~= TEXT then cc[row .. "|BouttonText"].textCRC = v.crc end
       end
     end
@@ -939,8 +937,29 @@ if not TS3PcReady then
       if TS3PcData and TS3PcData[TS3Pc.cat] then prefill(TS3Pc.cat) end
     end
   end
+  -- Button8 is OPTIONS (the last PC SETTINGS category: KEYBOARD AND MOUSE). The game's stock
+  -- back-from-OPTIONS action always focuses |Button8|Interaction at the end of its slide; while
+  -- another category is selected, intercept Button8's Focus so focus bounces straight back to the
+  -- selected category on the same tick without flashing the last row.
+  local function syncLastFocus()
+    local cc = ctl()
+    local it = cc["|Button8|Interaction"]
+    if not it or not TS3PcMainSaved or not TS3PcMainSaved[8] then return end
+    local n = TS3PcData and table.getn(TS3PcData) or 0
+    if TS3Pc.on and TS3Pc.cat and TS3Pc.cat ~= n then
+      it.Focus = "TS3PcBounceFocus()"
+    else
+      it.Focus = TS3PcMainSaved[8].focus
+    end
+  end
+  function TS3PcBounceFocus()
+    if TS3Pc.on and not TS3Pc.page and TS3PcData and TS3Pc.cat and
+       TS3Pc.cat ~= table.getn(TS3PcData) then
+      SetActiveControl(catRow(TS3Pc.cat) .. "|Interaction", GetMasterPad())
+    end
+  end
   function TS3PcSettings()
-    if currentScene ~= Scenes.SMainMenu then print("ts3:settings") return end
+    if currentScene ~= Scenes.SMainMenu then return end
     TS3PcData = nil
     print("ts3:pc load")
     if TS3PcData == nil or table.getn(TS3PcData) == 0 then return end
@@ -972,6 +991,7 @@ if not TS3PcReady then
         end
       end
     end
+    syncLastFocus()
     sceneName("PC SETTINGS")
     SetActiveControl(catRow(TS3Pc.cat) .. "|Interaction", GetMasterPad())
     print("ts3:pc page 0")
@@ -983,6 +1003,7 @@ if not TS3PcReady then
     if k < 1 then k = n end
     if k > n then k = 1 end
     TS3Pc.cat = k
+    syncLastFocus()
     -- On the way back from a page the focus goes on the category once the slide is over.
     if TS3Pc.backing then return end
     SetActiveControl(catRow(k) .. "|Interaction", GetMasterPad())
@@ -1048,6 +1069,27 @@ if not TS3PcReady then
     if TS3PcPending then return TS3PcAsk("leave") end
     return TS3PcBackNow()
   end
+  -- Finish returning from a PC Settings page to the category list (called immediately from the
+  -- value-list back-action's end-of-slide SceneName step, or from the fallback timer if needed).
+  local function finishBack()
+    if not TS3Pc.on or not TS3Pc.backing or TS3Pc.page then return end
+    TS3Pc.backing = false
+    TS3Pc.gen = (TS3Pc.gen or 0) + 1
+    restorePrefill()
+    if not TS3Pc.on then return end
+    syncLastFocus()
+    sceneName("PC SETTINGS")
+    SetActiveControl(catRow(TS3Pc.cat) .. "|Interaction", GetMasterPad())
+    -- An A pressed during the slide is held by the game and lands on the row focused here: its page
+    -- opens inside this call and the focus set here wins over the page's (run pcs16a: B then left
+    -- PC SETTINGS from the PERFORMANCE page). The page's row gets it back.
+    if TS3Pc.page then
+      print("ts3:pc note a page opened as the categories came back")
+      SetActiveControl("|ButtonOption" .. SLOTS[TS3Pc.f] .. "|ValueList", GetMasterPad())
+      return
+    end
+    print("ts3:pc page 0")
+  end
   function TS3PcBackNow()
     if not TS3Pc.on or not TS3Pc.page then return end
     print("ts3:pc hold 0")
@@ -1057,31 +1099,17 @@ if not TS3PcReady then
     TS3Pc.backing = true
     TS3Pc.gen = (TS3Pc.gen or 0) + 1
     local gen, pc = TS3Pc.gen, TS3Pc
+    syncLastFocus()
     print("ts3:pc note back from page " .. TS3Pc.cat .. " (" .. gen .. ")")
     print("ts3:pcv clear")
-    -- A press during the slide: Up/Down move the category (focused here), A opens it (its page keeps
-    -- the OPTIONS rows' saved state), B leaves PC SETTINGS.
+    -- Safety fallback in case a back-action's SceneName step does not fire; normally finishBack()
+    -- runs immediately on the exact slide-end frame and bumps TS3Pc.gen so this is a no-op.
     TS3PcLater = function()
-      -- Nothing to do if a page was opened (or the menu built again) since (run pcs14a: A 700 ms
-      -- after B opened GRAPHICS, then this step put the categories back over it).
       if TS3Pc ~= pc or TS3Pc.gen ~= gen or TS3Pc.page then
         print("ts3:pc note later step skipped")
         return
       end
-      TS3Pc.backing = false
-      restorePrefill()
-      if not TS3Pc.on then return end
-      TS3PcHooks.sceneName("PC SETTINGS")
-      SetActiveControl(TS3PcHooks.catRow(TS3Pc.cat) .. "|Interaction", GetMasterPad())
-      -- An A pressed during the slide is held by the game and lands on the row focused here: its page
-      -- opens inside this call and the focus set here wins over the page's (run pcs16a: B then left
-      -- PC SETTINGS from the PERFORMANCE page). The page's row gets it back.
-      if TS3Pc.page then
-        print("ts3:pc note a page opened as the categories came back")
-        SetActiveControl("|ButtonOption" .. SLOTS[TS3Pc.f] .. "|ValueList", GetMasterPad())
-        return
-      end
-      print("ts3:pc page 0")
+      finishBack()
     end
     print("ts3:pc later 900")
     SetControlAction(row, b)
@@ -1227,7 +1255,7 @@ if not TS3PcReady then
     print("ts3:pc later 300")
   end
   TS3PcHooks = {restoreOpt = restoreOpt, restorePrefill = restorePrefill, sceneName = sceneName,
-                catRow = catRow}
+                catRow = catRow, finishBack = finishBack}
 end
 local s = Scenes.SMainMenu
 if TS3PcWrapped ~= s then
@@ -1251,12 +1279,23 @@ if TS3PcWrapped ~= s then
     end
     return r
   end
-  -- Back from OPTIONS to the main rows, last step (the bottom bar's name).
-  local back = s.__Action_110
-  s.__Action_110 = function(self, a, b)
-    local r = back(self, a, b)
-    TS3PcHooks.restorePrefill()
-    return r
+  -- Back from OPTIONS (Interaction rows: __Action_110) and from the four ValueList rows
+  -- (ButtonOption2/4/5/6: __Action_56, __Action_68, __Action_112, __Action_159), last step (sets
+  -- the bottom bar's SceneName). Finishing back immediately on the slide-end frame eliminates the
+  -- 900 ms jump to Button8 (KEYBOARD AND MOUSE) and MAIN MENU flash.
+  for _, name in ipairs({"__Action_56", "__Action_68", "__Action_110", "__Action_112", "__Action_159"}) do
+    local orig = s[name]
+    if orig then
+      s[name] = function(self, a, b)
+        local r = orig(self, a, b)
+        if TS3Pc.on and TS3Pc.backing then
+          TS3PcHooks.finishBack()
+        else
+          TS3PcHooks.restorePrefill()
+        end
+        return r
+      end
+    end
   end
 end
 )LUA";
@@ -1462,20 +1501,9 @@ REX_HOOK_RAW(sub_82717490) {
       if (text.rfind("ts3:pc", 0) == 0) {
         if (text == "ts3:pc load") {
           // The pages' data, into the calling state now (the Lua waits for it).
-          if (REXCVAR_GET(ts3_pc_settings_overlay)) {
-            std::function<void()> open;
-            {
-              std::lock_guard lock(g_mutex);
-              open = g_actions.open_pc_settings;
-            }
-            if (open) {
-              open();
-            }
-          } else {
-            const uint32_t status = RunLua(ctx, base, L, PcDataLua());
-            if (status != 0) {
-              REXLOG_WARN("ts3 pc: the pages' data failed ({})", status);
-            }
+          const uint32_t status = RunLua(ctx, base, L, PcDataLua());
+          if (status != 0) {
+            REXLOG_WARN("ts3 pc: the pages' data failed ({})", status);
           }
         } else if (text.rfind("ts3:pc choose ", 0) == 0) {
           const std::string rest = text.substr(14);
@@ -1540,9 +1568,7 @@ REX_HOOK_RAW(sub_82717490) {
         std::function<void()> action;
         {
           std::lock_guard lock(g_mutex);
-          if (text == "ts3:settings") {
-            action = g_actions.open_pc_settings;
-          } else if (text == "ts3:quit") {
+          if (text == "ts3:quit") {
             action = g_actions.quit_game;
           }
         }
@@ -1700,18 +1726,17 @@ int MainMenuButtonKey(int made) {
 // objects (shared with RESUME and the next row) to see whether a row with objects draws at all.
 REXCVAR_DEFINE_BOOL(ts3_pause_rows_share, false, "Top Spin 3/Debug",
                     "Research: the pause menu's new rows use stock copies 0 / 1's baked text");
-REXCVAR_DEFINE_BOOL(ts3_pause_rows_borrow, true, "Top Spin 3",
-                    "The pause menu's new rows' labels use the pack objects of the arrows RESUME MATCH / "
-                    "EXIT MATCH never show, their focus mark EXIT MATCH's, and no value text (NOTES 22)");
+REXCVAR_DEFINE_BOOL(ts3_pause_rows_borrow, false, "Top Spin 3/Debug",
+                    "Experimental: the pause menu's new rows' labels borrow the pack objects of the "
+                    "arrows RESUME MATCH / EXIT MATCH never show (NOTES 22)");
 REXCVAR_DEFINE_BOOL(ts3_pause_rows_table, false, "Top Spin 3/Debug",
                     "Research (with ts3_pause_rows_own): the copies are added to the pack's entry table (a "
                     "longer table in heap memory), to see whether the draw walks that table (NOTES 22)");
 REXCVAR_DEFINE_BOOL(ts3_pause_rows_swap, false, "Top Spin 3/Debug",
                     "Research (with ts3_pause_rows_own): the stock rows get the copies and the new rows the "
                     "pack's own objects, to see whether a pack object's address is what draws");
-REXCVAR_DEFINE_BOOL(ts3_pause_rows_own, true, "Top Spin 3",
-                    "The pause menu's new rows' baked objects come from the pack hook below (borrowed "
-                    "with ts3_pause_rows_borrow; off = copies of their own, which draw nothing)");
+REXCVAR_DEFINE_BOOL(ts3_pause_rows_own, false, "Top Spin 3/Debug",
+                    "Experimental: the pause menu's new rows' baked objects come from the pack hook");
 
 REX_HOOK_RAW(sub_82814E10) {
   const uint32_t inner = ctx.r3.u32, out = ctx.r6.u32;
