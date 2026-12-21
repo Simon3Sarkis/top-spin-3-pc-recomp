@@ -369,29 +369,6 @@
       }
     },
     {
-      "id": "frame_rate",
-      "label": "Frame rate",
-      "group": "Performance",
-      "help": "The game runs 60 frames a second as on the console. 120 draws an in-between frame for each, at the game's own speed; it needs a 120 Hz or faster display.",
-      "choices": [
-        {
-          "label": "60 (console)",
-          "set": {
-            "frame_interpolation": "false"
-          }
-        },
-        {
-          "label": "120 (smoothed)",
-          "set": {
-            "frame_interpolation": "true"
-          }
-        }
-      ],
-      "defaults": {
-        "frame_interpolation": "false"
-      }
-    },
-    {
       "id": "fps_counter",
       "label": "FPS counter",
       "group": "Performance",

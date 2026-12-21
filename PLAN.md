@@ -1,3 +1,13 @@
+## Update 2026-12-21 evening: real frames above 60, slow frames, pause menu map (NOTES 56; nothing run yet)
+
+- **Real motion above 60: not realistic.** Ball, AI, shots and animation count 1/60 s steps throughout. More pictures
+  between steps are possible, but the camera steps too, so they would be computed in-between frames.
+- **Below 60 a rally runs slow in proportion** (one step a picture). New `ts3_step_clock` (off): `slow` is meant to hold the speed
+  down to 30 FPS, `both` also keeps it right above 60 (repeating pictures).
+- **Pause menu**: every stock row's calls are listed; Top Spin School has its own pause scene. Waiting for the design.
+- **Sinking players**: no cause in the code; `ts3_feet_log` (off) will tell the match from the drawing.
+- **Next run**: the tests in NOTES 56.
+
 ## Update 2026-12-21 09:05: 120 (smoothed) cinematics in-between self-shadowing fixed (NOTES 55)
 
 - **120 smoothed cinematics flicker / "out of place" fixed**: in-between replay frames of the 30 FPS intro close-ups

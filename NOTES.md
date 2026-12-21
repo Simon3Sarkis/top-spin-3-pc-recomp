@@ -98,7 +98,7 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     - **The game's speed follows its frame rate**: uncapped it plays ~1.5x faster. 1:1 needs the 60 Hz
       vblank (`vsync = true`, as set). Frame rates above 60 (Stage B) need the simulation step
       decoupled from the frame. Drops to 35-50 FPS from other games' load did not visibly change the
-      set length, so the step is probably not simply "one tick per frame" (to find in the code).
+      set length, so the step is probably not simply "one tick per frame" (to find in the code). **Corrected in NOTES 56: a rally is one tick per frame.**
     - **30 FPS in close-ups is the game's own choice**: in `speed60` the 30.0 windows spend 24.1 ms of
       each 33 ms frame in the game's WAIT_REG_MEM (vs 10.6 ms of 16.7 at 60), with no time short of
       commands: the game waits two vblanks per frame there; the GPU work is ~6-9 ms either way.
@@ -488,7 +488,7 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     `set_timing.txt`, both runs side by side on an otherwise idle PC). Scoreboard every 20 s
     against `speed60` (`work/scorestrip3.py`, `work/snaps/hz_strip.png`): at 80 s `speed60` is at 1-0
     in games, `hz90` 2-0, `hz120` 2-0 30; `hz120` reaches 3-1 at ~140 s, `speed60` at ~240 s.
-    **The game steps a fixed amount per frame and does not read the refresh rate**: 1.5x at 90,
+    **The game steps a fixed amount per frame and does not read the refresh rate** (corrected in NOTES 56: there is no catch-up when a frame runs long): 1.5x at 90,
     ~1.7x at 120 (menus and loading don't scale). With NOTES 12 (no slowdown at 35-50 FPS) the
     likely shape is "at least one 1/60 step per frame, more when a frame runs long". The
     animation's 1/60 constant is one of several (Tried and wrong). So a frame rate above 60 at the
@@ -1748,6 +1748,84 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       (`ts3as_rally3x` 3x 120 smoothed rally hits, earlier 1x/60/120 runs). The in-between bone blend is now slerped
       and only touches bone matrices (plain linear blending shrank fast-rotating skeletons on in-between frames, a
       plausible cause at hits); please retest and send venue/mode/screenshot if it remains.
+
+56. **2026-12-21 (evening) — How the match steps, what "real" frames above 60 would take, the pause menu's calls,
+    sinking players (code and data only: NOT RUN YET, nothing here was seen in the game).** Tools:
+    `tools/schedule.py` / `modules.py` (the game's module schedule from SystemData.bin), `sceneflow.py` (a scene's
+    actions), `fdis.py`, `crcnames.py`, `xbintree.py`, `arcfile.py`; `lua50.py` now reads the game's own UTF-16 constant type (9).
+    - **Corrects NOTES 12, 18 and 23.** The main loop (`82A29368` -> `828DFE68`) measures no time. The catch-up loop
+      `sub_827B46E0` belongs to a class no data uses. The step count comes from the schedule, by game mode:
+      - `ThreadingCommon60` (rallies, pause, free camera, 60 FPS replays): **one step a picture**.
+      - `ThreadingCommon30` (cut scenes, 30 FPS replays): **two steps a picture**.
+
+      So "more than one step when a frame runs long" (NOTES 23) is wrong. A rally slows in proportion below 60 (40 FPS =
+      2/3 speed); cut scenes hold down to 30 pictures a second. NOTES 12's unchanged set length at 35-50 FPS is no proof
+      against this: much of a set is not rally. `sub_8221FF58` (NOTES 18) is the crowd's animation on the drawing side,
+      1/60 s a picture: that is why its constant did nothing to the match speed.
+    - **Where the step enters:** pads (`CPaddleManager` 8299C480, `CInputMapper` 82945FE0); gameplay and AI (step counter
+      GameplayState+0x220, raised in 827EF098, 150 reads in 69 functions, some for an exact value: 827B4EC0 tests
+      `== 2`); the ball (827B9978 reads a table with one point per step, 15 call sites); seconds turned into steps with
+      x60 (827C4900, 827E1BE8, 827EC700); animation inputs in whole frames (FramesSinceHit, WantedNbFrame, ...); camera
+      (82961760, computed in the step); replay recording (829B4128); UI animation. No separate match clock was found.
+    - **(a) A 1/120 or variable step: not realistic.** Every item above, plus frame counts in Settings.bin and the
+      animation data, would have to change together, with no way to prove the AI and ball still behave as on the console.
+      Not written.
+    - **(b) Steps stay at 60, more pictures between them: possible, but not new motion.** The camera follows the step
+      too, so there is nothing "real" to show between two steps. In-between motion can only be computed from two steps.
+      The engine keeps what that needs (FrameSynchro Frame[1..3], and `CAnimMatrixSync` 829C4B00, which already blends
+      two poses at 0.5), so it could be drawn by the game itself instead of by matching GPU draws. Still in-between
+      frames; not written.
+    - **Written, off by default: `ts3_step_clock`** (`src/topspin3_pacing.cpp`). `slow`: a late rally picture gets a second
+      step the way a cut scene does, meant to hold the speed down to 30 pictures a second. `both`: also draws without a
+      step when the display is faster than 60: right speed at any rate, but those pictures repeat the same moment.
+      Known gaps: online play (both machines count steps, leave it off), crowd animation still follows the picture rate.
+      **Not run yet.** Tests, each with `ts3_step_clock_log = true`:
+      1. `off`: 60 / 30 pictures as before, `set_timing.txt` as `speed60`.
+      2. `slow` with a heavy load at 40-50 FPS in a rally: ~60 steps/s in the log, no hang, one shot per press, cloth
+         and ball right; the same rally timing as at 60.
+      3. `both` at 120 Hz and with `vsync = false`: ~60 steps/s, set end as `speed60` (~175 s), pictures without a step
+         stable (no flicker, HUD there), cut scenes at their usual speed.
+    - **Pause menu, scene `SInGame`** (every row's calls read from its actions and Lua). Opened by `SIGMatch`: START, or
+      the match state going to Pause. All rows are always there; only their contents change.
+      | Row | Calls |
+      |---|---|
+      | RESUME MATCH (A), START on any row | `EXPORT_ApplyParams`: next state InGame, or FreeCam; keeps the camera choice; `PopScene` |
+      | B on any row | offline: next state = the state before the pause; `EXPORT_RestoreOldCamera`; `PopScene` |
+      | CAMERA (left / right) | sets the camera type, `ChooseInGameCamera` 8277B348. Fewer choices or others online and in doubles; "free cam" (`ChooseFreeCamera` 8276FE88) only in debug mode |
+      | CAMERA FOLLOW | sets the bool, `ChooseInGameCamera` |
+      | EXIT MATCH (A) | the YES / NO box (id AAFD80D9; text by season / tournament / online / other). YES: online `DisconnectReferee_DeclareForfeit(v)` 82764780, then `Forfeit(pad)` 82773E08 and next state InGame. `Forfeit` only sets a flag and the side in the rules' inputs: the match ends itself |
+
+      Online the match does not stop: opening and B skip the state changes, and EXIT MATCH has another text.
+    - **Top Spin School has its own pause scene, `SInGameSchool`** (opened by `SIGSchool`): resume, camera, and two exits
+      behind the same YES / NO box: back to the exercise's brief (box id 83327A3D, `ChangeScene('SIGSchoolExerciseBrief')`)
+      and the lesson list (B7BA0228, `ChangeScene('STopSpinSchoolLessonSelect')`). It never calls `Forfeit`. A custom menu
+      needs a second set of rows for it.
+    - **For a custom menu:** keep the stock scene open (it holds the pause, the pads and the YES / NO box), hide what it
+      draws, and call the same scene actions, not the C functions one by one. To hide in `SInGame`: the panel meshes
+      (`MapInGame*`), the header (`HeaderAnime`), the four rows (nodes 21, 23, 25, 28) and the footer line. NOTES 22 hid
+      the panel group in the layout; hiding the rest is **not run yet** (test: open and close pause with all of it hidden,
+      the match picture behind untouched, YES / NO box still drawn).
+    - **Sinking players: no cause found in the code.**
+      - No foot IK or ground-height step was found in the game's own code. Havok's foot IK is there only as type names,
+        and nothing in the code refers to the skeleton's `B_LeftFoot_IK` / `B_RightFoot_IK` names. `CPlayersCollisions` only
+        sets flags. So how high a player stands seems to come from the animation alone.
+      - 120 (smoothed) blends each bone between two real poses, so a right pair of poses can't give a height below both;
+        only a wrong pair could. It also can't explain sinking "at any frame rate".
+      - Left over: stale vertex or bone data in the drawing (NOTES 53's change was aimed at that; the owner's retest is
+        open), or the pose itself. **`ts3_feet_log`** (new, off) tells them apart: every 2 s, each player's root and lowest
+        bone heights from the game's pose. **Not run yet.** Test: play until a player sinks, note the time. Heights drop
+        too = the pose (match side); heights as usual = the drawing. The first run must also show which of the three matrix sets is the
+        bones in the world (lowest bone near the court's height).
+
+57. **2026-12-21 (evening) — "120 (smoothed)" removed, cursor in the menus' style (built; NOT RUN YET).**
+    - Owner: real frames only. The "Frame rate" row is gone from PC SETTINGS and the RecompLauncher settings, and
+      `frame_interpolation` is set to false at every start, whatever an older settings file or the command line says
+      (log line "Frame interpolation is no longer offered: off"). The row comes back when there is a true choice.
+    - Cursor: SDK cherry-pick of `menu-cursor` a9788050 (33d6ae6d), style `src/topspin3_cursor.h` (white, red rim and
+      glow, from code). Shown only while a list, a picker or a message box is up and the mouse was used last; hidden in
+      play, with a pad and after a menu key. New rows under KEYBOARD AND MOUSE: Game cursor, Cursor size.
+    - Test: `mouse_menus.txt` with `--frame_interpolation=true` (boots, the log line, focus and clicks as in `mouse4`). By
+      hand, as pictures don't show a hardware cursor: its look, size and pressed state, gone in a rally.
 
 ## Test loop
 

@@ -31,6 +31,9 @@ def func(r, depth=0):
     k = []
     for _ in range(r.i()):
         t = r.b()
+        if t == 9:                                    # the game's own type: UTF-16 text
+            n = r.i(); r.p += 2 * n
+            k.append(r.d[r.p - 2 * n:r.p - 2].decode('utf-16-be', 'replace')); continue
         k.append(r.n() if t == 3 else r.s() if t == 4 else None)
     f['k'] = k
     f['protos'] = [func(r, depth + 1) for _ in range(r.i())]

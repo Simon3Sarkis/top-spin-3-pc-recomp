@@ -31,6 +31,7 @@
 #include <fmt/format.h>
 
 #include <rex/cvar.h>
+#include <rex/input/active_device.h>
 #include <rex/input/input.h>
 #include <rex/input/mnk/mnk_input_driver.h>
 #include <rex/logging.h>
@@ -57,6 +58,40 @@ Frame g_frame;              // the last whole frame of texts
 uint64_t g_frame_count = 0;
 std::once_flag g_thread_once;
 std::atomic<bool> g_menu_shown{false};
+std::function<void(bool)> g_show_cursor;  // set before the thread starts
+
+// Whether the mouse was the last thing used: moved or clicked, no pad and no menu key since.
+bool MouseUsedLast() {
+  namespace mnk = rex::input::mnk;
+  static bool mouse = false, seen = false;
+  static float last_x = 0, last_y = 0;
+  float x = 0, y = 0;
+  if (mnk::PointerInWindow(&x, &y)) {
+    mouse |= seen && (x != last_x || y != last_y);
+    seen = true;
+    last_x = x;
+    last_y = y;
+  }
+  mouse |= mnk::KeyDown("LMB") || mnk::KeyDown("RMB");
+  for (const char* key : {"Up", "Down", "Left", "Right", "Return", "Space", "Backspace", "Escape"}) {
+    if (mnk::KeyDown(key)) {
+      mouse = false;
+    }
+  }
+  if (rex::input::IsController(rex::input::LastUsedInput())) {
+    mouse = false;
+  }
+  return mouse;
+}
+
+void UpdateCursor(bool menu_up) {
+  static int shown = -1;
+  const bool show = MouseUsedLast() && menu_up;
+  if (g_show_cursor && int(show) != shown) {
+    shown = show;
+    g_show_cursor(show);
+  }
+}
 
 int64_t Ms(Clock::time_point t) {
   return std::chrono::duration_cast<std::chrono::milliseconds>(t.time_since_epoch()).count();
@@ -267,6 +302,7 @@ void Loop() {
         taken = false;
       }
       escape_taken = false;
+      UpdateCursor(false);
       continue;
     }
 
@@ -340,6 +376,7 @@ void Loop() {
     // A text prompting B and not START (a box's CANCEL, a popup's or picker's BACK; never the pause
     // menu's footer or play, run plan6c): Escape is B, also over the dimmed pause menu behind a box.
     const bool back_box = now - back_prompt_seen < 500;
+    UpdateCursor(has_list || carousel || back_box);
     const bool take_escape = esc ? escape_taken : ((has_list && !list.start_prompt) || back_box);
     if (take != taken) {
       mnk::TakeKey("LMB", take);
@@ -469,6 +506,16 @@ bool MenuShown() {
 
 bool MenuMouseEnabled() {
   return REXCVAR_GET(ts3_menu_mouse);
+}
+
+void SetMenuCursorSwitch(std::function<void(bool)> show) {
+  static bool set = false;
+  if (set) {
+    return;
+  }
+  set = true;
+  g_show_cursor = std::move(show);
+  std::call_once(g_thread_once, [] { std::thread(Loop).detach(); });
 }
 
 void OnTextDrawn(DrawnText text) {

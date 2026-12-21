@@ -107,3 +107,4 @@ SDK gap found and fixed: `XGetLanguage` always returned English (see Languages).
 - To find: whether the simulation steps per vblank, per frame or by the time base (decides how
   frame rates above 60 can keep the game speed); stopwatch a point and a replay against console
   footage; input latency from a pad press to the swing.
+- Found (NOTES 56, from the code): one 1/60 s step a picture in rallies, two in cut scenes; no clock and no catch-up.

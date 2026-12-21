@@ -18,10 +18,12 @@
 #include <rex/ui/overlay/launcher_overlay.h>
 #include <rex/ui/windowed_app_context.h>
 
+#include "topspin3_cursor.h"
 #include "topspin3_icon.h"
 #include "topspin3_install.h"
 #include "topspin3_launcher.h"
 #include "topspin3_menu.h"
+#include "topspin3_mouse.h"
 #include "topspin3_pc_settings.h"
 #include "topspin3_overlay.h"
 #include "topspin3_widescreen.h"
@@ -128,6 +130,23 @@ class TopSpin3App : public rex::ReXApp {
     ts3::SetMenuActions({
         [this]() { app_context().CallInUIThreadDeferred([this]() { CloseGameWindow(); }); },
     });
+    // The cursor in the menus' style, up only while a menu is and the mouse was used last.
+    if (window()) {
+      window()->SetMenuCursor(ts3::MakeMenuCursor());
+      ts3::SetMenuCursorSwitch([this](bool show) {
+        app_context().CallInUIThreadDeferred([this, show]() {
+          if (window()) {
+            window()->SetCursorVisibility(show ? rex::ui::Window::CursorVisibility::kVisible
+                                               : rex::ui::Window::CursorVisibility::kHidden);
+          }
+        });
+      });
+    }
+    // Real frames only: no in-between pictures, whatever an older settings file says.
+    if (rex::cvar::GetFlagByName("frame_interpolation") != "false") {
+      REXLOG_INFO("Frame interpolation is no longer offered: off");
+      rex::cvar::SetFlagByName("frame_interpolation", "false");
+    }
     ts3::SetupPerfOverlay(runtime());
     // Wide pictures: the cameras' aspect in the loaded image, the GPU's 2D and display settings; the
     // GPU state is rebuilt once for the X render scale.

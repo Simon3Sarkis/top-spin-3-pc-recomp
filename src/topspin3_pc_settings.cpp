@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <cstdlib>
 #include <chrono>
 #include <fstream>
 #include <future>
@@ -91,11 +93,9 @@ const std::vector<CvarRow>& CvarRows() {
   static const std::vector<CvarRow> rows = {
       {"mnk_mode", "Keyboard controls", {{"Off", "false"}, {"On", "true"}}},
       {"ts3_menu_mouse", "Mouse in menus", {{"Off", "false"}, {"On", "true"}}},
+      {"menu_cursor", "Game cursor", {{"Off", "false"}, {"On", "true"}}},
+      {"menu_cursor_scale", "Cursor size", {{"Small", "0.75"}, {"Normal", "1.00"}, {"Large", "1.50"}}},
       {"ts3_key_prompts", "Button pictures", {{"Device in use", "auto"}, {"Keys", "keyboard"}, {"Xbox", "pad"}, {"PlayStation", "playstation"}, {"Switch", "nintendo"}}},
-      // The game steps a fixed amount per frame (NOTES 23): above 60 it only plays fast, so instead
-      // of the SDK's frame-rate row, 60 game frames a second with an in-between frame drawn for each
-      // (NOTES 32; needs a 120 Hz or faster display).
-      {"frame_interpolation", "Frame rate", {{"60 (console)", "false"}, {"120 (smoothed)", "true"}}, "Performance"},
   };
   return rows;
 }
@@ -110,7 +110,13 @@ bool SameValue(std::string a, std::string b) {
   };
   norm(a);
   norm(b);
-  return a == b;
+  if (a == b) {
+    return true;
+  }
+  // Numbers: "1.0" is "1.000000".
+  char *end_a = nullptr, *end_b = nullptr;
+  const double x = std::strtod(a.c_str(), &end_a), y = std::strtod(b.c_str(), &end_b);
+  return end_a != a.c_str() && end_b != b.c_str() && !*end_a && !*end_b && std::fabs(x - y) < 1e-4;
 }
 
 std::vector<rex::ui::SettingsModel::Row> ModelRows() {
@@ -173,6 +179,7 @@ std::vector<PcPage> PcPages() {
     for (const auto& row : rows) {
       // anti_aliasing (the present pass's FXAA) is left out: the owner asked for MSAA levels instead,
       // and the game's own MSAA (guest 2x for the 3D scene) is fixed by the guest render targets.
+      // frame_rate too: above 60 the match only plays fast (NOTES 23, 56), so there is no choice to offer yet.
       if (row.page != name.model || row.choices.empty() || row.key == "frame_rate" ||
           row.key == "anti_aliasing") {
         continue;

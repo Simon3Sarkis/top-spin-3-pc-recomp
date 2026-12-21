@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 namespace ts3 {
@@ -23,6 +24,9 @@ struct DrawnText {
 bool MenuMouseEnabled();
 // A menu list with the game's focus is on screen (as the menu mouse sees it; false with it off).
 bool MenuShown();
+// The mouse cursor: `show` is called (from the menu mouse's thread) with true when one of the game's menus is up
+// and the mouse was used last, false in play and while a pad or the keyboard is used.
+void SetMenuCursorSwitch(std::function<void(bool)> show);
 // From the text-draw hook (guest draw thread), once per text.
 void OnTextDrawn(DrawnText text);
 

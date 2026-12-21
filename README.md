@@ -35,8 +35,7 @@ native Windows program, built with a fork of the
   player and venue pickers. While you use them, the game's prompts name your keys, in the menus, the
   career and Top Spin School (the few pad buttons that are pictures in the game's art stay).
   Controllers beyond Xbox wait for the shared input layer.
-- It runs at the console's 60 FPS. "120 (smoothed)" in PC SETTINGS draws an in-between frame (game
-  speed unchanged); uncapped, the game runs too fast.
+- It runs at the console's 60 FPS. Uncapped, the match runs too fast: it moves one fixed step per picture.
 - Ultra-wide (21:9) and a performance overlay are options.
 - PC SETTINGS and EXIT GAME are in the main menu. In the pause menu they are behind a switch: they
   work, but the panel has no white bars for them (the game's art has one per stock row).
