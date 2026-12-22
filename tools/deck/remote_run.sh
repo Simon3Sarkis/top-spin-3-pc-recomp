@@ -6,6 +6,7 @@
 #   CHECK_ONLY=1 only waits until no other game or build runs on the Deck, then stops.
 #   Lines "OVERLAP <time> <program>" in the output: another game or build ran meanwhile, so the run is no result.
 #   RUN=run_native.sh | run_nested.sh another starter than run.sh (Proton); run_nested.sh for scripts with window input.
+#   MAX_SECONDS=600 the longest a run may take: the Deck itself stops it then ("TIME LIMIT" in the output: no result).
 #   RUN_ENV=NAME=value one more variable for the game (e.g. MESA_SHADER_CACHE_DISABLE=true: no driver cache).
 # The run is a transient user service (systemd-run --user), so it survives the SSH session ending
 # (setsid nohup does not). Results land in work/runs/<name>.log and work/snaps/<name>/.
@@ -17,6 +18,7 @@ DEST="${DEST:-topspin3}"
 NAME="$1"; SCRIPT="$2"; shift 2
 EXTRA=$(printf ' %q' "$@")
 SAVE_ENV=""
+MAX_SECONDS="${MAX_SECONDS:-600}"
 [ "${SAVE:-}" = "1" ] && SAVE_ENV="-E SAVE=\$HOME/topspin3/save_fresh_profile"
 # Before every run: nobody else's game or build on the Deck, and no topspin3 either (it may be the owner's). Two games
 # at once ran it out of graphics memory and hung its driver (2026-12-21). Waits up to 30 minutes, then gives up (75).
@@ -34,13 +36,15 @@ done
 # Leftover wineserver/winedevice/xalia from the previous run in our own prefix keep ~50% of a core busy
 # and skew benchmarks: kill only processes whose environment names our prefix (topspin3-proton).
 ssh "$DECK" 'for p in $(pgrep -u "$(id -u)"); do tr "\0" "\n" 2>/dev/null < /proc/$p/environ | grep -q "^STEAM_COMPAT_DATA_PATH=.*topspin3-proton" && kill -9 $p 2>/dev/null; done; sleep 2' || true
-ssh "$DECK" "cd ~/$DEST && rm -rf userdata-$NAME snaps/$NAME && \
-  systemd-run --user --unit=ts3-$NAME --collect --working-directory=\$HOME/$DEST \
+ssh "$DECK" "t0=\$(date +%s); cd ~/$DEST && rm -rf userdata-$NAME snaps/$NAME && \
+  systemd-run --user --unit=ts3-$NAME --collect -p RuntimeMaxSec=$MAX_SECONDS -p TimeoutStopSec=10 --working-directory=\$HOME/$DEST \
     -E DISPLAY=:0 -E XDG_RUNTIME_DIR=/run/user/\$(id -u) $SAVE_ENV ${CACHE_ROOT:+-E CACHE_ROOT=$CACHE_ROOT} ${RUN_ENV:+-E $RUN_ENV} \
     bash -c 'tools/deck/${RUN:-run.sh} $NAME $SCRIPT$EXTRA > runs/$NAME.out 2>&1' >/dev/null && \
-  for i in \$(seq 1 200); do systemctl --user is-active -q ts3-$NAME || break; \
+  for i in \$(seq 1 $((MAX_SECONDS / 3 + 20))); do systemctl --user is-active -q ts3-$NAME || break; \
     o=\$(ps -eo comm= | grep -E '^($OTHERS)' | sort -u | tr '\\n' ' '); \
     [ -n \"\$o\" ] && echo \"OVERLAP \$(date +%T) \$o\"; sleep 3; done; \
+  [ \$((\$(date +%s) - t0)) -ge $MAX_SECONDS ] && echo 'TIME LIMIT: stopped after $MAX_SECONDS s, no result'; \
+  systemctl --user stop ts3-$NAME 2>/dev/null; \
   cat runs/$NAME.out"
 mkdir -p work/runs "work/snaps/$NAME"
 scp -q "$DECK:$DEST/runs/$NAME.post.txt" "work/runs/$NAME.post.txt" 2>/dev/null || true
