@@ -1875,8 +1875,10 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     - Deck `dwin_a` (23:32, no overlap): the pad unplugged with the menu open, then keys, then back as a DualSense, prompts right each
       time; window 1000x800 and 1720x720, full screen on and off with the menu open; unplugged and back in play; Quit to
       desktop with Yes ends the game. RB+START (the SDK's quit question, `quit_dialog`) does nothing while the menu is up.
-      PC: the unplugging part only (`pwin_c`); sizes and full screen on Windows queued (`pwin_d`).
-    - **Not run yet:** Windows sizes and full screen (`pwin_d`), Top Spin School (`pause_school`), German (`pause_size
+      PC: unplugging (`pwin_c`) and the two sizes, then the game froze at `set fullscreen` (`pwin_d`): the script holds the input lock
+      while Windows waits for the window's thread, which waits for that lock to read the pad for the menu. Fixed in the SDK (the
+      setting is applied in the UI thread, b8390242); `pwin_e` (00:45): all of it right on the PC too, Quit with Yes included.
+    - **Not run yet:** Screen mode changed in PC Settings on Windows (`pause_screen_mode`), Top Spin School (`pause_school`), German (`pause_size
       --user_language=3`), frame time and power against `--ts3_pause_menu=false` (`pause_cost`).
     - Known: PC Settings is English in every language; the menu makes no sounds of its own.
 
@@ -1895,6 +1897,11 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     in a run writes every setting, so the test's own settings file says false, and Defaults turns vibration on again for the rest of
     that run (`pause_keys`). So a run with a test pad also leaves the Deck's own controller out, in the script itself. Measured
     runs without a test pad need only the flag. `--hid_log_rumble=true` shows in every log what the game asked for.
+
+61. **2026-12-22 00:55 — The guest vblank flips between display and timer in a window on this PC's screen.** "Guest vblank" lines
+    per log: 57 (`pwin_e`), 41 (`pwin_c`), 9 (`pwin_b_t2`), 1 in the others of the last 90 runs. In `pwin_e` the 2 s stretches with a flip
+    show 58.97 FPS on average (18 of them), those without 59.96 (27), 30 FPS camera cuts left out. Cause as in GRAW 2's NOTES 52:
+    `vblank_from_display` on a display with a variable refresh rate. GRAW 2's fix has not run yet; take it once it has.
 
 ## Test loop
 

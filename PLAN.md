@@ -2,7 +2,7 @@
 
 - `ts3_pause_menu` (on): Resume, Camera, Camera follow, PC Settings, Exit match, Quit to desktop, in the game's look and font.
   Works in a match on the PC (1280x800, 4K) and on the Deck (keys, mouse, Apply, Discard, Defaults).
-- **Next:** sizes and full screen on Windows (fine on the Deck); Top Spin School;
+- **Next:** Screen mode in PC Settings on Windows; Top Spin School;
   German; frame time and power while paused. Then the slow step clock test (NOTES 56/57) and the cost per frame.
 
 ## Update 2026-12-21 evening: real frames above 60, slow frames, pause menu map (NOTES 56; nothing run yet)

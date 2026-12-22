@@ -1,0 +1,41 @@
+# Full screen the player's way, with the pause menu open: PC Settings > Display > Screen mode, Apply; and back (NOTES 58).
+# Start it windowed (--fullscreen=false), from a build folder of its own: Apply writes topspin3.user.toml beside the exe.
+0 log boot
++3000  pressuntil START 1500 640 664 122 3 3 16 90000
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++6000 press START 150
++500 waitpixel 706 446 15 176 9 40 40000
++1500 log 7 screen mode: borderless, Apply
++0 press START 120
++1500 press DOWN 90
++400 press DOWN 90
++400 press DOWN 90
++400 press A 90
++900 press RIGHT 90
++700 set present_capture_burst 1
++500 press B 90
++700 set present_capture_burst 1
++500 press A 90
++3000 set present_capture_burst 1
++1000 log 7 screen mode: windowed, Apply
++0 press A 90
++900 press LEFT 90
++700 set present_capture_burst 1
++500 press B 90
++700 press A 90
++3000 set present_capture_burst 1
++1000 press B 90
++2500 snap back_in_play
++500 log end
++0 quit
