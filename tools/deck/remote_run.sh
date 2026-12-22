@@ -3,6 +3,8 @@
 # Usage: tools/deck/remote_run.sh <name> <script.txt> [extra --flags...]
 #   SAVE=1 starts from the package's save_fresh_profile folder (a copy of a work/saves/ folder).
 #   CACHE_ROOT=<dir> a shader cache of its own (relative to the package; a new one = a cold run).
+#   CHECK_ONLY=1 only waits until no other game or build runs on the Deck, then stops.
+#   Lines "OVERLAP <time> <program>" in the output: another game or build ran meanwhile, so the run is no result.
 #   RUN_ENV=NAME=value one more variable for the game (e.g. MESA_SHADER_CACHE_DISABLE=true: no driver cache).
 # The run is a transient user service (systemd-run --user), so it survives the SSH session ending
 # (setsid nohup does not). Results land in work/runs/<name>.log and work/snaps/<name>/.
@@ -15,14 +17,29 @@ NAME="$1"; SCRIPT="$2"; shift 2
 EXTRA=$(printf ' %q' "$@")
 SAVE_ENV=""
 [ "${SAVE:-}" = "1" ] && SAVE_ENV="-E SAVE=\$HOME/topspin3/save_fresh_profile"
+# Before every run: nobody else's game or build on the Deck, and no topspin3 either (it may be the owner's). Two games
+# at once ran it out of graphics memory and hung its driver (2026-12-21). Waits up to 30 minutes, then gives up (75).
+# By program name (15 characters at most), not by command line: a helper script that only mentions a game isn't one.
+OTHERS='SuperOdyssey|fifastreet|forza3|knights|graw|clang|cc1plus|ld[.]lld'
+for i in $(seq 1 121); do
+  running=$(ssh "$DECK" 'ps -eo comm=') || { echo "the Deck can't be asked what runs on it: no run"; exit 75; }
+  other=$(echo "$running" | grep -E "^($OTHERS|topspin)" | sort -u | tr '\n' ' ' || true)
+  [ -z "$other" ] && break
+  [ "$i" -eq 121 ] && { echo "the Deck is busy: $other"; exit 75; }
+  [ "$i" -eq 1 ] && echo "waiting for the Deck: $other"
+  sleep 15
+done
+[ "${CHECK_ONLY:-}" = "1" ] && { echo "the Deck is free"; exit 0; }
 # Leftover wineserver/winedevice/xalia from the previous run in our own prefix keep ~50% of a core busy
 # and skew benchmarks: kill only processes whose environment names our prefix (topspin3-proton).
-ssh "$DECK" 'for p in $(pgrep -u "$(id -u)"); do tr "\0" "\n" 2>/dev/null < /proc/$p/environ | grep -q "^STEAM_COMPAT_DATA_PATH=.*topspin3-proton" && kill -9 $p 2>/dev/null; done; pkill -9 -u "$(id -u)" -x topspin3 2>/dev/null; sleep 2' || true
+ssh "$DECK" 'for p in $(pgrep -u "$(id -u)"); do tr "\0" "\n" 2>/dev/null < /proc/$p/environ | grep -q "^STEAM_COMPAT_DATA_PATH=.*topspin3-proton" && kill -9 $p 2>/dev/null; done; sleep 2' || true
 ssh "$DECK" "cd ~/$DEST && rm -rf userdata-$NAME snaps/$NAME && \
   systemd-run --user --unit=ts3-$NAME --collect --working-directory=\$HOME/$DEST \
     -E DISPLAY=:0 -E XDG_RUNTIME_DIR=/run/user/\$(id -u) $SAVE_ENV ${CACHE_ROOT:+-E CACHE_ROOT=$CACHE_ROOT} ${RUN_ENV:+-E $RUN_ENV} \
     bash -c 'tools/deck/${RUN:-run.sh} $NAME $SCRIPT$EXTRA > runs/$NAME.out 2>&1' >/dev/null && \
-  for i in \$(seq 1 200); do systemctl --user is-active -q ts3-$NAME || break; sleep 3; done; \
+  for i in \$(seq 1 200); do systemctl --user is-active -q ts3-$NAME || break; \
+    o=\$(ps -eo comm= | grep -E '^($OTHERS)' | sort -u | tr '\\n' ' '); \
+    [ -n \"\$o\" ] && echo \"OVERLAP \$(date +%T) \$o\"; sleep 3; done; \
   cat runs/$NAME.out"
 mkdir -p work/runs "work/snaps/$NAME"
 scp -q "$DECK:$DEST/runs/$NAME.log" "work/runs/$NAME.log" || true

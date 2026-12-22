@@ -18,9 +18,21 @@ for i in $(seq 1 "$PAIRS"); do
   env ${B_ENV:-} bash tools/deck/remote_run.sh "${LABEL}_b$i" "$SCRIPT" --vulkan_gpu_timestamp_buckets=true $B_FLAGS > "work/${LABEL}_b$i.out" 2>&1
 done
 python - "$LABEL" "$PAIRS" "$PHASE" <<'EOF'
-import re, statistics, subprocess, sys
+import os, re, statistics, subprocess, sys
 label, pairs, phase = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+def no_result(run):  # why remote_run.sh's output says this run doesn't count, or None
+    try:
+        out = open(f'work/{run}.out', encoding='utf-8', errors='replace').read()
+    except OSError:
+        return 'no output'
+    if 'OVERLAP' in out:
+        return 'another game or build ran on the Deck meanwhile'
+    if 'the Deck is busy' in out or "the Deck can't be asked" in out:
+        return 'the Deck was not free'
+    return None if os.path.exists(f'work/runs/{run}.log') else 'no log'
 def run_stats(run):
+    if no_result(run):
+        return None
     if 'phase: match' not in open(f'work/runs/{run}.log', encoding='utf-8', errors='replace').read():
         return None
     out = subprocess.run([sys.executable, 'tools/frame_stats.py', f'work/runs/{run}.log'], capture_output=True, text=True).stdout
@@ -55,7 +67,7 @@ for i in range(1, pairs + 1):
                      if s[3] else '')
             print(f'{label}_{side}{i}: {s[0]:.1f} fps, 60 held {s[1]}%, cpu {s[2][0]:.0f} MHz gpu {s[2][1]:.0f} MHz apu {s[2][2]:.1f} W{extra}')
         else:
-            print(f'{label}_{side}{i}: excluded (not in a match / no stats)')
+            print(f'{label}_{side}{i}: excluded ({no_result(f"{label}_{side}{i}") or "not in a match / no stats"})')
     if row['a'] and row['b']:
         diffs.append(row['b'][0] - row['a'][0])
 for side in 'ab':

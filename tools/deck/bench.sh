@@ -13,11 +13,23 @@ for i in $(seq 1 "$N"); do
   bash tools/deck/remote_run.sh "${LABEL}_$i" "$SCRIPT" "$@" > "work/${LABEL}_$i.out" 2>&1
 done
 python - "$LABEL" "$N" "$PHASE" <<'EOF'
-import re, statistics, subprocess, sys
+import os, re, statistics, subprocess, sys
 label, n, phase = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+def no_result(run):  # why remote_run.sh's output says this run doesn't count, or None
+    try:
+        out = open(f'work/{run}.out', encoding='utf-8', errors='replace').read()
+    except OSError:
+        return 'no output'
+    if 'OVERLAP' in out:
+        return 'another game or build ran on the Deck meanwhile'
+    if 'the Deck is busy' in out or "the Deck can't be asked" in out:
+        return 'the Deck was not free'
+    return None if os.path.exists(f'work/runs/{run}.log') else 'no log'
 vals = []
 for i in range(1, n + 1):
     run = f'{label}_{i}'
+    if why := no_result(run):
+        print(f'{run}: {why} - excluded'); continue
     ok = 'phase: match' in open(f'work/runs/{run}.log', encoding='utf-8', errors='replace').read()
     out = subprocess.run([sys.executable, 'tools/frame_stats.py', f'work/runs/{run}.log'], capture_output=True, text=True).stdout
     m = re.search(phase + r'\s+([\d.]+) fps.*60-held\s+(\d+)%', out)
