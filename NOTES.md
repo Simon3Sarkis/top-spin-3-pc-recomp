@@ -1920,10 +1920,42 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       mostly within 5 pixels of the run at 60 (17 at most, in its fast flight), the players' poses and places are the same.
     - The cut comes 0.36 / 0.46 / 0.42 s later than at 60. `ts3_match_state_log` (new, off; `s2_off60`): the match marks the point as over
       (match state + 0x30) and the game mode goes InGame -> CutScene 63, 64, 65 and 82 pictures after that. Counted per picture that is 0.35-0.46 s
-      more at 45. What counts them is not found; the UI's update, once a picture, is the first place to look.
-    - **Open:** after point 4 the players were still walking off in the rally camera 14 s later. `s2_slow45` with the same log is queued.
+      more at 45. What counts them: NOTES 64.
+    - `s2_slow45` (03:53, same script and log): over to cut in match steps 84 / 85 / 84 / 110, which at 45 are 63, 64, 63 and 82 pictures: the same
+      counts as at 60. So it is counted in pictures, by something outside the match's step list. That is the shot sequencer (NOTES 64).
+    - **Open:** after point 4 the players were still walking off in the rally camera 14 s later in `rally_slow45`. Not in `s2_slow45`: there the
+      cut came. So it happens sometimes, 1 of 2 runs. Cause: NOTES 64.
+    - `match_quick.txt` reaches the first serve 36 s after the script's start (`step_rally.txt`: about 65 s), with the same first point in the pictures.
     - Cut scenes at 45 are still slow (22.5 pictures/s, 45 steps/s) in both: they already take two steps a picture.
     - Sinking players: none in the 54 pictures of the near player's serve in these runs (45 and 60). No rally shots were in them.
+
+63. **2026-12-22 — Sinking players: feet do go below the court in some strokes, by a few cm (open).** PC, 60 FPS, stock steps, build `feet1`,
+    `rally_shots.txt` (`shots_a`): the short way in, then the shot button held and let go 60 times, 180 pictures.
+    - One pose written out (`ts3_feet_dump`) shows what the data is: `CAnimMatrixSync` + 0x14 holds the joints in the player's own space, y up, in cm,
+      the court at 0; + 0x20 is each joint's place relative to its parent (the first = the hips); + 0x34 the player's place on the court, height 0 all the time.
+      The set NOTES 56's log called the first (+ 0x10) is for the skin, its numbers aren't heights.
+    - A joint was below the court in 3 of the 70 two-second windows: -0.56, -1.09 and -3.33 cm, the last while the near player returned a ball low (hips 60 cm). `s2_off60`
+      (serves only): never. `s2_slow45`: -6.39 once, the player on the far side. The shoe's sole is lower than its joint, so it goes deeper still.
+    - The close pictures of the near player show nothing wrong; they were taken at fixed times, not at those moments.
+    - Not known: whether the console does the same (the strokes' own data) or a step after them (feet put on the ground) goes wrong here.
+    - Where to look next: the skeleton has foot targets of its own (`B_LeftFoot_IK`, `B_RightFoot_IK`); `sub_82746848` (called by 82748C90) finds the
+      left/right joint pairs by name, those two last. What uses the targets isn't found yet.
+    - Written, not committed yet: `ts3_feet_log` names the joint and the length of each such moment, `ts3_feet_snap=<cm>` takes four pictures of it.
+      **Not run yet:** `rally_long.txt` (`long_a`, about 5 minutes of play).
+
+64. **2026-12-22 — Why `ts3_step_clock=slow` cuts late after a point, and sometimes never (found by reading; the fix is written, not built or run).**
+    The camera shots come from a sequencer that runs once a picture, outside the match's step list (`CInGameSequencerBegin` 82857978 -> 828556B0,
+    then the shot scripts in 82859690 -> 82859528 -> 828594C0 -> 82858E30). In a picture with two steps it still runs once. Two things depend on that:
+    - **Late:** a shot script's "wait N" (kind 803CD57F, at 828592C0) adds 1 each time it runs and ends at N. After a point the script gets to its fourth
+      command, stays there for about 60 pictures, then the game mode changes to CutScene (`ts3_sequencer_log`, run `q60_a` at 60; that run was stopped by a quiet
+      lock after the four points, so it is a lead and no result). At 45 the same count takes 0.35 s longer.
+    - **Never:** the match says "the point is over" with a flag (sequencer + 0x10C -> + 0x85, raised at 827EEFE4) that is up for one step: in all four points of
+      `q60_a` it was down again in the next picture. The sequencer looks once a picture (82857658). If the first of two steps raises it, the second takes it
+      down before anyone looked, and the cut never comes. At 45 that is one step in four. The flag + 0x62 (start of a rally) is up for one step too.
+    - The fix, only with `slow` or `both`: in a picture with two steps a running wait counts two, and a flag that was up after either step is shown to
+      the sequencer once. With the clock `off` nothing changes.
+    - **Not run yet:** on the Deck, `rally_watch.txt` with the build from before the fix, twice `slow` at 45, once stock at 60 and at 45: points without a cut
+      should show with `slow` only. On the PC `fix45_a` (`step_points.txt`), then at least three runs a side before it may go on by default.
 
 ## Test loop
 

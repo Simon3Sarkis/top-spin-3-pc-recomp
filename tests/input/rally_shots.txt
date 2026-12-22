@@ -1,0 +1,249 @@
+# Real shots in a rally, for players sinking into the court (NOTES 56, 62): the short way in, then the shot button held and let go
+# over and over, a picture in each stroke. With --ts3_feet_log=true. Untimed: may share the PC.
+0 log boot
++3000 pressuntil START 1500 640 664 122 3 3 16 90000
++500 log menus
++500 pressuntil A 1500 706 446 15 176 9 40 90000
++500 snap in
++1500 log play
++300 press A 500
++250 snap r01a
++250 snap r01b
++250 snap r01c
++300 press A 500
++250 snap r02a
++250 snap r02b
++250 snap r02c
++300 press A 500
++250 snap r03a
++250 snap r03b
++250 snap r03c
++300 press A 500
++250 snap r04a
++250 snap r04b
++250 snap r04c
++300 press A 500
++250 snap r05a
++250 snap r05b
++250 snap r05c
++300 press A 500
++250 snap r06a
++250 snap r06b
++250 snap r06c
++300 press A 500
++250 snap r07a
++250 snap r07b
++250 snap r07c
++300 press A 500
++250 snap r08a
++250 snap r08b
++250 snap r08c
++300 press A 500
++250 snap r09a
++250 snap r09b
++250 snap r09c
++300 press A 500
++250 snap r10a
++250 snap r10b
++250 snap r10c
++300 press A 500
++250 snap r11a
++250 snap r11b
++250 snap r11c
++300 press A 500
++250 snap r12a
++250 snap r12b
++250 snap r12c
++300 press A 500
++250 snap r13a
++250 snap r13b
++250 snap r13c
++300 press A 500
++250 snap r14a
++250 snap r14b
++250 snap r14c
++300 press A 500
++250 snap r15a
++250 snap r15b
++250 snap r15c
++300 press A 500
++250 snap r16a
++250 snap r16b
++250 snap r16c
++300 press A 500
++250 snap r17a
++250 snap r17b
++250 snap r17c
++300 press A 500
++250 snap r18a
++250 snap r18b
++250 snap r18c
++300 press A 500
++250 snap r19a
++250 snap r19b
++250 snap r19c
++300 press A 500
++250 snap r20a
++250 snap r20b
++250 snap r20c
++300 press A 500
++250 snap r21a
++250 snap r21b
++250 snap r21c
++300 press A 500
++250 snap r22a
++250 snap r22b
++250 snap r22c
++300 press A 500
++250 snap r23a
++250 snap r23b
++250 snap r23c
++300 press A 500
++250 snap r24a
++250 snap r24b
++250 snap r24c
++300 press A 500
++250 snap r25a
++250 snap r25b
++250 snap r25c
++300 press A 500
++250 snap r26a
++250 snap r26b
++250 snap r26c
++300 press A 500
++250 snap r27a
++250 snap r27b
++250 snap r27c
++300 press A 500
++250 snap r28a
++250 snap r28b
++250 snap r28c
++300 press A 500
++250 snap r29a
++250 snap r29b
++250 snap r29c
++300 press A 500
++250 snap r30a
++250 snap r30b
++250 snap r30c
++300 press A 500
++250 snap r31a
++250 snap r31b
++250 snap r31c
++300 press A 500
++250 snap r32a
++250 snap r32b
++250 snap r32c
++300 press A 500
++250 snap r33a
++250 snap r33b
++250 snap r33c
++300 press A 500
++250 snap r34a
++250 snap r34b
++250 snap r34c
++300 press A 500
++250 snap r35a
++250 snap r35b
++250 snap r35c
++300 press A 500
++250 snap r36a
++250 snap r36b
++250 snap r36c
++300 press A 500
++250 snap r37a
++250 snap r37b
++250 snap r37c
++300 press A 500
++250 snap r38a
++250 snap r38b
++250 snap r38c
++300 press A 500
++250 snap r39a
++250 snap r39b
++250 snap r39c
++300 press A 500
++250 snap r40a
++250 snap r40b
++250 snap r40c
++300 press A 500
++250 snap r41a
++250 snap r41b
++250 snap r41c
++300 press A 500
++250 snap r42a
++250 snap r42b
++250 snap r42c
++300 press A 500
++250 snap r43a
++250 snap r43b
++250 snap r43c
++300 press A 500
++250 snap r44a
++250 snap r44b
++250 snap r44c
++300 press A 500
++250 snap r45a
++250 snap r45b
++250 snap r45c
++300 press A 500
++250 snap r46a
++250 snap r46b
++250 snap r46c
++300 press A 500
++250 snap r47a
++250 snap r47b
++250 snap r47c
++300 press A 500
++250 snap r48a
++250 snap r48b
++250 snap r48c
++300 press A 500
++250 snap r49a
++250 snap r49b
++250 snap r49c
++300 press A 500
++250 snap r50a
++250 snap r50b
++250 snap r50c
++300 press A 500
++250 snap r51a
++250 snap r51b
++250 snap r51c
++300 press A 500
++250 snap r52a
++250 snap r52b
++250 snap r52c
++300 press A 500
++250 snap r53a
++250 snap r53b
++250 snap r53c
++300 press A 500
++250 snap r54a
++250 snap r54b
++250 snap r54c
++300 press A 500
++250 snap r55a
++250 snap r55b
++250 snap r55c
++300 press A 500
++250 snap r56a
++250 snap r56b
++250 snap r56c
++300 press A 500
++250 snap r57a
++250 snap r57b
++250 snap r57c
++300 press A 500
++250 snap r58a
++250 snap r58b
++250 snap r58c
++300 press A 500
++250 snap r59a
++250 snap r59b
++250 snap r59c
++300 press A 500
++250 snap r60a
++250 snap r60b
++250 snap r60c
++500 quit
