@@ -34,6 +34,14 @@ rm -f "runs/$NAME.mon.txt"
 # A script with "snap do_..." lines sends keys, mouse and window sizes too.
 [ -n "$SCRIPT" ] && grep -q "snap do_" "$SCRIPT" && bash tools/deck/post_input.sh "$NAME" > "runs/$NAME.post.txt" 2>&1 &
 START=$(date +%s)
+# No test on the Deck vibrates (owner, 2026-12-21): last, so nothing before it wins. A run that saves its settings writes
+# this too, and Defaults turns it on again, so a run with a test pad also leaves the Deck's own controller out.
+case " $* " in *hid_virtual_pad=*)
+  export SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT="${SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT:-0x045e/0x02ea,0x045e/0x028e,0x054c/0x0ce6,0x054c/0x09cc,0x057e/0x2009}";;
+esac
+# hid_log_rumble shows in the log what the game asked for; a test pad logs what reached it ("[vpad] rumble").
+set -- "$@" --hid_log_rumble=true --hid_rumble_enabled=false
+echo "vibration off: ${*: -2}"
 "$PKG/topspin3" "${ARGS[@]}" "$@" > "runs/$NAME.stdout.txt" 2>&1
 echo "exit $? at $(date +%T)"
 LOG=$(find "$PKG" "$PKG/userdata-$NAME" -maxdepth 2 -name "*.log" -newermt "@$START" 2>/dev/null | grep -v "/runs/" | head -1)

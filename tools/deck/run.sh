@@ -38,6 +38,8 @@ echo "run $NAME: $(date +%T)"
 rm -f "runs/$NAME.mon.txt"
 # NO_MONITOR=1: skip the thread monitor (its /proc reads every few s can stall the game).
 [ -z "${NO_MONITOR:-}" ] && bash tools/deck/monitor.sh "runs/$NAME.mon.txt" 4 &
+# No test on the Deck vibrates (owner, 2026-12-21). Without a script it is a player's start (steam_launch.sh): as set there.
+[ -n "$SCRIPT" ] && set -- "$@" --hid_rumble_enabled=false
 "$PROTON" run "$PKG/topspin3.exe" "${ARGS[@]}" "$@" > "runs/$NAME.proton.txt" 2>&1
 echo "exit $? at $(date +%T)"
 LOG=$(ls -1t logs/*.log 2>/dev/null | head -1)

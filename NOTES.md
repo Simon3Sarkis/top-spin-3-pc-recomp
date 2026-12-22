@@ -1890,6 +1890,12 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     was running: it waited), then `dkeys_a` (Mario Odyssey started during it: 9 `OVERLAP` lines) to `dkeys_c`.
     - `tools/wsl_build.sh`: the Linux build and package under the shared `build.lock`, frozen while a timing run is on.
 
+60. **2026-12-21 23:55 — No test on the Deck vibrates (owner).** `run_native.sh` (and so `run_nested.sh`), `run.sh` with a script and
+    `launcher_test_linux.sh` add `--hid_rumble_enabled=false` as the last argument; the game's default stays on. Applying PC Settings
+    in a run writes every setting, so the test's own settings file says false, and Defaults turns vibration on again for the rest of
+    that run (`pause_keys`). So a run with a test pad also leaves the Deck's own controller out, in the script itself. Measured
+    runs without a test pad need only the flag. `--hid_log_rumble=true` shows in every log what the game asked for.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).
