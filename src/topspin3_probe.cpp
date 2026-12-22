@@ -5,15 +5,23 @@
 #include <atomic>
 #include <bit>
 #include <chrono>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <iterator>
 #include <mutex>
 #include <string>
+#include <thread>
+#include <vector>
 
 #include <fmt/format.h>
 
 #include <rex/cvar.h>
 #include <rex/hook.h>
 #include <rex/logging.h>
+#include <rex/runtime.h>
+#include <rex/system/interfaces/graphics.h>
+#include <rex/ui/presenter.h>
 
 #include "generated/default/topspin3_init.h"
 
@@ -25,6 +33,17 @@ REXCVAR_DEFINE_BOOL(ts3_probe_calls, false, "Top Spin 3",
 REXCVAR_DEFINE_BOOL(ts3_feet_log, false, "Top Spin 3",
                     "Research: every 2 s, how low each player's root and lowest bone went (players sinking into "
                     "the court, NOTES 56)")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+
+REXCVAR_DECLARE(std::string, input_script_snap_dir);
+REXCVAR_DEFINE_DOUBLE(ts3_feet_snap, 0.0, "Top Spin 3",
+                      "Research: with ts3_feet_log, save four pictures (dip<n>_<a-d> in input_script_snap_dir) when a "
+                      "joint goes this many cm below the court (0 = no pictures)")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+
+REXCVAR_DEFINE_INT32(ts3_feet_dump, 0, "Top Spin 3",
+                     "Research: with ts3_feet_log, write one step's whole pose of each player to the log, this many "
+                     "steps after the first pose")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
 
 namespace {
@@ -50,6 +69,42 @@ void Report() {
     }
   }
   REXLOG_INFO("ts3 probe: calls per second:{}", line);
+}
+
+// Four pictures of the game's output, one after another: the pose is drawn a picture or two after its step.
+void SnapDip(uint32_t number) {
+  std::thread([number] {
+    auto* runtime = rex::Runtime::instance();
+    auto* graphics = runtime ? runtime->graphics_system() : nullptr;
+    auto* presenter = graphics ? graphics->presenter() : nullptr;
+    std::vector<rex::ui::RawImage> images(4);
+    for (auto& image : images) {
+      if (!presenter || !presenter->CaptureGuestOutput(image)) {
+        return;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(16));
+    }
+    for (size_t n = 0; n < images.size(); ++n) {
+      const auto& image = images[n];
+      const uint32_t w = image.width, h = image.height, row = (w * 3 + 3) & ~3u;
+      uint8_t header[54] = {'B', 'M'};
+      const auto put = [&](int at, uint32_t v) { std::memcpy(header + at, &v, 4); };
+      put(2, 54 + row * h), put(10, 54), put(14, 40), put(18, w), put(22, h), put(34, row * h);
+      header[26] = 1, header[28] = 24;
+      std::ofstream out(std::filesystem::path(REXCVAR_GET(input_script_snap_dir)) /
+                            fmt::format("dip{:02}_{}.bmp", number, char('a' + n)),
+                        std::ios::binary);
+      out.write(reinterpret_cast<const char*>(header), sizeof(header));
+      std::vector<uint8_t> line(row, 0);
+      for (uint32_t y = h; y-- > 0;) {
+        const uint8_t* from = image.data.data() + size_t(y) * image.stride;
+        for (uint32_t x = 0; x < w; ++x) {
+          line[x * 3] = from[x * 4 + 2], line[x * 3 + 1] = from[x * 4 + 1], line[x * 3 + 2] = from[x * 4];
+        }
+        out.write(reinterpret_cast<const char*>(line.data()), row);
+      }
+    }
+  }).detach();
 }
 
 }  // namespace
@@ -142,11 +197,11 @@ REX_HOOK_RAW(sub_829BC960) {
   __imp__sub_829BC960(ctx, base);
 }
 
-// CAnimMatrixSync's update, once a step and player: takes the step's finished pose. From its code and the
-// matrix builder's (sub_8274C050): module + 0x20 = the bones' positions (3 floats, the first is the root's),
-// + 0x34 = one more position of the pose (what it is: not known), + 0x8C = the position count, + 0x10 / 0x14 /
-// 0x18 = three sets of bone matrices, + 0x90 = the matrix count. Y is up. Which matrix set is the bones in the
-// world is not known either, so all three are logged; where a matrix keeps its position is read off its shape.
+// CAnimMatrixSync's update, once a step and player: takes the step's finished pose. From its code, the matrix
+// builder's (sub_8274C050) and one written-out pose (run shots_a, NOTES 63): y is up, in cm; module + 0x20 = the
+// joints' places relative to their parent (the first is the hips'), + 0x34 = the player's place on the court,
+// + 0x90 = the matrix count, + 0x10 / 0x14 / 0x18 = three sets of matrices. Set + 0x14 is the joints in the player's
+// own space, the court at 0: matrix 0 is the player itself, 1 to 69 the joints, the rest unused.
 // If a player is seen in the ground and these heights stay as usual, the drawing is wrong, not the match.
 REX_HOOK_RAW(sub_829C4B00) {
   const uint32_t module = ctx.r3.u32;
@@ -157,7 +212,11 @@ REX_HOOK_RAW(sub_829C4B00) {
     };
     struct Player {
       uint32_t name = 0, steps = 0;
-      Range root, extra, lowest[3];
+      Range root, extra, lowest;
+      uint32_t dip = 0;  // steps with a joint more than 1 cm below the court, this time
+      float deepest = 0.0f, hips = 0.0f;
+      uint32_t joint = 0, first_step = 0, total = 0;
+      bool pictures = false;
       std::chrono::steady_clock::time_point since{};
     };
     static Player players[4];
@@ -174,25 +233,66 @@ REX_HOOK_RAW(sub_829C4B00) {
         player->name = name, player->since = now;
       }
       ++player->steps;
+      // The whole pose once: + 0x20 the positions, + 0x38 / 0x3C / 0x40 the matrices this function copies out.
+      static uint32_t dumped[4];
+      const size_t slot = player - players;
+      if (const uint32_t at = uint32_t(REXCVAR_GET(ts3_feet_dump)); at && ++dumped[slot] == at) {
+        const uint32_t bones = REX_LOAD_U32(module + 0x8C);
+        REXLOG_INFO("ts3 pose: player {:08X}, {} positions, {} matrices", name, bones, count);
+        for (uint32_t i = 0; i < bones && i < 256; ++i) {
+          const uint32_t p = positions + 12 * i;
+          REXLOG_INFO("ts3 pose: {:08X} p{} {:.3f} {:.3f} {:.3f}", name, i, value(p), value(p + 4), value(p + 8));
+        }
+        for (uint32_t set : {0x38u, 0x3Cu, 0x40u, 0x10u}) {
+          const uint32_t matrices = REX_LOAD_U32(module + set);
+          for (uint32_t i = 0; matrices && i < count; ++i) {
+            std::string line;
+            for (uint32_t k = 0; k < 16; ++k) {
+              line += fmt::format(" {:.3f}", value(matrices + 64 * i + 4 * k));
+            }
+            REXLOG_INFO("ts3 pose: {:08X} m{:X}.{}{}", name, set, i, line);
+          }
+        }
+      }
       player->root.Add(value(positions + 4));
       player->extra.Add(value(extra + 4));
-      for (uint32_t set = 0; set < 3; ++set) {
-        const uint32_t matrices = REX_LOAD_U32(module + 0x10 + 4 * set);
-        float low = 1e9f;
-        for (uint32_t i = 0; matrices && i < count; ++i) {
-          const uint32_t m = matrices + 64 * i;
-          const bool rows = value(m + 0x0C) == 0.0f && value(m + 0x1C) == 0.0f && value(m + 0x2C) == 0.0f;
-          low = std::min(low, value(m + (rows ? 0x34 : 0x1C)));
+      const uint32_t joints = REX_LOAD_U32(module + 0x14);
+      float low = 1e9f;
+      uint32_t lowest_joint = 0;
+      for (uint32_t i = 1; joints && i < 70 && i < count; ++i) {
+        if (const float y = value(joints + 64 * i + 0x34); y < low) {
+          low = y, lowest_joint = i;
         }
-        player->lowest[set].Add(low);
+      }
+      player->lowest.Add(low);
+      ++player->total;
+      static uint32_t dips = 0;
+      if (low < -1.0f) {
+        if (!player->dip++) {
+          player->deepest = 0.0f, player->first_step = player->total, player->pictures = false;
+        }
+        if (low < player->deepest) {
+          player->deepest = low, player->joint = lowest_joint, player->hips = value(positions + 4);
+        }
+        const double limit = REXCVAR_GET(ts3_feet_snap);
+        if (limit > 0.0 && low < -limit && !player->pictures && dips < 60) {
+          player->pictures = true;
+          SnapDip(++dips);
+          REXLOG_INFO("ts3 dip {}: player {:08X}, joint {} at {:.2f}, hips {:.2f}", dips, name, lowest_joint, low,
+                      value(positions + 4));
+        }
+      } else if (player->dip) {
+        REXLOG_INFO("ts3 dip: player {:08X}, {} steps from its step {}, deepest {:.2f} (joint {}), hips {:.2f}", name,
+                    player->dip, player->first_step, player->deepest, player->joint, player->hips);
+        player->dip = 0;
       }
       if (now - player->since >= std::chrono::seconds(2)) {
-        const auto& l = player->lowest;
-        REXLOG_INFO("ts3 feet: player {:08X}, {} steps, heights: root bone {:.2f} to {:.2f}, +34 {:.2f} to {:.2f}, "
-                    "lowest bone by matrix set {:.2f} to {:.2f} / {:.2f} to {:.2f} / {:.2f} to {:.2f}",
+        REXLOG_INFO("ts3 feet: player {:08X}, {} steps, heights: hips {:.2f} to {:.2f}, player {:.2f} to {:.2f}, "
+                    "lowest joint {:.2f} to {:.2f}",
                     name, player->steps, player->root.low, player->root.high, player->extra.low,
-                    player->extra.high, l[0].low, l[0].high, l[1].low, l[1].high, l[2].low, l[2].high);
-        *player = {};
+                    player->extra.high, player->lowest.low, player->lowest.high);
+        player->root = player->extra = player->lowest = {};
+        player->steps = 0;
         player->name = name, player->since = now;
       }
     }

@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -41,8 +42,14 @@ REXCVAR_DEFINE_BOOL(ts3_match_state_log, false, "Top Spin 3/Debug",
                     "seldom), with the step number")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
 
+REXCVAR_DEFINE_BOOL(ts3_sequencer_log, false, "Top Spin 3/Debug",
+                    "Research: what changes from picture to picture in the shot sequencer and the objects it points to; a "
+                    "value that changes in every picture is logged once, when it stops")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+
 namespace {
 
+std::atomic<uint32_t> g_core_runs{0};  // the UI's and commands' updates, for the log
 std::atomic<uint32_t> g_match_step{0};  // GameplayState + 0x220, for the logs
 
 // Module instance names (CRC32, module + 4) in the in-game schedule.
@@ -74,6 +81,12 @@ bool g_extra_step = false;  // this picture gets a second step
 // In a rally the list has it, so the separate run would take the pad's new presses before the rally sees them.
 std::atomic<bool> g_skip_core{false};
 
+// The shot sequencer runs once a picture, outside the step list, so a second step needs two things from it (NOTES 64):
+// its waits count pictures, and it reads flags the match raises for one step only.
+constexpr uint32_t kWaitCommand = 0x803CD57F;         // a shot script's "wait N"
+constexpr uint32_t kStepFlags[] = {0x62, 0x85};       // in the object at sequencer + 0x10C: 0x85 = the point is over
+std::atomic<uint32_t> g_raised[std::size(kStepFlags)];  // the object whose flag a step raised, until the sequencer ran
+
 struct Counts {
   uint32_t pictures = 0, steps = 0, extra = 0, empty = 0;
 } g_counts;
@@ -101,8 +114,8 @@ void LogCounts(std::chrono::steady_clock::time_point now) {
   if (s < 2.0) {
     return;
   }
-  REXLOG_INFO("ts3 steps: {:.1f} pictures/s, {:.1f} steps/s ({} extra, {} pictures without a step)",
-              g_counts.pictures / s, g_counts.steps / s, g_counts.extra, g_counts.empty);
+  REXLOG_INFO("ts3 steps: {:.1f} pictures/s, {:.1f} steps/s ({} extra, {} pictures without a step), UI {:.1f}/s",
+              g_counts.pictures / s, g_counts.steps / s, g_counts.extra, g_counts.empty, g_core_runs.exchange(0) / s);
   g_counts = {};
   last = now;
 }
@@ -162,6 +175,11 @@ void Picture(PPCContext& ctx, uint8_t* base, uint32_t threading) {
   g_debt -= due;
   // A rally picture that is most of a step behind. (Not for online play: both machines count steps together.)
   const bool rally = !two_steps && Active(base, FindModule(ctx, base, kRally));
+  if (two_steps) {  // a cut scene: nothing of the last point is left to tell (a pause keeps it)
+    for (auto& raised : g_raised) {
+      raised = 0;
+    }
+  }
   g_extra_step = mode != Mode::kOff && rally && g_debt >= 0.9;
   if (g_extra_step) {
     g_debt -= 1.0;
@@ -217,8 +235,11 @@ REX_HOOK_RAW(sub_829997A0) {
       }
       ctx.r3.u64 = self;
     }
-    if (name == kCore && g_skip_core.exchange(false, std::memory_order_acq_rel)) {
-      return;
+    if (name == kCore) {
+      if (g_skip_core.exchange(false, std::memory_order_acq_rel)) {
+        return;
+      }
+      ++g_core_runs;
     }
   }
   __imp__sub_829997A0(ctx, base);
@@ -240,6 +261,14 @@ REX_HOOK_RAW(sub_82951BA0) {
 REX_HOOK_RAW(sub_827EF098) {
   const uint32_t self = ctx.r3.u32;
   __imp__sub_827EF098(ctx, base);
+  if (StepMode() != Mode::kOff) {
+    const uint32_t flags = REX_LOAD_U32(self + 0x54);
+    for (size_t i = 0; flags && i < std::size(kStepFlags); ++i) {
+      if (REX_LOAD_U8(flags + kStepFlags[i])) {
+        g_raised[i] = flags;
+      }
+    }
+  }
   if (!REXCVAR_GET(ts3_match_state_log)) {
     return;
   }
@@ -258,5 +287,96 @@ REX_HOOK_RAW(sub_827EF098) {
   }
   if (!line.empty()) {
     REXLOG_INFO("ts3 state: step {}:{}", g_match_step.load(), line);
+  }
+}
+
+// CInGameSequencerBegin, once a rally picture, before its steps: reads what the last picture's steps left. A flag that
+// the first of two steps raised is down again by now; show it for this one update.
+REX_HOOK_RAW(sub_82857978) {
+  if (StepMode() == Mode::kOff) {
+    __imp__sub_82857978(ctx, base);
+    return;
+  }
+  const uint32_t sequencer = REX_LOAD_U32(ctx.r3.u32 + 0x10);
+  const uint32_t flags = sequencer ? REX_LOAD_U32(sequencer + 0x10C) : 0;
+  uint32_t shown = 0;
+  for (size_t i = 0; i < std::size(kStepFlags) && !shown; ++i) {
+    if (const uint32_t raised = g_raised[i].exchange(0); raised && raised == flags && !REX_LOAD_U8(flags + kStepFlags[i])) {
+      shown = flags + kStepFlags[i];
+      REX_STORE_U8(shown, 1);
+      REXLOG_INFO("ts3 step clock: flag + {:X} was up for the first of two steps only, shown to the sequencer now", kStepFlags[i]);
+    }
+  }
+  __imp__sub_82857978(ctx, base);
+  if (shown) {
+    REX_STORE_U8(shown, 0);
+  }
+}
+
+// One command of a shot script (r4): + 0x10 its run (+ 0xC = pictures waited so far), + 0x14 the part it is at (+ 4 = its
+// kind). The wait adds one a picture; a picture with two steps is worth two.
+REX_HOOK_RAW(sub_82858E30) {
+  const uint32_t command = ctx.r4.u32;
+  if (g_extra_step && command) {
+    const uint32_t run = REX_LOAD_U32(command + 0x10), part = REX_LOAD_U32(command + 0x14);
+    if (run && part && REX_LOAD_U32(part + 4) == kWaitCommand) {
+      if (const uint32_t waited = REX_LOAD_U32(run + 0xC); waited && waited < 0x10000) {
+        REX_STORE_U32(run + 0xC, waited + 1);
+      }
+    }
+  }
+  __imp__sub_82858E30(ctx, base);
+}
+
+// The shot sequencer's update, once a picture in every mode (it asks for the cut scene after a point).
+REX_HOOK_RAW(sub_828556B0) {
+  const uint32_t self = ctx.r3.u32;
+  __imp__sub_828556B0(ctx, base);
+  if (!REXCVAR_GET(ts3_sequencer_log)) {
+    return;
+  }
+  struct Region {
+    uint32_t pointer, size;  // 0 = the sequencer itself, else the offset of the pointer to it
+    uint32_t address = 0;
+    std::vector<uint32_t> before, first, streak;
+  };
+  static Region regions[] = {{0, 0x20C}, {0x10C, 0x100}, {0x9C, 0x200}, {0xF4, 0x380}, {0xF8, 0x200}, {0xBC, 0x100}, {0xCC, 0x100}};
+  static uint32_t picture = 0;
+  ++picture;
+  std::string line;
+  for (Region& r : regions) {
+    const uint32_t address = r.pointer ? REX_LOAD_U32(self + r.pointer) : self;
+    const uint32_t words = r.size / 4;
+    if (address != r.address) {
+      line += fmt::format(" [{:X}] at {:08X}", r.pointer, address);
+      r.address = address;
+      r.before.assign(words, 0);
+      r.first.assign(words, 0);
+      r.streak.assign(words, 0);
+      for (uint32_t i = 0; address && i < words; ++i) {
+        r.before[i] = REX_LOAD_U32(address + 4 * i);
+      }
+      continue;
+    }
+    for (uint32_t i = 0; address && i < words; ++i) {
+      const uint32_t value = REX_LOAD_U32(address + 4 * i);
+      if (value != r.before[i]) {
+        if (++r.streak[i] == 1) {
+          r.first[i] = r.before[i];
+        }
+        if (r.streak[i] <= 2) {
+          line += fmt::format(" {:X}+{:X}:{:X}>{:X}", r.pointer, 4 * i, r.before[i], value);
+        }
+      } else if (r.streak[i]) {
+        if (r.streak[i] > 2) {
+          line += fmt::format(" {:X}+{:X}:ran {} pictures {:X}>{:X}", r.pointer, 4 * i, r.streak[i], r.first[i], value);
+        }
+        r.streak[i] = 0;
+      }
+      r.before[i] = value;
+    }
+  }
+  if (!line.empty()) {
+    REXLOG_INFO("ts3 seq: picture {}, step {}:{}", picture, g_match_step.load(), line);
   }
 }

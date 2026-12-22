@@ -1,0 +1,49 @@
+# The first game's four points, one serve press each, by the short way in (match_quick.txt), for the match speed below 60 (NOTES 62):
+# step_rally.txt's presses and pictures.
+0 log boot
++3000 pressuntil START 1500 640 664 122 3 3 16 90000
++500 log menus
++500 pressuntil A 1500 706 446 15 176 9 40 90000
++500 snap in
++1500 log serve 1
++0 press A 150
++350 snap p1_1
++500 snap p1_2
++500 snap p1_3
++500 snap p1_4
++500 snap p1_5
++500 snap p1_6
++500 waitpixel 400 446 15 176 9 40 60000
++1500 log serve 2
++0 press A 150
++350 snap p2_1
++500 snap p2_2
++500 snap p2_3
++500 snap p2_4
++500 snap p2_5
++500 snap p2_6
++500 waitpixel 706 446 15 176 9 40 60000
++1500 log serve 3
++0 press A 150
++350 snap p3_1
++500 snap p3_2
++500 snap p3_3
++500 snap p3_4
++500 snap p3_5
++500 snap p3_6
++500 waitpixel 400 446 15 176 9 40 60000
++1500 log serve 4
++0 press A 150
++350 snap p4_1
++500 snap p4_2
++500 snap p4_3
++500 snap p4_4
++500 snap p4_5
++500 snap p4_6
++3000 snap p4_7
++3000 snap p4_8
++3000 snap p4_9
++3000 snap p4_10
++6000 snap p4_11
++6000 snap end
++500 quit
