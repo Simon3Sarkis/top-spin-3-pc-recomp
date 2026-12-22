@@ -2,7 +2,9 @@
 
 - `ts3_pause_menu` (on): Resume, Camera, Camera follow, PC Settings, Exit match, Quit to desktop, in the game's look and font.
   Works in a match on the PC (1280x800, 4K) and on the Deck (keys, mouse, Apply, Discard, Defaults).
-- **Next:** frame time and power while paused. Then the slow step clock test (NOTES 56/57) and the cost per frame.
+- **Done:** all nine pause menu checks (NOTES 58): PC and Deck, School, German, 4K; no cost on the Deck.
+- **Next:** `ts3_step_clock=slow` (NOTES 62): the rally is right at 45, the cut after a point is late or missing. Then sinking players
+  in real rally shots, the cursor by mouse, the cost per frame.
 
 ## Update 2026-12-21 evening: real frames above 60, slow frames, pause menu map (NOTES 56; nothing run yet)
 

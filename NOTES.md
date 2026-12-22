@@ -1882,7 +1882,9 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     - School, Deck `dschool_a` (01:08): the menu's lesson rows show, Exit lesson with Yes goes to the lesson list. Vibration was off.
       `dschool_b` (02:02): Camera to TV close and Resume, Restart lesson with No (menu stays) and Yes (back at the lesson's introduction).
     - German, Deck `dde_a` (02:15): rows, values, notes, question and bar in German; the PC Settings page stays English.
-    - **Not run yet:** frame time and power against `--ts3_pause_menu=false` (`pause_cost`).
+    - Cost, Deck, native, 1280x720, `pause_cost`, two runs a side, no overlap (`dcost_on1/2`, `dcost_off1/2`), 25 s paused: 60.0 FPS and 16.67 ms in
+      all four, worst frame 17.7 ms; APU power 7.09 / 7.13 W with this menu, 7.20 / 7.04 W with the console's (play: 7.0-7.5 W). No difference.
+      **All nine checks are done.**
     - Known: PC Settings is English in every language; the menu makes no sounds of its own.
 
 59. **2026-12-21 (evening) — One game at a time on the Deck.** Two games at once hung its graphics driver today (Mario
@@ -1916,9 +1918,10 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     | 45, stock (`rally_off45`) | 8.81 s | - | - | - |
     - `slow` runs 60 steps/s at 45 pictures/s in the rally (30 extra in 2 s). At the same moment after the press (six snaps to 2.9 s) the ball is
       mostly within 5 pixels of the run at 60 (17 at most, in its fast flight), the players' poses and places are the same.
-    - **Open:** the cut comes 0.35-0.46 s later than at 60; after point 4 the players were still walking off in the rally camera 14 s
-      later. Something after the point counts pictures, not steps, or tests for one exact step. `ts3_match_state_log` (new, off: the
-      game mode's changes and the match state's, by step) is to show it: `s2_off60`, `s2_slow45`, `s2_off45`, not run yet.
+    - The cut comes 0.36 / 0.46 / 0.42 s later than at 60. `ts3_match_state_log` (new, off; `s2_off60`): the match marks the point as over
+      (match state + 0x30) and the game mode goes InGame -> CutScene 63, 64, 65 and 82 pictures after that. Counted per picture that is 0.35-0.46 s
+      more at 45. What counts them is not found; the UI's update, once a picture, is the first place to look.
+    - **Open:** after point 4 the players were still walking off in the rally camera 14 s later. `s2_slow45` with the same log is queued.
     - Cut scenes at 45 are still slow (22.5 pictures/s, 45 steps/s) in both: they already take two steps a picture.
     - Sinking players: none in the 54 pictures of the near player's serve in these runs (45 and 60). No rally shots were in them.
 

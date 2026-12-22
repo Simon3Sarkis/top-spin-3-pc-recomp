@@ -16,6 +16,9 @@
 #include <atomic>
 #include <chrono>
 #include <string>
+#include <vector>
+
+#include <fmt/format.h>
 
 #include <rex/cvar.h>
 #include <rex/hook.h>
@@ -29,10 +32,18 @@ REXCVAR_DEFINE_STRING(ts3_step_clock, "off", "Top Spin 3",
     .allowed({"off", "slow", "both"})
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
 REXCVAR_DEFINE_BOOL(ts3_step_clock_log, false, "Top Spin 3/Debug",
-                    "Every 2 s: pictures, steps, extra steps and pictures without a step")
+                    "Every 2 s: pictures, steps, extra steps and pictures without a step; and each rally's length by the "
+                    "real clock, in pictures and in steps")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+
+REXCVAR_DEFINE_BOOL(ts3_match_state_log, false, "Top Spin 3/Debug",
+                    "Research: the game mode's changes, and every step's changes in the match state (offsets that change "
+                    "seldom), with the step number")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
 
 namespace {
+
+std::atomic<uint32_t> g_match_step{0};  // GameplayState + 0x220, for the logs
 
 // Module instance names (CRC32, module + 4) in the in-game schedule.
 constexpr uint32_t kThreading = 0x52D5BBD5;         // the whole in-game picture
@@ -96,6 +107,26 @@ void LogCounts(std::chrono::steady_clock::time_point now) {
   last = now;
 }
 
+// Each stretch of rally (from the wait for the serve to the cut after the point): begin and end.
+void LogRally(std::chrono::steady_clock::time_point now, bool rally, uint32_t steps) {
+  static bool was = false;
+  static std::chrono::steady_clock::time_point begin;
+  static uint32_t pictures = 0, total = 0;
+  if (rally != was) {
+    if (rally) {
+      REXLOG_INFO("ts3 rally: begins");
+      begin = now;
+      pictures = total = 0;
+    } else {
+      REXLOG_INFO("ts3 rally: ends after {:.3f} s, {} pictures, {} steps",
+                  std::chrono::duration<double>(now - begin).count(), pictures, total);
+    }
+    was = rally;
+  }
+  ++pictures;
+  total += steps;
+}
+
 // One in-game picture.
 void Picture(PPCContext& ctx, uint8_t* base, uint32_t threading) {
   using Clock = std::chrono::steady_clock;
@@ -130,12 +161,17 @@ void Picture(PPCContext& ctx, uint8_t* base, uint32_t threading) {
 
   g_debt -= due;
   // A rally picture that is most of a step behind. (Not for online play: both machines count steps together.)
-  g_extra_step = !two_steps && g_debt >= 0.9 && Active(base, FindModule(ctx, base, kRally));
+  const bool rally = !two_steps && Active(base, FindModule(ctx, base, kRally));
+  g_extra_step = mode != Mode::kOff && rally && g_debt >= 0.9;
   if (g_extra_step) {
     g_debt -= 1.0;
     ++g_counts.extra;
   }
-  g_counts.steps += uint32_t(due) + (g_extra_step ? 1 : 0);
+  const uint32_t steps = uint32_t(due) + (g_extra_step ? 1 : 0);
+  g_counts.steps += steps;
+  if (REXCVAR_GET(ts3_step_clock_log)) {
+    LogRally(now, rally, steps);
+  }
   // At most one step is carried over: below 30 pictures a second the match slows down, as stock does below 60.
   g_debt = std::clamp(g_debt, mode == Mode::kBoth ? -1.0 : -0.5, 1.0);
   // The display's rate is never exactly 60 (59.94 would add a step every 17 s): let small errors fade.
@@ -168,7 +204,7 @@ bool TwoSteps(PPCContext& ctx, uint8_t* base) {
 
 // CModuleProcessor's update: runs its list of modules (some on their own threads).
 REX_HOOK_RAW(sub_829997A0) {
-  if (StepMode() != Mode::kOff) {
+  if (StepMode() != Mode::kOff || REXCVAR_GET(ts3_step_clock_log)) {
     const uint32_t name = REX_LOAD_U32(ctx.r3.u32 + 4);
     if (name == kThreading && Active(base, ctx.r3.u32)) {
       Picture(ctx, base, ctx.r3.u32);
@@ -186,4 +222,41 @@ REX_HOOK_RAW(sub_829997A0) {
     }
   }
   __imp__sub_829997A0(ctx, base);
+}
+
+// CGameModeSelector's update, once a picture: + 0x14 the wanted mode, + 0x18 the current one.
+REX_HOOK_RAW(sub_82951BA0) {
+  if (REXCVAR_GET(ts3_match_state_log)) {
+    const uint32_t wanted = REX_LOAD_U32(REX_LOAD_U32(ctx.r3.u32 + 0x14));
+    const uint32_t current = REX_LOAD_U32(REX_LOAD_U32(ctx.r3.u32 + 0x18));
+    if (wanted != current) {
+      REXLOG_INFO("ts3 mode: {:08X} -> {:08X} at step {}", current, wanted, g_match_step.load());
+    }
+  }
+  __imp__sub_82951BA0(ctx, base);
+}
+
+// The match's step (it raises GameplayState + 0x220).
+REX_HOOK_RAW(sub_827EF098) {
+  const uint32_t self = ctx.r3.u32;
+  __imp__sub_827EF098(ctx, base);
+  if (!REXCVAR_GET(ts3_match_state_log)) {
+    return;
+  }
+  constexpr uint32_t kSize = 0x300;
+  static std::vector<uint32_t> before(kSize / 4);
+  static std::vector<uint32_t> changes(kSize / 4);
+  const uint32_t state = REX_LOAD_U32(self + 0x40);
+  g_match_step = REX_LOAD_U32(state + 0x220);
+  std::string line;
+  for (uint32_t i = 0; i < kSize / 4; ++i) {
+    const uint32_t value = REX_LOAD_U32(state + 4 * i);
+    if (value != before[i] && ++changes[i] <= 150) {
+      line += fmt::format(" +{:X}:{:X}>{:X}", 4 * i, before[i], value);
+    }
+    before[i] = value;
+  }
+  if (!line.empty()) {
+    REXLOG_INFO("ts3 state: step {}:{}", g_match_step.load(), line);
+  }
 }
