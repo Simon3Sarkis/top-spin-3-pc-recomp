@@ -1880,8 +1880,9 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       setting is applied in the UI thread, b8390242); `pwin_e` (00:45): all of it right on the PC too, Quit with Yes included.
     - PC Settings > Screen mode, windowed to borderless and back with Apply, on Windows with the menu open: right (`pmode_a`, 01:27).
     - School, Deck `dschool_a` (01:08): the menu's lesson rows show, Exit lesson with Yes goes to the lesson list. Vibration was off.
-    - **Not run yet:** School's Resume, Camera and Restart (the script paused one screen early; corrected), German (`pause_size
-      --user_language=3`), frame time and power against `--ts3_pause_menu=false` (`pause_cost`).
+      `dschool_b` (02:02): Camera to TV close and Resume, Restart lesson with No (menu stays) and Yes (back at the lesson's introduction).
+    - German, Deck `dde_a` (02:15): rows, values, notes, question and bar in German; the PC Settings page stays English.
+    - **Not run yet:** frame time and power against `--ts3_pause_menu=false` (`pause_cost`).
     - Known: PC Settings is English in every language; the menu makes no sounds of its own.
 
 59. **2026-12-21 (evening) — One game at a time on the Deck.** Two games at once hung its graphics driver today (Mario
@@ -1904,6 +1905,22 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     per log: 57 (`pwin_e`), 41 (`pwin_c`), 9 (`pwin_b_t2`), 1 in the others of the last 90 runs. In `pwin_e` the 2 s stretches with a flip
     show 58.97 FPS on average (18 of them), those without 59.96 (27), 30 FPS camera cuts left out. Cause as in GRAW 2's NOTES 52:
     `vblank_from_display` on a display with a variable refresh rate. GRAW 2's fix has not run yet; take it once it has.
+
+62. **2026-12-22 — `ts3_step_clock=slow` at 45 FPS: the rally is right, the end of a point is late. Stays off.** PC, build `step1`,
+    `step_rally.txt` (the first game, one serve press a point, nothing else), `--ts3_step_clock_log=true`; 45 by
+    `--video_mode_refresh_rate=45`. The same script gives the same points: point 1 took 6.372 and 6.374 s in two runs at 60.
+    | From the serve press to the cut after the point | 1 | 2 | 3 | 4 |
+    |---|---|---|---|---|
+    | 60, stock (`rally2_off60`) | 6.37 s | 6.01 s | 6.40 s | 6.67 s |
+    | 45, `slow` (`rally_slow45`) | 6.73 s | 6.47 s | 6.82 s | none in the 14 s that were left |
+    | 45, stock (`rally_off45`) | 8.81 s | - | - | - |
+    - `slow` runs 60 steps/s at 45 pictures/s in the rally (30 extra in 2 s). At the same moment after the press (six snaps to 2.9 s) the ball is
+      mostly within 5 pixels of the run at 60 (17 at most, in its fast flight), the players' poses and places are the same.
+    - **Open:** the cut comes 0.35-0.46 s later than at 60; after point 4 the players were still walking off in the rally camera 14 s
+      later. Something after the point counts pictures, not steps, or tests for one exact step. `ts3_match_state_log` (new, off: the
+      game mode's changes and the match state's, by step) is to show it: `s2_off60`, `s2_slow45`, `s2_off45`, not run yet.
+    - Cut scenes at 45 are still slow (22.5 pictures/s, 45 steps/s) in both: they already take two steps a picture.
+    - Sinking players: none in the 54 pictures of the near player's serve in these runs (45 and 60). No rally shots were in them.
 
 ## Test loop
 
