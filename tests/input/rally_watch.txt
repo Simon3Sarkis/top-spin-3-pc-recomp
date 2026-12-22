@@ -1,0 +1,410 @@
+# Four minutes of play with the shot button only and a picture a stroke: the short way in, then hold and let go (it serves, hits
+# and skips the cut scenes). For players sinking into the court (with --ts3_feet_log=true) and, at 45 FPS with ts3_step_clock=slow,
+# for points whose cut never comes (the players keep walking in the rally camera and nothing more happens). NOTES 63, 64.
+0 log boot
++3000 pressuntil START 1500 640 664 122 3 3 16 90000
++500 log menus
++500 pressuntil A 1500 706 446 15 176 9 40 90000
++500 snap in
++1500 log play
++300 press A 500
++900 snap k001
++300 press A 500
++900 snap k002
++300 press A 500
++900 snap k003
++300 press A 500
++900 snap k004
++300 press A 500
++900 snap k005
++300 press A 500
++900 snap k006
++300 press A 500
++900 snap k007
++300 press A 500
++900 snap k008
++300 press A 500
++900 snap k009
++300 press A 500
++900 snap k010
++300 press A 500
++900 snap k011
++300 press A 500
++900 snap k012
++300 press A 500
++900 snap k013
++300 press A 500
++900 snap k014
++300 press A 500
++900 snap k015
++300 press A 500
++900 snap k016
++300 press A 500
++900 snap k017
++300 press A 500
++900 snap k018
++300 press A 500
++900 snap k019
++300 press A 500
++900 snap k020
++300 press A 500
++900 snap k021
++300 press A 500
++900 snap k022
++300 press A 500
++900 snap k023
++300 press A 500
++900 snap k024
++300 press A 500
++900 snap k025
++300 press A 500
++900 snap k026
++300 press A 500
++900 snap k027
++300 press A 500
++900 snap k028
++300 press A 500
++900 snap k029
++300 press A 500
++900 snap k030
++300 press A 500
++900 snap k031
++300 press A 500
++900 snap k032
++300 press A 500
++900 snap k033
++300 press A 500
++900 snap k034
++300 press A 500
++900 snap k035
++300 press A 500
++900 snap k036
++300 press A 500
++900 snap k037
++300 press A 500
++900 snap k038
++300 press A 500
++900 snap k039
++300 press A 500
++900 snap k040
++300 press A 500
++900 snap k041
++300 press A 500
++900 snap k042
++300 press A 500
++900 snap k043
++300 press A 500
++900 snap k044
++300 press A 500
++900 snap k045
++300 press A 500
++900 snap k046
++300 press A 500
++900 snap k047
++300 press A 500
++900 snap k048
++300 press A 500
++900 snap k049
++300 press A 500
++900 snap k050
++300 press A 500
++900 snap k051
++300 press A 500
++900 snap k052
++300 press A 500
++900 snap k053
++300 press A 500
++900 snap k054
++300 press A 500
++900 snap k055
++300 press A 500
++900 snap k056
++300 press A 500
++900 snap k057
++300 press A 500
++900 snap k058
++300 press A 500
++900 snap k059
++300 press A 500
++900 snap k060
++300 press A 500
++900 snap k061
++300 press A 500
++900 snap k062
++300 press A 500
++900 snap k063
++300 press A 500
++900 snap k064
++300 press A 500
++900 snap k065
++300 press A 500
++900 snap k066
++300 press A 500
++900 snap k067
++300 press A 500
++900 snap k068
++300 press A 500
++900 snap k069
++300 press A 500
++900 snap k070
++300 press A 500
++900 snap k071
++300 press A 500
++900 snap k072
++300 press A 500
++900 snap k073
++300 press A 500
++900 snap k074
++300 press A 500
++900 snap k075
++300 press A 500
++900 snap k076
++300 press A 500
++900 snap k077
++300 press A 500
++900 snap k078
++300 press A 500
++900 snap k079
++300 press A 500
++900 snap k080
++300 press A 500
++900 snap k081
++300 press A 500
++900 snap k082
++300 press A 500
++900 snap k083
++300 press A 500
++900 snap k084
++300 press A 500
++900 snap k085
++300 press A 500
++900 snap k086
++300 press A 500
++900 snap k087
++300 press A 500
++900 snap k088
++300 press A 500
++900 snap k089
++300 press A 500
++900 snap k090
++300 press A 500
++900 snap k091
++300 press A 500
++900 snap k092
++300 press A 500
++900 snap k093
++300 press A 500
++900 snap k094
++300 press A 500
++900 snap k095
++300 press A 500
++900 snap k096
++300 press A 500
++900 snap k097
++300 press A 500
++900 snap k098
++300 press A 500
++900 snap k099
++300 press A 500
++900 snap k100
++300 press A 500
++900 snap k101
++300 press A 500
++900 snap k102
++300 press A 500
++900 snap k103
++300 press A 500
++900 snap k104
++300 press A 500
++900 snap k105
++300 press A 500
++900 snap k106
++300 press A 500
++900 snap k107
++300 press A 500
++900 snap k108
++300 press A 500
++900 snap k109
++300 press A 500
++900 snap k110
++300 press A 500
++900 snap k111
++300 press A 500
++900 snap k112
++300 press A 500
++900 snap k113
++300 press A 500
++900 snap k114
++300 press A 500
++900 snap k115
++300 press A 500
++900 snap k116
++300 press A 500
++900 snap k117
++300 press A 500
++900 snap k118
++300 press A 500
++900 snap k119
++300 press A 500
++900 snap k120
++300 press A 500
++900 snap k121
++300 press A 500
++900 snap k122
++300 press A 500
++900 snap k123
++300 press A 500
++900 snap k124
++300 press A 500
++900 snap k125
++300 press A 500
++900 snap k126
++300 press A 500
++900 snap k127
++300 press A 500
++900 snap k128
++300 press A 500
++900 snap k129
++300 press A 500
++900 snap k130
++300 press A 500
++900 snap k131
++300 press A 500
++900 snap k132
++300 press A 500
++900 snap k133
++300 press A 500
++900 snap k134
++300 press A 500
++900 snap k135
++300 press A 500
++900 snap k136
++300 press A 500
++900 snap k137
++300 press A 500
++900 snap k138
++300 press A 500
++900 snap k139
++300 press A 500
++900 snap k140
++300 press A 500
++900 snap k141
++300 press A 500
++900 snap k142
++300 press A 500
++900 snap k143
++300 press A 500
++900 snap k144
++300 press A 500
++900 snap k145
++300 press A 500
++900 snap k146
++300 press A 500
++900 snap k147
++300 press A 500
++900 snap k148
++300 press A 500
++900 snap k149
++300 press A 500
++900 snap k150
++300 press A 500
++900 snap k151
++300 press A 500
++900 snap k152
++300 press A 500
++900 snap k153
++300 press A 500
++900 snap k154
++300 press A 500
++900 snap k155
++300 press A 500
++900 snap k156
++300 press A 500
++900 snap k157
++300 press A 500
++900 snap k158
++300 press A 500
++900 snap k159
++300 press A 500
++900 snap k160
++300 press A 500
++900 snap k161
++300 press A 500
++900 snap k162
++300 press A 500
++900 snap k163
++300 press A 500
++900 snap k164
++300 press A 500
++900 snap k165
++300 press A 500
++900 snap k166
++300 press A 500
++900 snap k167
++300 press A 500
++900 snap k168
++300 press A 500
++900 snap k169
++300 press A 500
++900 snap k170
++300 press A 500
++900 snap k171
++300 press A 500
++900 snap k172
++300 press A 500
++900 snap k173
++300 press A 500
++900 snap k174
++300 press A 500
++900 snap k175
++300 press A 500
++900 snap k176
++300 press A 500
++900 snap k177
++300 press A 500
++900 snap k178
++300 press A 500
++900 snap k179
++300 press A 500
++900 snap k180
++300 press A 500
++900 snap k181
++300 press A 500
++900 snap k182
++300 press A 500
++900 snap k183
++300 press A 500
++900 snap k184
++300 press A 500
++900 snap k185
++300 press A 500
++900 snap k186
++300 press A 500
++900 snap k187
++300 press A 500
++900 snap k188
++300 press A 500
++900 snap k189
++300 press A 500
++900 snap k190
++300 press A 500
++900 snap k191
++300 press A 500
++900 snap k192
++300 press A 500
++900 snap k193
++300 press A 500
++900 snap k194
++300 press A 500
++900 snap k195
++300 press A 500
++900 snap k196
++300 press A 500
++900 snap k197
++300 press A 500
++900 snap k198
++300 press A 500
++900 snap k199
++300 press A 500
++900 snap k200
++500 quit

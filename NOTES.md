@@ -1938,8 +1938,16 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       (serves only): never. `s2_slow45`: -6.39 once, the player on the far side. The shoe's sole is lower than its joint, so it goes deeper still.
     - The close pictures of the near player show nothing wrong; they were taken at fixed times, not at those moments.
     - Not known: whether the console does the same (the strokes' own data) or a step after them (feet put on the ground) goes wrong here.
-    - Where to look next: the skeleton has foot targets of its own (`B_LeftFoot_IK`, `B_RightFoot_IK`); `sub_82746848` (called by 82748C90) finds the
-      left/right joint pairs by name, those two last. What uses the targets isn't found yet.
+    - The foot targets are a dead end (read 2026-12-22, 05:00). The names `B_LeftFoot_IK` / `B_RightFoot_IK` are used in one place only, 82746848, which pairs
+      left and right joints; 82746A70 then swaps each pair to mirror a pose. No joint of that name is in the game's files (all archives searched except the courts;
+      `B_LeftFoot` and `B_LeftToeBase` are there). Havok's own foot solver (`hkbFootIkModifier`) is named in the program only in type descriptions, and those files
+      hold plain animations (`hkaSplineSkeletalAnimation`), no behaviour that would start it.
+    - So no step that puts the feet on the ground was found: their height would come from the strokes and how they are blended. That fits dips of a few cm on the
+      console too, but it isn't shown. What would show it: the same joint at the same moment of the same stroke each time (`ts3_feet_log` with names, `long_a`).
+    - Deck, `rally_watch.txt`, 4 minutes each, build from before the fix: stock at 60 (`dw60_off1`) dips in 8 of 248 windows, -0.38 to -3.73 cm; `slow` at 45 (`dw45_slow1`)
+      in 9 of 250, -0.42 to -4.77 cm. So the second step is not the cause.
+    - `dw60_off1` also had a joint 4 m below the court (-397 and -400 cm, player E858A840) in two windows, 04:59:47 to 04:59:51, during the change of ends (scoreboard and
+      the player's close shot, k093 to k095). Not a rally, and the pictures show nothing wrong. Which joint isn't known.
     - Written, not committed yet: `ts3_feet_log` names the joint and the length of each such moment, `ts3_feet_snap=<cm>` takes four pictures of it.
       **Not run yet:** `rally_long.txt` (`long_a`, about 5 minutes of play).
 
@@ -1954,8 +1962,11 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       down before anyone looked, and the cut never comes. At 45 that is one step in four. The flag + 0x62 (start of a rally) is up for one step too.
     - The fix, only with `slow` or `both`: in a picture with two steps a running wait counts two, and a flag that was up after either step is shown to
       the sequencer once. With the clock `off` nothing changes.
-    - **Not run yet:** on the Deck, `rally_watch.txt` with the build from before the fix, twice `slow` at 45, once stock at 60 and at 45: points without a cut
-      should show with `slow` only. On the PC `fix45_a` (`step_points.txt`), then at least three runs a side before it may go on by default.
+    - Deck, build from before the fix, `rally_watch.txt` (4 minutes of play): with `slow` at 45 (`dw45_slow1`) a cut never came after about 15 points and the match stood
+      still in the rally camera for the last 2 minutes; stock at 60 (`dw60_off1`) got every cut. So a missing cut hangs the match. With the PC's runs that is 2 in about
+      23 points, fewer than the one in four expected, so this may not be the whole cause.
+    - Built 2026-12-22 04:54 (Windows, build 72). **Not run yet:** `dw45_slow2` and `dw45_off1` on the Deck (before the fix), `fix45_a` on the PC (`step_points.txt`, with it),
+      then at least three runs a side before it may go on by default.
 
 ## Test loop
 
