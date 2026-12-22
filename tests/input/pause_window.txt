@@ -1,0 +1,65 @@
+# The port's pause menu: pad unplugged, the SDK's quit question over it, sizes, full screen, quit to desktop (NOTES 58).
+# Run with --quit_dialog=true. The key needs the input focus (on the Deck: tools/deck/run_nested.sh).
+0 log boot
++3000  pressuntil START 1500 640 664 122 3 3 16 90000
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++6000 press START 150
++500 waitpixel 706 446 15 176 9 40 40000
++1500 log 5 pad unplugged, back as another kind
++0 press START 120
++1500 set present_capture_burst 1
++500 set hid_virtual_pad unplugged
++2000 set present_capture_burst 1
++500 snap do_01_key_Down
++600 set present_capture_burst 1
++500 set hid_virtual_pad dualsense
++2000 press DOWN 90
++800 set present_capture_burst 1
++500 log 6 the quit question of the SDK over the menu (needs --quit_dialog=true): No, then the menu goes on
++0 press RB+START 120
++1200 set present_capture_burst 1
++500 press DOWN 90
++600 set present_capture_burst 1
++500 press B 90
++1000 set present_capture_burst 1
++500 press DOWN 90
++600 set present_capture_burst 1
++500 log 7 sizes and full screen
++0 snap do_03_size_1000_800
++1500 set present_capture_burst 1
++500 snap do_04_size_1720_720
++1500 set present_capture_burst 1
++500 set fullscreen true
++2500 set present_capture_burst 1
++500 set fullscreen false
++2500 set present_capture_burst 1
++500 press B 120
++2500 snap back_in_play
++500 log 5 unplugged in play, then the menu by key
++0 set hid_virtual_pad unplugged
++3000 snap play_unplugged
++500 set present_capture_burst 1
++500 set hid_virtual_pad xboxone
++3000 snap play_replugged
++500 set present_capture_burst 1
++500 log 3 quit to desktop, Yes
++0 press B 120
++2000 press START 120
++1500 press UP 90
++500 press A 90
++800 press RIGHT 90
++500 set present_capture_burst 1
++500 press A 90
++15000 log still running: quit did not work
++0 quit

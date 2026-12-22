@@ -56,6 +56,7 @@ Reference: Xenia Canary in `work/xenia` (vsync on, scale 1, readback off) and co
 | Display | Picture shape (`aspect_ratio`, 16:9 = console): 21:9 / 32:9 Hor+, the 2D layer kept in shape, sides filled | court and crowd wider, scoreboard and markers in shape, match HUD at the edges, menus centred | `wide2`, `wide3`, `wide329` (NOTES 31) |
 | Display | 16:10 window: the 16:9 picture with bars (SDK `video_mode_follows_window` false) | frontbuffer 1280x720, not stretched | `ar1610c` (NOTES 31) |
 | Display | Pause menu at 21:9 | centred; the scoreboard moves toward the middle while paused | `wpause` (NOTES 31) |
+| PC menus | The pause menu is the port's (`ts3_pause_menu`, on; off = the console's): same rows and actions, plus PC Settings and Quit to desktop | works in a match; Top Spin School not run yet. Differs: a camera change is kept however you leave (console: B drops it); the scoreboard is hidden behind it (`ts3_pause_hide_hud`) | `pmenu1`, `pmenu2_t2`, `p4k_b`, `dkeys_c` (NOTES 58) |
 | Overlay | Performance overlay (SDK; Off by default): Top Spin 3's theme, the game's Enigmatic_22 font, top left, HUD areas | 16:9, 16:10, 21:9, 32:9 | `ar169`, `ar1610`, `wide2`, `wide329` (NOTES 30) |
 | Input | PlayStation / Switch prompts (`ts3_key_prompts`): the game's footers with that set's buttons (Switch: A / B as on the pad) | assign and venue footers | `pp_ps`, `pp_nin` |
 | Shaders | SDK offline pipelines (`vulkan_offline_pipelines`) | off: 28 s more at start, 39 builds in play vs 1 with the port's recipe | `offc1` vs `stockc1` (NOTES 33) |

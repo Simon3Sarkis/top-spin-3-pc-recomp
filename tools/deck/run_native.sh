@@ -4,7 +4,8 @@
 #   tools/deck/run_native.sh [name] [input_script.txt] [extra --flags...]
 # Game files: game/ next to the binary, or a link to the Proton package's copy (GAME=<dir>, default
 # ~/topspin3/game). Saves/caches go to userdata-<name>/ (fresh per run unless SAVE=<folder>), snaps
-# to snaps/<name>/, the log to runs/<name>.log. Needs a display (DISPLAY=:0).
+# to snaps/<name>/, the log to runs/<name>.log. Needs a display (DISPLAY=:0;
+# run_nested.sh gives it one of its own, for scripts with window input).
 # CACHE_ROOT=<dir> uses another shader/pipeline cache (default cache/ in the package).
 set -u
 cd "$(dirname "$0")/../.." || exit 1
@@ -30,6 +31,8 @@ echo "run $NAME (native): $(date +%T)"
 rm -f "runs/$NAME.mon.txt"
 # NO_MONITOR=1: skip the thread monitor (its /proc reads every few s can stall the game).
 [ -z "${NO_MONITOR:-}" ] && bash tools/deck/monitor.sh "runs/$NAME.mon.txt" 4 &
+# A script with "snap do_..." lines sends keys, mouse and window sizes too.
+[ -n "$SCRIPT" ] && grep -q "snap do_" "$SCRIPT" && bash tools/deck/post_input.sh "$NAME" > "runs/$NAME.post.txt" 2>&1 &
 START=$(date +%s)
 "$PKG/topspin3" "${ARGS[@]}" "$@" > "runs/$NAME.stdout.txt" 2>&1
 echo "exit $? at $(date +%T)"

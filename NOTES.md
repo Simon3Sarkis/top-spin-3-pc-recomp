@@ -1827,6 +1827,61 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     - Test: `mouse_menus.txt` with `--frame_interpolation=true` (boots, the log line, focus and clicks as in `mouse4`). By
       hand, as pictures don't show a hardware cursor: its look, size and pressed state, gone in a rally.
 
+58. **2026-12-21 (evening) — The port's pause menu in place of the game's (`ts3_pause_menu`, on; runs: see the end).**
+    - Component: SDK `pause-menu` commits on `topspin3` (NOTES 57's cursor under them), style `src/topspin3_pause_style.h`,
+      game side `src/topspin3_pause.cpp`. The stock scenes (`SInGame`, `SInGameSchool`) still open, so the game pauses, plays its
+      sound and resumes by its own rules; only their drawing is skipped.
+    - Hiding: `sub_822DFD90` is a scene's draw (vtable 820D3968 +0x40); scene + 0x22 = shown (setter `sub_822E04A0`). The hook
+      draws the two pause scenes as not shown, from the first picture on.
+    - Running a scene's own steps from outside: `sub_822DCC40(-, scene, &text)` is the setter of the scene property
+      "sceneAction" (registered in `sub_822DCDA8`): it runs an action such as `$SInGame.If4651` in the scene.
+    - Rows and what they run: Resume = `True4652` (next state = the state before the pause, wait for the texture packs, pop the
+      scene: what B does, without `EXPORT_RestoreOldCamera`); Camera = the stock list's choice and `__Action_67`; Camera follow =
+      `__Action_75`; Exit match = 3570564A := currentControllerNum, then `If4651` (YES of the stock question). School: Resume
+      `Start4859`, Camera `__Action_0`, Restart lesson `Case4815`, Exit lesson `Case4826`. The lists' current values come from
+      the attributes FD79D30A and 92769401, not from the lists.
+    - Difference from the console: B there drops a camera change, A keeps it. Here every way back keeps it (it already shows).
+    - `sub_822CA3E0` is the UI's update, once a frame: the picked actions run before it.
+    - If the scene isn't as expected (30 frames) or stays up 4 s without the port's menu, the stock menu is drawn: a player is
+      never left in a pause without one. Log lines "ts3 pause: ...".
+    - The stock pause keeps the scoreboard and the name tags (P1's sits behind the stock panel, its edge shows in
+      `ts3dec21pause2/006`). In a 16:9 picture the port's red bottom bar covered half of the scoreboard (`p4k_b`), so it is
+      hidden while the menu is up (`ts3_pause_hide_hud`, on): works (`dkeys_c`). The name tags P1 / CPU1 should go too and
+      still show: their scene isn't drawn by `sub_822DFD90` under the name SIGPlayerID; `ts3_pause_log_scenes` lists what is.
+      At 21:9 the scoreboard no longer moves to the middle during the pause (the pause scene isn't counted as shown).
+    - The game's texts: `Core.arc` 7E885948 (en), 803E07B4 (es), B7977968 (fr), E26082C0 (de), 297FBE13 (it): entries of
+      {id, offset from the id to its slot, type}, the slot holds an offset to UTF-16 text. The menu's rows are the port's own words
+      in the same five languages; the PC Settings page is English, as in the main menu.
+    - Tests: `tests/input/pause_menu.txt`, `pause_keys`, `pause_window`, `pause_school`, `pause_size`, `pause_cost`. Keys,
+      mouse, resize and the close button: `tools/post_input.ps1` on the PC (posted keys only arrive while the game has the
+      input focus), `tools/deck/post_input.sh` on the Deck, there inside a headless gamescope (`tools/deck/run_nested.sh`): on
+      the Deck's own displays the focus stays with Steam and the game gets no key. `hid_virtual_pad` "unplugged" takes the
+      test pad away during a run. On the Deck its own controller must be ignored (`SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT`),
+      else the test pad is player 2 and the game stops at the sign-in question (`dkeys_a`).
+    - **Runs.** PC, 1280x800 window (`pmenu1`, `pmenu2_t2`): no picture of the stock menu at opening or closing; START opens and
+      closes once; A on Resume doesn't serve; camera and follow change and read back right; No and B on the questions; Exit
+      match gives the match up. PC, 3840x2160 (`p4k_b`): sharp and right but for the scoreboard above. PC (`pwin_b_t2`): the pad
+      unplugged with the menu open, back as a DualSense: the menu stays, the prompts change. The window's close button ends the
+      game at once, as in play (`quit_dialog` is off here). Deck, native, 1280x800 (`dkeys_c`): Escape opens and closes, tabs
+      by E, a picked key and the volume saved by Apply (settings file read), mouse: click changes a row, right click goes
+      back, click on Resume.
+    - Fixed on the way: the Camera rows took the next entry (1-based places in a list counted from 0); Defaults in the
+      shared menu now goes back to the port's shipped settings file (`PauseMenuExtras::defaults_path`).
+    - **Not run yet:** Defaults and Discard (`pause_keys`, corrected), the sizes, full screen, the SDK's quit question over the
+      menu, Quit to desktop with Yes (`pause_window` with `--quit_dialog=true`), Top Spin School (`pause_school`), German
+      (`pause_size --user_language=3`), frame time and power against `--ts3_pause_menu=false` (`pause_cost`).
+    - Known: PC Settings is English in every language; the menu makes no sounds of its own.
+
+59. **2026-12-21 (evening) — One game at a time on the Deck.** Two games at once hung its graphics driver today (Mario
+    Odyssey and one of ours). `tools/deck/remote_run.sh` now asks by program name before every run what runs there (the
+    other ports, compilers, topspin3 too) and waits up to 30 minutes, else ends with 75; during the run it prints
+    `OVERLAP` lines. If the Deck can't be asked, there is no run. It no longer kills a running topspin3 (it could be the
+    owner's). `CHECK_ONLY=1` only asks. `bench.sh` and `bench_ab.sh` leave out runs that were refused or overlapped.
+    `monitor.sh` gives power as the mean of a reading every 0.5 s with two decimals (was one reading per interval, in whole
+    watts): copy it to the Deck before the next measurement. Checked: made-up program lists, and once on the Deck (Forza 3
+    was running: it waited), then `dkeys_a` (Mario Odyssey started during it: 9 `OVERLAP` lines) to `dkeys_c`.
+    - `tools/wsl_build.sh`: the Linux build and package under the shared `build.lock`, frozen while a timing run is on.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).

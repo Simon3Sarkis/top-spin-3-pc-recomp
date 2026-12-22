@@ -1,0 +1,100 @@
+# The port's pause menu by keyboard and mouse, and its settings page: Apply, Discard (NOTES 58; window input by tools/post_input.ps1).
+0 log boot
++3000  pressuntil START 1500 640 664 122 3 3 16 90000
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++6000 press START 150
++500 waitpixel 706 446 15 176 9 40 40000
++1500 log 2 Escape opens, Escape closes, Escape opens
++0 snap do_01_key_Escape
++1500 set present_capture_burst 1
++500 snap do_02_key_Escape
++2000 snap esc_closed
++300 snap do_03_key_Escape
++1500 log 4 Apply: volume 100 -> 90 (Audio page), then a key
++200 snap do_04_key_Down
++400 snap do_05_key_Down
++400 snap do_06_key_Down
++400 snap do_07_key_Return
++1000 snap do_08_key_E
++500 snap do_09_key_E
++500 snap do_10_key_E
++800 snap do_11_key_Left
++700 set present_capture_burst 1
++500 snap do_12_key_Escape
++700 set present_capture_burst 1
++500 snap do_13_key_Return
++900 set present_capture_burst 1
++500 snap do_14_file
++1000 log 4 Discard: volume 90 -> 80, the settings again: 90
++200 snap do_15_key_Return
++900 snap do_16_key_Left
++700 set present_capture_burst 1
++500 snap do_17_key_Escape
++800 snap do_18_key_Right
++700 set present_capture_burst 1
++500 snap do_19_key_Return
++1000 snap do_20_key_Return
++900 set present_capture_burst 1
++500 snap do_21_file
++1000 log 4 a key: Move up = T, Apply
++200 snap do_22_key_E
++500 snap do_23_key_E
++500 snap do_24_key_E
++800 snap do_25_key_Return
++700 set present_capture_burst 1
++500 snap do_26_key_T
++900 set present_capture_burst 1
++500 snap do_27_key_Escape
++700 set present_capture_burst 1
++500 snap do_28_key_Return
++1200 snap do_29_file
++1000 log 4 a row that needs a restart: Graphics page
++200 snap do_30_key_Return
++900 snap do_31_key_E
++500 snap do_32_key_E
++800 set present_capture_burst 1
++500 snap do_33_key_Right
++800 set present_capture_burst 1
++500 log 4 Defaults (still pending), then Apply: the shipped values
++200 snap do_34_key_F5
++900 set present_capture_burst 1
++500 snap do_35_key_E
++500 snap do_36_key_E
++800 set present_capture_burst 1
++500 snap do_37_key_E
++500 snap do_38_key_E
++500 snap do_39_key_E
++800 set present_capture_burst 1
++500 snap do_40_key_Escape
++800 set present_capture_burst 1
++500 snap do_41_key_Return
++1200 set present_capture_burst 1
++500 snap do_42_file
++1000 log mouse
++0 snap do_43_move_150_242
++500 set present_capture_burst 1
++500 snap do_44_move_150_456
++500 set present_capture_burst 1
++500 snap do_45_click_150_456
++1000 set present_capture_burst 1
++500 snap do_46_rclick_150_456
++1000 set present_capture_burst 1
++500 snap do_47_move_220_386
++400 snap do_48_click_290_386
++800 set present_capture_burst 1
++500 snap do_49_click_270_386
++800 set present_capture_burst 1
++500 snap do_50_click_150_242
++2500 snap mouse_resumed
++500 quit

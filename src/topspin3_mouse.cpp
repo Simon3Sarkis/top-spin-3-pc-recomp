@@ -19,6 +19,7 @@
 // Needs the SDK keyboard driver (mnk_mode); nothing changes when the switch is off.
 
 #include "topspin3_mouse.h"
+#include "topspin3_pause.h"
 
 #include <algorithm>
 #include <atomic>
@@ -293,6 +294,24 @@ void Loop() {
     if (release_at && now >= release_at) {
       mnk::HoldButtons(0);
       release_at = 0;
+    }
+    if (PauseMenuOpen()) {
+      // The port's pause menu takes the mouse and the keys itself (from the window): only the cursor is ours.
+      if (taken || escape_taken) {
+        mnk::TakeKey("LMB", false);
+        mnk::TakeKey("Escape", false);
+        taken = escape_taken = false;
+      }
+      g_menu_shown.store(true, std::memory_order_relaxed);
+      list = {};
+      list_seen = back_prompt_seen = carousel_seen = -100000;
+      click_pending = false;
+      target = -1;
+      steps = 0;
+      lmb_was = mnk::KeyDown("LMB");
+      esc_was = mnk::KeyDown("Escape");
+      UpdateCursor(true);
+      continue;
     }
     if (!REXCVAR_GET(ts3_menu_mouse)) {
       g_menu_shown.store(false, std::memory_order_relaxed);

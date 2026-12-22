@@ -1,0 +1,90 @@
+# The port's pause menu in a match (NOTES 58). Run with --hid_virtual_pad=xboxone --present_capture_interval_ms=600000
+# (`set present_capture_burst N` saves the next N pictures with the menu on them, in order) and ts_run's post_input.
+0 log boot
++3000  pressuntil START 1500 640 664 122 3 3 16 90000
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++6000 press START 150
++500 waitpixel 706 446 15 176 9 40 40000
++1500 log 1 open with START, every picture
++0 set present_capture_burst 40
++30 press START 120
++2500 log main
++0 set present_capture_burst 1
++500 press DOWN 90
++400 press RIGHT 90
++900 log camera changed
++0 set present_capture_burst 1
++400 press LEFT 90
++600 press DOWN 90
++400 press RIGHT 90
++900 log follow changed
++0 set present_capture_burst 1
++400 press LEFT 90
++600 press DOWN 90
++400 press A 90
++900 log settings page
++0 set present_capture_burst 1
++400 press RB 90
++700 set present_capture_burst 1
++400 press RB 90
++700 set present_capture_burst 1
++400 press RB 90
++700 set present_capture_burst 1
++400 press RB 90
++700 set present_capture_burst 1
++400 press RB 90
++700 set present_capture_burst 1
++500 press B 90
++700 log back in the rows
++0 set present_capture_burst 1
++400 press DOWN 90
++400 press A 90
++700 log exit question
++0 set present_capture_burst 1
++500 press A 90
++700 log No: still in the menu
++0 set present_capture_burst 1
++500 press DOWN 90
++400 press A 90
++700 log quit question
++0 set present_capture_burst 1
++500 press B 90
++700 log 1 close with B, every picture
++0 set present_capture_burst 40
++30 press B 120
++3000 snap after_b
++500 log 2 open and close with START
++0 press START 120
++1500 set present_capture_burst 1
++500 press START 120
++2500 snap after_start
++500 log 2 A on Resume
++0 press START 120
++1500 press A 150
++400 snap after_a1
++400 snap after_a2
++400 snap after_a3
++1500 log 3 exit match, Yes
++0 press START 120
++1500 press UP 90
++400 press UP 90
++400 press A 90
++700 press RIGHT 90
++300 set present_capture_burst 1
++500 press A 90
++1500 snap exit1
++2000 snap exit2
++3000 snap exit3
++4000 snap exit4
++500 quit

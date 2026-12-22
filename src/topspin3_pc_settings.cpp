@@ -1,6 +1,7 @@
 // topspin3 - PC SETTINGS: the port's settings, for the pages the game draws (see the header).
 
 #include "topspin3_pc_settings.h"
+#include "topspin3_launcher.h"
 
 #include <algorithm>
 #include <cctype>
@@ -18,6 +19,7 @@
 #include <rex/filesystem.h>
 #include <rex/logging.h>
 #include <rex/ui/overlay/launcher_overlay.h>
+#include <rex/ui/overlay/pause_menu.h>
 
 namespace ts3 {
 
@@ -413,6 +415,56 @@ void PcRestoreDefaults() {
   }
   ApplyCvarPending();
   REXLOG_INFO("PC SETTINGS: defaults restored and saved");
+}
+
+rex::ui::PauseMenuExtras PauseMenuSettingsExtras() {
+  rex::ui::PauseMenuExtras extras;
+  static const std::map<std::string, const char*> help = {
+      {"mnk_mode", "Play with the keyboard as well as a controller."},
+      {"ts3_menu_mouse", "Point at a row in the game's own menus to go there, click to pick it."},
+      {"menu_cursor", "A cursor in the menus' own style instead of the Windows one."},
+      {"menu_cursor_scale", "How large the cursor is."},
+      {"ts3_key_prompts", "Which buttons the game's prompts show."},
+  };
+  for (const CvarRow& c : CvarRows()) {
+    rex::ui::PauseMenuExtras::CvarRow row;
+    row.cvar = c.cvar;
+    row.page = c.page ? c.page : "Controls";
+    row.label = c.label;
+    if (const auto it = help.find(c.cvar); it != help.end()) {
+      row.help = it->second;
+    }
+    for (const auto& [shown, value] : c.choices) {
+      row.choices.push_back(shown);
+      row.values.push_back(value);
+    }
+    extras.rows.push_back(std::move(row));
+  }
+  extras.keys = {
+      {"Move up", "keybind_lstick_up"},
+      {"Move down", "keybind_lstick_down"},
+      {"Move left", "keybind_lstick_left"},
+      {"Move right", "keybind_lstick_right"},
+      {"Flat shot (A)", "keybind_a"},
+      {"Topspin shot (B)", "keybind_b"},
+      {"Slice (X)", "keybind_x"},
+      {"Lob (Y)", "keybind_y"},
+      {"Accuracy risk shot (LT)", "keybind_left_trigger"},
+      {"Power risk shot (RT)", "keybind_right_trigger"},
+      {"Right stick up", "keybind_rstick_up"},
+      {"Right stick down", "keybind_rstick_down"},
+      {"Right stick left", "keybind_rstick_left"},
+      {"Right stick right", "keybind_rstick_right"},
+      {"LB", "keybind_left_shoulder"},
+      {"RB", "keybind_right_shoulder"},
+      {"Pause", "keybind_start"},
+      {"Back button", "keybind_back"},
+  };
+  // Left out of the game-drawn pages too (see PcPages).
+  extras.hide = {"frame_rate", "anti_aliasing"};
+  extras.settings_path = UserSettingsPath();
+  extras.defaults_path = rex::filesystem::GetExecutableFolder() / "topspin3.toml";
+  return extras;
 }
 
 }  // namespace ts3

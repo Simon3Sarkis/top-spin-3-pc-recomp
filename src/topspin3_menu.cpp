@@ -42,6 +42,7 @@
 #include "topspin3_menu.h"
 #include "topspin3_widescreen.h"
 #include "topspin3_mouse.h"
+#include "topspin3_pause.h"
 #include "topspin3_pc_settings.h"
 
 REXCVAR_DEFINE_BOOL(ts3_lua_trace, false, "Top Spin 3",
@@ -1498,6 +1499,11 @@ REX_HOOK_RAW(sub_82717490) {
         ctx.r3.u64 = 0;
         return;
       }
+      if (text.rfind("ts3:pause ", 0) == 0) {
+        ts3::OnPauseLua(text.c_str() + 10);
+        ctx.r3.u64 = 0;
+        return;
+      }
       if (text.rfind("ts3:pc", 0) == 0) {
         if (text == "ts3:pc load") {
           // The pages' data, into the calling state now (the Lua waits for it).
@@ -1633,15 +1639,22 @@ REX_HOOK_RAW(sub_822DF018) {
   __imp__sub_822DF018(ctx, base);
   if (REX_LOAD_U8(scene + 118)) {
     NoteSceneShown(GuestString(base, REX_LOAD_U32(scene + 96), 64), false);
+    ts3::OnPauseSceneDeactivated(scene);
   }
 }
 
 REX_HOOK_RAW(sub_822DEF58) {
   const uint32_t scene = ctx.r3.u32;
+  const bool coming_up = REX_LOAD_U8(scene + 118) != 0;
   __imp__sub_822DEF58(ctx, base);
   const std::string name = GuestString(base, REX_LOAD_U32(scene + 96), 64);
   if (!REX_LOAD_U8(scene + 118)) {
-    NoteSceneShown(name, true);
+    if (!ts3::ReplacesPauseScene(name.c_str())) {  // not drawn: the HUD stays where it is in play
+      NoteSceneShown(name, true);
+    }
+    if (coming_up) {
+      ts3::OnPauseSceneActivated(base, scene, name.c_str());
+    }
   }
   if (REXCVAR_GET(ts3_lua_trace)) {
     REXLOG_INFO("ts3 lua: scene activated: {} (UI state {:08X})", name, g_ui_state);
@@ -2609,6 +2622,21 @@ REX_HOOK_RAW(sub_822F6D60) {
     MarkIfChanged(base, node, REX_LOAD_U32(node + 0x34), false);
   }
   __imp__sub_822F6D60(ctx, base);
+}
+
+uint32_t ts3::RunUiLua(PPCContext& ctx, uint8_t* base, const std::string& code) {
+  return g_ui_state ? RunLua(ctx, base, g_ui_state, code) : 97;
+}
+
+void ts3::QuitGame() {
+  std::function<void()> action;
+  {
+    std::lock_guard lock(g_mutex);
+    action = g_actions.quit_game;
+  }
+  if (action) {
+    action();
+  }
 }
 
 void ts3::SetMenuActions(MenuActions actions) {

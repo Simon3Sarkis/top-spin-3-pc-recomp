@@ -1,0 +1,26 @@
+# What a pause costs (NOTES 58): 25 s of play state, 25 s paused, 15 s after. The same route with --ts3_pause_menu=false.
+0 log boot
++3000  pressuntil START 1500 640 664 122 3 3 16 90000
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++4000 press A 150
++6000 press START 150
++500 waitpixel 706 446 15 176 9 40 40000
++500 log cost play
++15000 log cost end
++500 press START 120
++2500 log cost paused
++25000 log cost end
++500 press B 120
++1500 log cost after
++15000 log cost end
++500 quit

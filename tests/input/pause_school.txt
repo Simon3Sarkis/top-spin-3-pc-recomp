@@ -1,0 +1,61 @@
+# The port's pause menu in Top Spin School (NOTES 58): the way into the first lesson as in tour_school.txt.
+0      log boot
++3000  pressuntil START 1500 640 664 122 3 3 16 90000
++3000  snap s00
++3500  snap s01
++200   press DOWN 120
++600   press DOWN 120
++600   press DOWN 120
++3500  snap s02
++200   press A 150
++3500  snap s03
++200   press A 150
++3500  snap s04
++200   press A 150
++3500  snap s05
++200   press A 150
++3500  snap s06
++200   press A 150
++3500  snap s07
++200   press A 150
++3500  snap s08
++200   press A 150
++3500  snap s09
++200   press A 150
++3500  snap s10
++200   press A 150
++3500  snap s11
++3500  snap s12
++500 log school pause: camera, resume
++0 press START 120
++1500 set present_capture_burst 1
++500 press DOWN 90
++400 press RIGHT 90
++900 set present_capture_burst 1
++500 press B 120
++2500 snap resumed
++500 log restart lesson: No, then Yes
++0 press START 120
++1500 press DOWN 90
++400 press DOWN 90
++400 press A 90
++900 set present_capture_burst 1
++500 press A 90
++900 set present_capture_burst 1
++500 press A 90
++900 press RIGHT 90
++500 press A 90
++3000 snap restart1
++4000 snap restart2
++500 log exit lesson: Yes
++0 press START 120
++1500 set present_capture_burst 1
++500 press UP 90
++400 press UP 90
++400 press A 90
++900 press RIGHT 90
++400 set present_capture_burst 1
++500 press A 90
++2500 snap exit1
++4000 snap exit2
++500 quit

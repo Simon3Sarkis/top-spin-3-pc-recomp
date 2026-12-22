@@ -5,6 +5,7 @@
 #   CACHE_ROOT=<dir> a shader cache of its own (relative to the package; a new one = a cold run).
 #   CHECK_ONLY=1 only waits until no other game or build runs on the Deck, then stops.
 #   Lines "OVERLAP <time> <program>" in the output: another game or build ran meanwhile, so the run is no result.
+#   RUN=run_native.sh | run_nested.sh another starter than run.sh (Proton); run_nested.sh for scripts with window input.
 #   RUN_ENV=NAME=value one more variable for the game (e.g. MESA_SHADER_CACHE_DISABLE=true: no driver cache).
 # The run is a transient user service (systemd-run --user), so it survives the SSH session ending
 # (setsid nohup does not). Results land in work/runs/<name>.log and work/snaps/<name>/.
@@ -42,7 +43,9 @@ ssh "$DECK" "cd ~/$DEST && rm -rf userdata-$NAME snaps/$NAME && \
     [ -n \"\$o\" ] && echo \"OVERLAP \$(date +%T) \$o\"; sleep 3; done; \
   cat runs/$NAME.out"
 mkdir -p work/runs "work/snaps/$NAME"
+scp -q "$DECK:$DEST/runs/$NAME.post.txt" "work/runs/$NAME.post.txt" 2>/dev/null || true
 scp -q "$DECK:$DEST/runs/$NAME.log" "work/runs/$NAME.log" || true
+scp -q "$DECK:$DEST/runs/$NAME.do_*.toml" work/runs/ 2>/dev/null || true
 scp -q "$DECK:$DEST/runs/$NAME.mon.txt" "work/runs/$NAME.mon.txt" 2>/dev/null || true
 scp -q -r "$DECK:$DEST/snaps/$NAME/." "work/snaps/$NAME/" 2>/dev/null || true
 python -c "import glob,os;from PIL import Image;fs=glob.glob('work/snaps/$NAME/*.bmp');[(Image.open(f).save(f[:-4]+'.png'),os.remove(f)) for f in fs];print(f'snaps: {len(fs)}')"

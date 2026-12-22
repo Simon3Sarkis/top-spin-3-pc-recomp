@@ -12,6 +12,7 @@
 
 namespace rex::ui {
 class SettingsModel;
+struct PauseMenuExtras;
 }
 
 namespace ts3 {
@@ -50,5 +51,8 @@ bool PcHasPending();
 void PcApply();
 void PcRevert();
 void PcRestoreDefaults();
+
+// The same settings for the port's pause menu: the port's own rows, the keys page, the rows left out.
+rex::ui::PauseMenuExtras PauseMenuSettingsExtras();
 
 }  // namespace ts3

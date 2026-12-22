@@ -16,6 +16,7 @@
 #include <rex/rex_app.h>
 #include <rex/runtime.h>
 #include <rex/ui/overlay/launcher_overlay.h>
+#include <rex/ui/overlay/pause_menu.h>
 #include <rex/ui/windowed_app_context.h>
 
 #include "topspin3_cursor.h"
@@ -26,6 +27,8 @@
 #include "topspin3_mouse.h"
 #include "topspin3_pc_settings.h"
 #include "topspin3_overlay.h"
+#include "topspin3_pause.h"
+#include "topspin3_pause_style.h"
 #include "topspin3_widescreen.h"
 #include "topspin3_shader_prep.h"
 
@@ -120,6 +123,19 @@ class TopSpin3App : public rex::ReXApp {
         ts3::UserSettingsPath());
   }
 
+  // The pause menu, drawn by the port over the paused match (topspin3_pause.cpp opens it).
+  void CreatePauseMenu() {
+    if (!window() || !imgui_drawer() || !pc_model_) {
+      return;
+    }
+    rex::ui::PauseMenuConfig config;
+    config.style = pause_styles::top_spin_3::MakePauseMenuStyle();
+    config.texts = ts3::PauseMenuWords();
+    config.settings = rex::ui::MakePauseMenuSettings(pc_model_.get(), ts3::PauseMenuSettingsExtras());
+    ConnectPauseMenu(config);
+    ts3::SetPauseMenu(std::make_unique<rex::ui::PauseMenu>(imgui_drawer(), window(), std::move(config)));
+  }
+
   void OnPreLaunchModule() override {
     ts3::ApplyRecompLauncherPad();
     // PC SETTINGS, drawn by the game (topspin3_menu.cpp): the setup window's settings, used on the UI
@@ -148,6 +164,7 @@ class TopSpin3App : public rex::ReXApp {
       rex::cvar::SetFlagByName("frame_interpolation", "false");
     }
     ts3::SetupPerfOverlay(runtime());
+    CreatePauseMenu();
     // Wide pictures: the cameras' aspect in the loaded image, the GPU's 2D and display settings; the
     // GPU state is rebuilt once for the X render scale.
     ts3::PinVideoMode();
@@ -162,6 +179,7 @@ class TopSpin3App : public rex::ReXApp {
   }
 
   void OnShutdown() override {
+    ts3::TakePauseMenu().reset();
     ts3::SetPcSettingsModel(nullptr, {}, {});
     pc_model_.reset();
   }
