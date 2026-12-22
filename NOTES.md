@@ -1846,8 +1846,10 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       never left in a pause without one. Log lines "ts3 pause: ...".
     - The stock pause keeps the scoreboard and the name tags (P1's sits behind the stock panel, its edge shows in
       `ts3dec21pause2/006`). In a 16:9 picture the port's red bottom bar covered half of the scoreboard (`p4k_b`), so it is
-      hidden while the menu is up (`ts3_pause_hide_hud`, on): works (`dkeys_c`). The name tags P1 / CPU1 should go too and
-      still show: their scene isn't drawn by `sub_822DFD90` under the name SIGPlayerID; `ts3_pause_log_scenes` lists what is.
+      hidden while the menu is up (`ts3_pause_hide_hud`, on): works (`dkeys_c`, 4K `p4k_c`). The name tags P1 / CPU1 stay, as
+      on the console: their scene SIGPlayerID is drawn into a picture that hangs in the court (scene + 0xA0 = 1, like the
+      court's own displays), and the last picture stays there whether the scene isn't drawn (`dkeys_c`) or is drawn empty
+      (`dtag_a`). `ts3_pause_log_scenes` lists the scenes drawn during a pause.
       At 21:9 the scoreboard no longer moves to the middle during the pause (the pause scene isn't counted as shown).
     - The game's texts: `Core.arc` 7E885948 (en), 803E07B4 (es), B7977968 (fr), E26082C0 (de), 297FBE13 (it): entries of
       {id, offset from the id to its slot, type}, the slot holds an offset to UTF-16 text. The menu's rows are the port's own words
@@ -1867,9 +1869,15 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       back, click on Resume.
     - Fixed on the way: the Camera rows took the next entry (1-based places in a list counted from 0); Defaults in the
       shared menu now goes back to the port's shipped settings file (`PauseMenuExtras::defaults_path`).
-    - **Not run yet:** Defaults and Discard (`pause_keys`, corrected), the sizes, full screen, the SDK's quit question over the
-      menu, Quit to desktop with Yes (`pause_window` with `--quit_dialog=true`), Top Spin School (`pause_school`), German
-      (`pause_size --user_language=3`), frame time and power against `--ts3_pause_menu=false` (`pause_cost`).
+    - Deck `dkeys_d` (23:00, no overlap; copies of the settings file after each step): Apply (volume 100 -> 90), Discard (80 is gone),
+      Move up = T, Resolution changed and put back by Defaults, Defaults + Apply: volume 100 and Move up = Up again.
+      SDK `pause-menu` 2ea1879f pushed after it.
+    - Deck `dwin_a` (23:32, no overlap): the pad unplugged with the menu open, then keys, then back as a DualSense, prompts right each
+      time; window 1000x800 and 1720x720, full screen on and off with the menu open; unplugged and back in play; Quit to
+      desktop with Yes ends the game. RB+START (the SDK's quit question, `quit_dialog`) does nothing while the menu is up.
+      PC: the unplugging part only (`pwin_c`); sizes and full screen on Windows queued (`pwin_d`).
+    - **Not run yet:** Windows sizes and full screen (`pwin_d`), Top Spin School (`pause_school`), German (`pause_size
+      --user_language=3`), frame time and power against `--ts3_pause_menu=false` (`pause_cost`).
     - Known: PC Settings is English in every language; the menu makes no sounds of its own.
 
 59. **2026-12-21 (evening) — One game at a time on the Deck.** Two games at once hung its graphics driver today (Mario

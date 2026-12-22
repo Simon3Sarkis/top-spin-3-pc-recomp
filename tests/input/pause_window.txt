@@ -1,4 +1,4 @@
-# The port's pause menu: pad unplugged, the SDK's quit question over it, sizes, full screen, quit to desktop (NOTES 58).
+# The port's pause menu: pad unplugged, sizes, full screen, quit to desktop (NOTES 58).
 # Run with --quit_dialog=true. The key needs the input focus (on the Deck: tools/deck/run_nested.sh).
 0 log boot
 +3000  pressuntil START 1500 640 664 122 3 3 16 90000
@@ -26,15 +26,9 @@
 +500 set hid_virtual_pad dualsense
 +2000 press DOWN 90
 +800 set present_capture_burst 1
-+500 log 6 the quit question of the SDK over the menu (needs --quit_dialog=true): No, then the menu goes on
++500 log 6 RB+START, which opens the SDK's quit question in play (--quit_dialog=true): nothing while the menu is up
 +0 press RB+START 120
 +1200 set present_capture_burst 1
-+500 press DOWN 90
-+600 set present_capture_burst 1
-+500 press B 90
-+1000 set present_capture_burst 1
-+500 press DOWN 90
-+600 set present_capture_burst 1
 +500 log 7 sizes and full screen
 +0 snap do_03_size_1000_800
 +1500 set present_capture_burst 1

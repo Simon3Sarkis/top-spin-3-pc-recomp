@@ -45,8 +45,8 @@
 REXCVAR_DEFINE_BOOL(ts3_pause_menu, true, "Top Spin 3",
                     "The port's pause menu, with PC Settings and Quit to desktop. Off = the console's pause menu");
 REXCVAR_DEFINE_BOOL(ts3_pause_hide_hud, true, "Top Spin 3",
-                    "Hide the scoreboard and the players' name tags behind the port's pause menu. Off = they stay, as "
-                    "behind the console's (at 16:9 the menu's bottom bar covers half of the scoreboard)");
+                    "Hide the scoreboard behind the port's pause menu. Off = it stays, as behind the console's (at 16:9 "
+                    "the menu's bottom bar covers half of the scoreboard)");
 REXCVAR_DEFINE_BOOL(ts3_pause_log_scenes, false, "Top Spin 3",
                     "Debug: log every UI scene the game draws while the pause menu is up, once each");
 
@@ -407,11 +407,11 @@ bool IsPauseScene(uint8_t* base, uint32_t scene) {
   return SceneIs(base, scene, 0x53496E47, "SInGame", "SInGameSchool");  // "SInG"
 }
 
-// The scoreboard and the name tags, while the port's menu is in front of them.
+// The scoreboard, while the port's menu is in front of it. The name tags stay, as behind the console's pause: they are
+// pictures hanging in the court (SIGPlayerID), and the last one stays there when that scene isn't drawn.
 bool IsHiddenHud(uint8_t* base, uint32_t scene) {
   return g_pause.kind != Kind::kNone && REXCVAR_GET(ts3_pause_hide_hud) &&
-         (SceneIs(base, scene, 0x5349474D, "SIGMatch", "SIGMatch") ||      // "SIGM"
-          SceneIs(base, scene, 0x53494750, "SIGPlayerID", "SIGPlayerID"));  // "SIGP"
+         SceneIs(base, scene, 0x5349474D, "SIGMatch", "SIGMatch");  // "SIGM"
 }
 
 REX_HOOK_RAW(sub_822DFD90) {
@@ -419,9 +419,9 @@ REX_HOOK_RAW(sub_822DFD90) {
   if (g_pause.kind != Kind::kNone && REXCVAR_GET(ts3_pause_log_scenes)) {
     static std::set<uint32_t> logged;
     if (const uint32_t name = REX_LOAD_U32(scene + 0x60); name && logged.insert(scene).second) {
-      REXLOG_INFO("ts3 pause: draws scene {:08X} {} shown {} vtable {:08X}", scene,
+      REXLOG_INFO("ts3 pause: draws scene {:08X} {} shown {} into a picture {}", scene,
                   std::string_view(reinterpret_cast<const char*>(base + name)).substr(0, 64),
-                  REX_LOAD_U8(scene + 0x22), REX_LOAD_U32(scene));
+                  REX_LOAD_U8(scene + 0x22), REX_LOAD_U8(scene + 0xA0));
     }
   }
   if (!g_have_menu.load(std::memory_order_relaxed) || g_pause.stock || !REXCVAR_GET(ts3_pause_menu) ||
