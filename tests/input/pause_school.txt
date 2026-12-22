@@ -25,6 +25,7 @@
 +3500  snap s10
 +200   press A 150
 +3500  snap s11
++200   press A 150
 +3500  snap s12
 +500 log school pause: camera, resume
 +0 press START 120

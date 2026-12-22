@@ -1878,7 +1878,9 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       PC: unplugging (`pwin_c`) and the two sizes, then the game froze at `set fullscreen` (`pwin_d`): the script holds the input lock
       while Windows waits for the window's thread, which waits for that lock to read the pad for the menu. Fixed in the SDK (the
       setting is applied in the UI thread, b8390242); `pwin_e` (00:45): all of it right on the PC too, Quit with Yes included.
-    - **Not run yet:** Screen mode changed in PC Settings on Windows (`pause_screen_mode`), Top Spin School (`pause_school`), German (`pause_size
+    - PC Settings > Screen mode, windowed to borderless and back with Apply, on Windows with the menu open: right (`pmode_a`, 01:27).
+    - School, Deck `dschool_a` (01:08): the menu's lesson rows show, Exit lesson with Yes goes to the lesson list. Vibration was off.
+    - **Not run yet:** School's Resume, Camera and Restart (the script paused one screen early; corrected), German (`pause_size
       --user_language=3`), frame time and power against `--ts3_pause_menu=false` (`pause_cost`).
     - Known: PC Settings is English in every language; the menu makes no sounds of its own.
 
