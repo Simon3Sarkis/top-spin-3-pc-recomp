@@ -1947,7 +1947,7 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     - Deck, `rally_watch.txt`, 4 minutes each, build from before the fix: stock at 60 (`dw60_off1`) dips in 8 of 248 windows, -0.38 to -3.73 cm; `slow` at 45 (`dw45_slow1`)
       in 9 of 250, -0.42 to -4.77 cm. So the second step is not the cause.
     - `dw60_off1` also had a joint 4 m below the court (-397 and -400 cm, player E858A840) in two windows, 04:59:47 to 04:59:51, during the change of ends (scoreboard and
-      the player's close shot, k093 to k095). Not a rally, and the pictures show nothing wrong. Which joint isn't known.
+      the player's close shot, k093 to k095). Not a rally, and the pictures show nothing wrong: both sit on their benches without a racket, so it is probably the put away racket (not checked).
     - Written, not committed yet: `ts3_feet_log` names the joint and the length of each such moment, `ts3_feet_snap=<cm>` takes four pictures of it.
       **Not run yet:** `rally_long.txt` (`long_a`, about 5 minutes of play).
 
@@ -1963,9 +1963,9 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     - The fix, only with `slow` or `both`: in a picture with two steps a running wait counts two, and a flag that was up after either step is shown to
       the sequencer once. With the clock `off` nothing changes.
     - Deck, build from before the fix, `rally_watch.txt` (4 minutes of play): with `slow` at 45 (`dw45_slow1`) a cut never came after about 15 points and the match stood
-      still in the rally camera for the last 2 minutes; stock at 60 (`dw60_off1`) got every cut. So a missing cut hangs the match. With the PC's runs that is 2 in about
-      23 points, fewer than the one in four expected, so this may not be the whole cause.
-    - Built 2026-12-22 04:54 (Windows, build 72). **Not run yet:** `dw45_slow2` and `dw45_off1` on the Deck (before the fix), `fix45_a` on the PC (`step_points.txt`, with it),
+      still in the rally camera for the last 2 minutes; stock at 60 (`dw60_off1`) got every cut. So a missing cut hangs the match. `dw45_slow2`, the same
+      again, hung after the very first point. With the PC's runs that is 3 in about 24 points, fewer than the one in four expected, so this may not be the whole cause.
+    - Built 2026-12-22 04:54 (Windows, build 72). **Not run yet:** `dw45_off1` on the Deck (stock at 45, before the fix; stopped for the pause of 2026-12-22, no result), `fix45_a` on the PC (`step_points.txt`, with it),
       then at least three runs a side before it may go on by default.
 
 ## Test loop

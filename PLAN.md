@@ -1,3 +1,24 @@
+## Resume here (paused 2026-12-22 05:50 on the owner's word)
+
+Wait for the coordinator's "the pause is over". Nothing of ours is running or queued, on the PC or the Deck.
+
+**Unfinished**
+- **Rally speed below 60 (`ts3_step_clock=slow`, off):** without the fix a cut goes missing and the match hangs (3 times in about 24 points at 45 FPS). The fix is built for
+  Windows (`work/bin/cut1`), not for Linux, and has never run (NOTES 64).
+- **Sinking players:** a few cm below the court, stock too, cause open (NOTES 63). The log that names the joint and takes pictures is in `cut1`, not run.
+- **Code that hasn't run** is in the working tree, with a copy on the local branch `wip-pause` (not pushed): `src/topspin3_pacing.cpp`, `src/topspin3_probe.cpp`,
+  `tools/wsl_build.sh` (new lock check, `MAXWAIT`), `tests/input/rally_long.txt`, `tests/input/step_points.txt`.
+
+**Queue again, in this order**
+1. PC, alone: `work/ts_queue.sh "step_points|fix45_a|cut1|--ts3_step_clock_log=true --ts3_match_state_log=true --ts3_sequencer_log=true --ts3_step_clock=slow --video_mode_refresh_rate=45"`.
+   Every point must get its cut, about as fast as at 60; "shown to the sequencer now" in the log = the fix stepped in.
+2. Linux build: `MAXWAIT=43200 bash tools/wsl_build.sh > work/wslb6.txt`, in the background.
+3. PC, shared: `SHARE=1 work/ts_queue.sh "rally_long|long_a|cut1|--ts3_feet_log=true --ts3_feet_snap=2"`.
+4. Deck, with the new package (`PUSH=1 RUN=run_native.sh work/deck_run.sh`): `rally_watch` at 45 with `slow` twice, then stock at 45 (`dw45_off1` was stopped after a minute; call the new one
+   `dw45_off2`). No vibration, never the Deck's settings.
+5. At least three runs a side at 45 and at 60 (at 60 `slow` must change nothing); only then `slow` on by default.
+6. Then the cursor by mouse, then the cost per frame on the PC and the Deck.
+
 ## Update 2026-12-21 late evening: the port's pause menu is in (NOTES 58)
 
 - `ts3_pause_menu` (on): Resume, Camera, Camera follow, PC Settings, Exit match, Quit to desktop, in the game's look and font.
