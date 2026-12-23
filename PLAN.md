@@ -4,20 +4,21 @@ Before the first run every `quiet-*.lock` is gone. `python work/pc.py look` says
 (no save is touched), without sound, vibration or a real controller, and end by their own time limit. The game's window is visible: the SDK has no hidden mode yet.
 After each run: `python work/pc.py` has looked for a reset of the graphics card (event 153). Exit 79 = everything stops, tell the coordinator.
 
-**1. First, shared, 2 minutes:** `SHARE=1 work/ts_queue.sh "mouse_menus|mouse_c|cut1|--ts3_menu_mouse_log=true|4"`. The new cursor in the menus: hover, click, Escape as in `mouse4`. It is also the
+**1. First, shared, 2 minutes:** `SHARE=1 work/ts_queue.sh "mouse_menus|mouse_c|cut2|--ts3_menu_mouse_log=true|4"`. The new cursor in the menus: hover, click, Escape as in `mouse4`. It is also the
    first full test of the shared queue: does it wait, start, end, and leave no program behind?
-**2. Alone, 12 minutes: does the cut fix for `ts3_step_clock=slow` work?** Script `rally_watch` (4 minutes of play, about 15 points), 6 minutes a run, limit 8.
-   `A="--ts3_step_clock_log=true --ts3_match_state_log=true"`, then `work/ts_queue.sh "rally_watch|fix30_a|cut1|$A --ts3_step_clock=slow --video_mode_refresh_rate=30"`, then
-   `"rally_watch|fix45_a|cut1|$A --ts3_step_clock=slow --video_mode_refresh_rate=45"`. 30 is the hardest rate (every picture has two steps), at 45 the match hung twice.
-   Passed: `python work/cutcheck.py --fix <name>` says PASS (12 points or more, none without a cut, the cut after 60 to 70 steps in the middle, 58 to 61 steps/s, the fix stepped in).
-   FAIL: stop here, nothing below runs.
-**3. The quiet block, 35 minutes, six runs in turns:** `slow60_a stock60_a slow60_b stock60_b slow60_c stock60_c`, all `rally_watch` with `$A`; slow with `--ts3_step_clock=slow`, stock without.
-   Decides: `slow` changes nothing at a steady 60. Passed: `cutcheck.py` PASS for all six and the same middle for the cut on both sides.
-**4. Alone, any time after 3, 24 minutes:** `fix45_b`, `fix45_c`, `fix30_b`, `fix30_c`. Three of each, then `slow` may go on by default.
-**5. Shared, 4 minutes:** `SHARE=1 work/ts_queue.sh "rally_long|long_a|cut1|--ts3_feet_log=true --ts3_feet_snap=2"`. Decides what the owner saw: pictures of the moments a foot is 2 cm down, with the
+**2. Does the cut fix for `ts3_step_clock=slow` work?** Build `cut2` (73, with the corrected clock). `A="--ts3_step_clock_log=true --ts3_match_state_log=true --ts3_step_clock=slow"`.
+   - Time of the cut, `step_points` (serves only), 3 minutes each: `work/ts_queue.sh "step_points|time30_a|cut2|$A --video_mode_refresh_rate=30|6"`, the same at 45 (`time45_a`).
+     Passed: `python work/cutcheck.py times time30_a time45_a`: the cut comes 60 to 70 steps after the point as at 60 (stock's fourth point: 82).
+   - No hang, `rally_watch` (presses all the time, about 15 points), 6 minutes each: `play30_a`, `play45_a`. Passed: `python work/cutcheck.py --fix cuts play30_a play45_a`: 12 points or more, the match
+     goes on after each, 59 to 61 steps/s in every rally, the lost flag was shown again and read. 30 is the hardest rate (every picture has two steps); at 45 the old build hung twice.
+   - These may share the PC (they count steps). A FAIL only for the match speed on a busy PC is repeated alone. Any other FAIL: stop here, nothing below runs.
+**3. The quiet block, 20 minutes:** `slow60_a`, `slow60_b`, `slow60_c` (`rally_watch`, `$A`, stock's 60) and `stock60_a` without the clock. Decides: `slow` changes nothing at a steady 60.
+   Passed: `cutcheck.py same60`: not one extra step and no flag shown again in the three; stock passes too.
+**4. Then three of each:** `time30_b/c`, `time45_b/c`, `play30_b/c`, `play45_b/c`, 36 minutes. All passed = `slow` may go on by default.
+**5. Shared, 4 minutes:** `SHARE=1 work/ts_queue.sh "rally_long|long_a|cut2|--ts3_feet_log=true --ts3_feet_snap=2"`. Decides what the owner saw: pictures of the moments a foot is 2 cm down, with the
    joint's name. Passed: at least one dip with its four pictures. Only the toes = the strokes' own data (NOTES 65); anything else sinking = a fault of ours.
 
-Dropped: `step_points` (`rally_watch` gives more points in the same time), stock at 45 on the Deck (one step a picture can't lose the flag), more runs from before the fix, the cost per frame on the PC
+Dropped: stock at 45 on the Deck (one step a picture can't lose the flag), more runs from before the fix, the cost per frame on the PC
 (the SDK merge changes it).
 
 **6. Steam Deck, when it is our turn, goal 60 FPS at 10 W everywhere.** Vibration is off in `run_native.sh`. Old figures don't count once E1 is in.
@@ -30,7 +31,8 @@ Dropped: `step_points` (`rally_watch` gives more points in the same time), stock
 
 **If a run stands still**
 - Picture and sound frozen completely: look first at the SDK's memory lock. With `invalidate_gpu_caches_on_alloc` on (our branch's default) two threads that allocate and free physical memory at once can
-  wait for each other for ever: GRAW had it in 3 of about 40 runs, its fix is f7d439f5 (xmemory.cpp). Never seen here, but `cut1` has the old order.
+  wait for each other for ever: GRAW had it in 3 of about 40 runs, its fix is f7d439f5 (xmemory.cpp). Never seen here, but `cut1` and `cut2` have the old order.
+  Save the log and pictures, note it, and don't count it against the cut fix.
 - The picture moves and the player waits in the rally camera: a missing cut (NOTES 64).
 
 **Moving to the shared SDK (branch `shared`): not before its session names a commit that has run.** Settings that only one game had on are off there, so `config/topspin3.runtime.toml` then needs
@@ -39,7 +41,7 @@ Dropped: `step_points` (`rally_watch` gives more points in the same time), stock
 Coming there after the merge: a processor mask from outside is kept, found / compiled counts of pipelines, a hidden mode for test runs (no speed comparisons in it until its timing is checked).
 
 **Code that hasn't run** is in the working tree, with a copy on the local branch `wip-pause` (not pushed): `src/topspin3_pacing.cpp`, `src/topspin3_probe.cpp`, `tools/wsl_build.sh`,
-`tests/input/rally_long.txt`, `tests/input/step_points.txt`. Builds: `work/build.sh 73` (Windows, 10 seconds for our own files), `work/build_linux.sh 6` (WSL, needs the coordinator's word).
+`tests/input/rally_long.txt`, `tests/input/step_points.txt`. Builds: `work/build.sh 74` (Windows, 10 seconds for our own files), `work/build_linux.sh 6` (WSL, needs the coordinator's word).
 
 ## Update 2026-12-21 late evening: the port's pause menu is in (NOTES 58)
 

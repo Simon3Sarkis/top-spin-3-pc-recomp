@@ -1,5 +1,6 @@
 # The port's pause menu: pad unplugged, sizes, full screen, quit to desktop (NOTES 58).
 # Run with --quit_dialog=true. The key needs the input focus (on the Deck: tools/deck/run_nested.sh).
+# ends by itself
 0 log boot
 +3000  pressuntil START 1500 640 664 122 3 3 16 90000
 +4000 press A 150

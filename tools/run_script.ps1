@@ -20,8 +20,10 @@ if (-not $Name) { $Name = [IO.Path]::GetFileNameWithoutExtension($scriptPath) + 
 # A previous run may still be closing: wait up to 15 s before refusing. -Parallel: run next to
 # another topspin3 (another build folder; say so in any measurement taken meanwhile).
 if (-not $Parallel) {
-  for ($i = 0; $i -lt 30 -and (Get-Process topspin3 -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
-  if (Get-Process topspin3 -ErrorAction SilentlyContinue) { throw 'topspin3 is already running' }
+  # One that ended but that Windows can't clear away (HasExited) doesn't count.
+  function Get-Running { Get-Process topspin3 -ErrorAction SilentlyContinue | Where-Object { -not $_.HasExited } }
+  for ($i = 0; $i -lt 30 -and (Get-Running); $i++) { Start-Sleep -Milliseconds 500 }
+  if (Get-Running) { throw 'topspin3 is already running' }
 }
 # Same staging as iterate.ps1: runtime DLLs, config, game junction.
 if (-not $Bin) {
@@ -44,6 +46,7 @@ $snapDir = Join-Path $root "work\snaps\$Name"
 $args = @("--input_script=`"$scriptPath`"", "--user_data_root=`"$userData`"", "--cache_root=`"$cache`"",
           "--input_script_snap_dir=`"$snapDir`"") + $GameArgs
 $proc = Start-Process (Join-Path $bin 'topspin3.exe') -WorkingDirectory $bin -ArgumentList $args -PassThru
+$null = $proc.Handle  # without it PowerShell 5.1 forgets the exit code
 Start-Sleep -Seconds 1
 "run $Name (pid $($proc.Id))"
 if ($At.Count -gt 0) { & (Join-Path $PSScriptRoot 'snap.ps1') -NoLaunch -At $At -Prefix $Name }
@@ -56,10 +59,19 @@ if (-not $proc.HasExited) {
 
 $log = Get-ChildItem (Join-Path $bin 'logs') -Filter *.log | Where-Object { $before -notcontains $_.FullName } |
   Sort-Object LastWriteTime | Select-Object -Last 1
-if (-not $log) { $log = Get-ChildItem (Join-Path $bin 'logs') -Filter *.log | Sort-Object LastWriteTime | Select-Object -Last 1 }
+if (-not $log) { "no log: the game ended before it wrote one, exit code $($proc.ExitCode)"; return }  # never an older run's log
 $runs = Join-Path $root 'work\runs'; New-Item -ItemType Directory -Force $runs | Out-Null
 Copy-Item $log.FullName (Join-Path $runs "$Name.log") -Force
 "log: work\runs\$Name.log"
+# A crash or an early end is no result: the script's own quit has to be in the log, or, for a script with the line
+# '# ends by itself' (it leaves through the game's menu, its quit is only the way out if that fails), an orderly close.
+$own = Select-String -Path $scriptPath -Pattern '^# ends by itself' -Quiet
+$quits = Select-String -Path $scriptPath -Pattern '^\s*\+?\d+\s+quit\b' -Quiet
+if ($own) {
+  if ($proc.ExitCode -ne 0 -or -not (Select-String -Path $log.FullName -Pattern 'Title terminated; hard-exiting' -Quiet) -or (Select-String -Path $log.FullName -Pattern 'input_script: .*\): quit' -Quiet)) { "ended early: no orderly close by the game's own menu, exit code $($proc.ExitCode)" }
+}
+elseif ($quits -and -not (Select-String -Path $log.FullName -Pattern 'input_script: .*\): quit' -Quiet)) { "ended early: the script's quit is not in the log, exit code $($proc.ExitCode)" }
+elseif ($proc.ExitCode -lt 0) { "ended early: crash while closing, exit code $($proc.ExitCode)" }
 if (Test-Path $snapDir) {
   python -c "import glob,os,sys;from PIL import Image;fs=glob.glob(os.path.join(sys.argv[1],'*.bmp'));[(Image.open(f).save(f[:-4]+'.png'),os.remove(f)) for f in fs];print(f'snaps: {len(fs)} in work/snaps/{os.path.basename(sys.argv[1])}')" $snapDir
 }

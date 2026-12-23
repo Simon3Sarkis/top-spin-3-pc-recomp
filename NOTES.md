@@ -1953,7 +1953,7 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
 64. **2026-12-22 — Why `ts3_step_clock=slow` cuts late after a point, and sometimes never (found by reading; the fix is written, not built or run).**
     The camera shots come from a sequencer that runs once a picture, outside the match's step list (`CInGameSequencerBegin` 82857978 -> 828556B0,
     then the shot scripts in 82859690 -> 82859528 -> 828594C0 -> 82858E30). In a picture with two steps it still runs once. Two things depend on that:
-    - **Late:** a shot script's "wait N" (kind 803CD57F, at 828592C0) adds 1 each time it runs and ends at N. After a point the script gets to its fourth
+    - **Late:** (corrected 2026-12-23, NOTES 66: after a point it is another command, kind 0987BD5B.) A shot script's "wait N" (kind 803CD57F, at 828592C0) adds 1 each time it runs and ends at N. After a point the script gets to its fourth
       command, stays there for about 60 pictures, then the game mode changes to CutScene (`ts3_sequencer_log`, run `q60_a` at 60; that run was stopped by a quiet
       lock after the four points, so it is a lead and no result). At 45 the same count takes 0.35 s longer.
     - **Never:** the match says "the point is over" with a flag (sequencer + 0x10C -> + 0x85, raised at 827EEFE4) that is up for one step: in all four points of
@@ -1993,6 +1993,27 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     - **Deck power, from the files of `dw60_off1`** (2026-12-22, native, 1280x720, Roland Garros by day, stock at 60, 4 minutes of play): 7.05 W on average, 7.71 W at most, processor 2,370 MHz; 86 of 117
       windows of 2 s at 60 FPS, the others hold the game's own 30 FPS close shots and cuts. The four `pause_cost` runs say 7.0 to 7.5 W in play. That is far below the 10.7 to 11.8 W of
       2026-12-20 (NOTES 49) and nobody knows why yet: another scene, or something on the Deck. One place only, and not through Steam: the goal is not proven.
+
+66. **2026-12-23 — `ts3_step_clock=slow`: the match keeps its speed down to 30 FPS and every point gets its cut (PC, builds 74 to 77; off by default until the repeats).**
+    - **What the runs showed that reading had not.** With NOTES 64's first fix the lost flag was put right at once (at 30: shown again and read), but the cut still came after 126 steps at 30 and
+      84 at 45 instead of 63. A log of the shot script's commands: after a point it does not sit in "wait N" but in kind **0987BD5B** (82844860): "until the ball is dead (object at sequencer
+      + 0x10C, + 0x84) and N pictures have passed". Its counter is in the same place (command + 0x10 -> + 0xC), so the same hook now counts both. No other kind waits in a rally.
+      It also explains single cuts after 257 to 304 steps, in stock too: the ball was not dead before.
+    - **Two faults of the clock found by a review before any run:** the first rally picture after a cut scene could get an extra step at a steady 60 (a long picture, and one with the other number of
+      steps), and a pause could leave a debt for the next rally. Now the first three pictures after a change don't count, a debt outside a rally is dropped, and what is left over fades while
+      each picture takes its own time. `work/clocksim.py` (the same arithmetic): no extra step at 60, 59.94 and 59.8, and 59.8 to 60.0 steps/s from 55 down to 30, also at jumping rates.
+    - **Time of the cut**, `step_points`, steps from the point to the cut; stock at 60 has 63, 64, 65, 82:
+
+      | Run | Pictures/s | Before (build 74) | Now (build 77) |
+      |---|---|---|---|
+      | `time30_a` / `time30_b` | 30 | 126, 129, 126, 168 | 277 (ball), 68, 72, 86 |
+      | `time45_a` / `time45_b` | 45 | 84, 257 (ball), 88, 109 | 69, 67, 275 (ball), 83 |
+
+      The few steps left over: the script's four short commands before the wait take a picture each. Rallies ran at 59.3 to 60.0 steps/s; one at 58.3 had pictures of 54 and 78 ms on a busy PC (at
+      most one step is carried over).
+    - **No more hangs:** `rally_watch` (presses all the time), build 77: 24 points at 30 (`play30_a`) and 23 at 45 (`play45_a`), none hung; the flag that a first step had raised was shown again and read
+      21 and 8 times. Before the fix 3 of about 24 points hung. Judged by `work/cutcheck.py`, a rule that was tried on stock logs first.
+    - **Not run yet:** at 60 in a quiet block, that `slow` changes nothing (`slow60_a` to `_c`, `stock60_a`), then two more of each of the four runs above. Only then on by default.
 
 ## Test loop
 
