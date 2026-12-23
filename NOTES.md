@@ -2015,6 +2015,17 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       21 and 8 times. Before the fix 3 of about 24 points hung. Judged by `work/cutcheck.py`, a rule that was tried on stock logs first.
     - **Not run yet:** at 60 in a quiet block, that `slow` changes nothing (`slow60_a` to `_c`, `stock60_a`), then two more of each of the four runs above. Only then on by default.
 
+67. **2026-12-23 — The mouse was stuck on the main menu's last three rows (fixed); a player seen sinking a metre deep (open).**
+    - **Mouse, main menu.** OPTIONS, PC SETTINGS and EXIT GAME hang in a group of their own in the menu's tree, so with the focus on one of them the mouse saw a list of 3 rows and couldn't go back up to
+      the other seven (already so in `pm4`, 2026-12-18, but not noticed). Now lines one step further up the tree belong to the list if they go on with the same left edge and distance.
+      Two things to know: the focused row's text is moved aside by its A button and up by about 1 unit, so both are taken from other rows. `mouse_menus.txt` had the places of the old menu
+      with 8 rows; brought up to date, with the way back up as a check. Run `mouse_f` (build 79): all 12 steps right. The cursor's own look isn't in such pictures (it is drawn after them).
+    - **Sinking player.** `long_a` (build 77, 60 FPS, clock off, 3 minutes of play): while the far player (E858A840) hit a low ball, the pose itself went down for 26 steps: hips from +65 to -67 cm, a leg
+      joint at -98 cm, then back (17:42:31). That is not the strokes' own few centimetres (NOTES 65); it fits what the owner saw. Once in about 15 minutes of play watched so far. The pictures were taken
+      at the first 3 cm and don't show it.
+      Next (build 79): `--ts3_feet_log=true --ts3_feet_snap=15` writes the last steps of both poses, before and after the corrections in 82746A70, when hips or legs were deeper than 15 cm.
+    - The -4 m of NOTES 63 is joint 31 again, between games: not a leg, now left out of the search.
+
 ## Test loop
 
 - Build: `.\devenv.bat cmake --build out/build/win-amd64-relwithdebinfo` (from the project folder).

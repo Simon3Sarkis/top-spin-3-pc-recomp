@@ -209,7 +209,48 @@ bool FindList(const std::vector<DrawnText>& texts, int64_t now, ListView* out) {
   if (rows.size() < 2) {
     return false;
   }
-  std::sort(rows.begin(), rows.end(), [](const Row& l, const Row& r) { return l.cy > r.cy; });
+  const auto by_height = [](const Row& l, const Row& r) { return l.cy > r.cy; };
+  std::sort(rows.begin(), rows.end(), by_height);
+  // The last rows of the main menu (OPTIONS and the port's own two) hang in a group of their own: from there the rest of
+  // the list is one more step up the tree. Other lines belong to it if they go on with the same left edge and distance.
+  // (The focused row's text is moved aside by the A button: compare with another row's.)
+  const auto has_focus = [&](const Row& r) { return std::find(r.texts.begin(), r.texts.end(), focus) != r.texts.end(); };
+  const float left = (has_focus(rows[0]) ? rows[1] : rows[0]).x0;
+  // (And up by a unit: take the distance of two other rows if there are any.)
+  size_t pair = 0;
+  for (size_t r = 0; r + 1 < rows.size(); ++r) {
+    if (!has_focus(rows[r]) && !has_focus(rows[r + 1])) {
+      pair = r;
+      break;
+    }
+  }
+  const float step = rows[pair].cy - rows[pair + 1].cy;
+  for (bool more = true; more;) {
+    more = false;
+    for (int i = 0; i < int(texts.size()); ++i) {
+      const DrawnText& t = texts[i];
+      const float cy = (t.y0 + t.y1) * 0.5f;
+      const bool next = std::fabs(cy - rows.front().cy - step) < 2.5f || std::fabs(rows.back().cy - step - cy) < 2.5f;
+      if (depth[i] < 1000 && depth[i] > nearest && next && std::fabs(t.x0 - left) < 2.0f) {
+        rows.push_back({t.x0, t.x1, cy, {i}});
+        std::sort(rows.begin(), rows.end(), by_height);
+        more = true;
+      }
+    }
+  }
+  if (REXCVAR_GET(ts3_menu_mouse_log)) {
+    static size_t logged = 0;
+    if (rows.size() != logged) {
+      logged = rows.size();
+      std::string line;
+      for (int i = 0; i < int(texts.size()); ++i) {
+        const DrawnText& t = texts[i];
+        line += fmt::format(" {}{}({:.1f},{:.1f} d{})", t.glyph ? "g" : "", i == focus ? "F" : "", t.x0, (t.y0 + t.y1) * 0.5f,
+                            depth[i]);
+      }
+      REXLOG_INFO("ts3 mouse: {} rows, nearest depth {}, step {:.1f}, left {:.1f}:{}", rows.size(), nearest, step, left, line);
+    }
+  }
   out->rows = std::move(rows);
   out->start_prompt = std::any_of(texts.begin(), texts.end(), [](const DrawnText& t) { return t.start_prompt; });
   out->focus = -1;

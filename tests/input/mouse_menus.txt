@@ -12,10 +12,13 @@
 29000 press START 150
 32000 press START 150
 33000 set ts3_menu_mouse_log true
+# The first place of the pointer is no move (a pointer resting there must not take the focus).
+34000 pointer 0.10 0.10
 36000 snap 036_menu
-36500 pointer 0.50 0.546
+36500 pointer 0.50 0.537
 38500 snap 038_hover_career
-39000 pointer 0.50 0.82
+# OPTIONS, PC SETTINGS and EXIT GAME hang in a group of their own: the way back up to EXHIBITION is a check too.
+39000 pointer 0.50 0.78
 42500 snap 042_hover_options
 43000 pointer 0.45 0.50
 45500 snap 045_hover_exhibition
@@ -27,7 +30,7 @@
 51900 snap 052_hover_singles
 52000 key Escape 100
 54500 snap 054_escape_back
-55000 pointer 0.60 0.82
+55000 pointer 0.60 0.78
 57500 key LMB 100
 60500 snap 060_click_options
 61000 pointer 0.40 0.55
