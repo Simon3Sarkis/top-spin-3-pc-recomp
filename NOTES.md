@@ -1981,6 +1981,8 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       helpers as it has counted, and one that comes later waits for ever. But only one place in the program steps the physics (82976F30 -> 8289B010), so no helper is ever there: it can't
       happen here unless two threads update the same physics world. The game's own worker (`ModuleManager_%i`, 828D3440 / 828D3590) signals with events; no gap seen.
       Not read: the other 40 or so waits without a limit (D3D, sound, files). No rare freeze is known in this game, so no search was started.
+      From the SDK session the same day: our SDK branch can freeze at one place of its own, two threads that allocate and free physical memory at once with
+      `invalidate_gpu_caches_on_alloc` on. GRAW had it in 3 of about 40 runs (its fix: f7d439f5). Not seen here; the fix comes with the shared SDK.
     - **F9, a prepared shader cache the driver can't read any more.** Our port keeps the driver's cache in a file the way the playbook describes, and no SDK copy gives the driver a cache folder of
       its own, so the fault is possible. The old logs, 342 warm starts on the RTX 4090 from 18 to 22 December, with the other ports running in between: the 802 or 1,084 pipelines took 57 ms in the
       middle, 91 ms at the 90 % mark. Nine were slow (1.3 to 13.8 s): five at another render scale (new pipelines, as it should be), one of 1.3 s without the file growing, and three at the first

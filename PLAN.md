@@ -1,33 +1,42 @@
 ## Resume here (prepared 2026-12-23; nothing runs until the coordinator writes "you may run")
 
-Before the first run: every `quiet-*.lock` is gone, and `PC_QUEUE` names the folder with `slot.py` and `low.py`. Our scripts wait or stop otherwise.
-All runs start with an empty profile (no save is touched), without sound, vibration or a real controller. The game's window is visible: the SDK has no hidden mode yet.
+Before the first run every `quiet-*.lock` is gone. `python work/pc.py look` says what is in the way. All runs go through `work/ts_queue.sh` (`_shared/pc`), start with an empty profile
+(no save is touched), without sound, vibration or a real controller, and end by their own time limit. The game's window is visible: the SDK has no hidden mode yet.
+After each run: `python work/pc.py` has looked for a reset of the graphics card (event 153). Exit 79 = everything stops, tell the coordinator.
 
-**1. PC, build `cut1` (exists), alone: does the cut fix for `ts3_step_clock=slow` work?** Script `rally_watch` (4 minutes of play, about 15 points), 6 minutes a run, limit 8.
-   `work/ts_queue.sh "rally_watch|<name>|cut1|<args>"`, args `--ts3_step_clock_log=true --ts3_match_state_log=true` and the ones below; then `python work/cutcheck.py <name>`.
-
-   | Runs | Args | Decides | Passed when |
-   |---|---|---|---|
-   | `fix30_a` | `--ts3_step_clock=slow --video_mode_refresh_rate=30` | the fix at the hardest rate (every picture has two steps). Wrong: stop here | 12 points or more, none without a cut, cut after 60 to 70 steps (middle), "shown again" not "never", 58 to 61 steps/s in rallies |
-   | `fix45_a` | `... slow ... =45` | the same at an uneven rate, where the match hung twice | the same |
-   | `slow60_a` `_b` `_c` and `stock60_a` `_b` `_c`, in turns | `... slow` / nothing | at 60 `slow` changes nothing | the same middle value for the cut on both sides, no point without a cut |
-   | `fix45_b` `_c`, `fix30_b` `_c` | as above | three of each before `slow` goes on by default | as above |
-
-   First two: 12 minutes. The other ten: 60 minutes, only if the first two passed.
-**2. PC, shared, 4 minutes: `SHARE=1 work/ts_queue.sh "rally_long|long_a|cut1|--ts3_feet_log=true --ts3_feet_snap=2"`.** Decides what the owner saw: pictures of the moments a foot is 2 cm down, with
-   the joint's name. Passed: at least one dip with its four pictures. Only the toes = the strokes' own data (NOTES 65); anything else sinking = a fault of ours.
-**3. PC, shared, 2 minutes: `SHARE=1 work/ts_queue.sh "mouse_menus|mouse_c|cut1|--ts3_menu_mouse_log=true"`.** The new cursor in the menus: hover, click, Escape as in `mouse4`.
+**1. First, shared, 2 minutes:** `SHARE=1 work/ts_queue.sh "mouse_menus|mouse_c|cut1|--ts3_menu_mouse_log=true|4"`. The new cursor in the menus: hover, click, Escape as in `mouse4`. It is also the
+   first full test of the shared queue: does it wait, start, end, and leave no program behind?
+**2. Alone, 12 minutes: does the cut fix for `ts3_step_clock=slow` work?** Script `rally_watch` (4 minutes of play, about 15 points), 6 minutes a run, limit 8.
+   `A="--ts3_step_clock_log=true --ts3_match_state_log=true"`, then `work/ts_queue.sh "rally_watch|fix30_a|cut1|$A --ts3_step_clock=slow --video_mode_refresh_rate=30"`, then
+   `"rally_watch|fix45_a|cut1|$A --ts3_step_clock=slow --video_mode_refresh_rate=45"`. 30 is the hardest rate (every picture has two steps), at 45 the match hung twice.
+   Passed: `python work/cutcheck.py --fix <name>` says PASS (12 points or more, none without a cut, the cut after 60 to 70 steps in the middle, 58 to 61 steps/s, the fix stepped in).
+   FAIL: stop here, nothing below runs.
+**3. The quiet block, 35 minutes, six runs in turns:** `slow60_a stock60_a slow60_b stock60_b slow60_c stock60_c`, all `rally_watch` with `$A`; slow with `--ts3_step_clock=slow`, stock without.
+   Decides: `slow` changes nothing at a steady 60. Passed: `cutcheck.py` PASS for all six and the same middle for the cut on both sides.
+**4. Alone, any time after 3, 24 minutes:** `fix45_b`, `fix45_c`, `fix30_b`, `fix30_c`. Three of each, then `slow` may go on by default.
+**5. Shared, 4 minutes:** `SHARE=1 work/ts_queue.sh "rally_long|long_a|cut1|--ts3_feet_log=true --ts3_feet_snap=2"`. Decides what the owner saw: pictures of the moments a foot is 2 cm down, with the
+   joint's name. Passed: at least one dip with its four pictures. Only the toes = the strokes' own data (NOTES 65); anything else sinking = a fault of ours.
 
 Dropped: `step_points` (`rally_watch` gives more points in the same time), stock at 45 on the Deck (one step a picture can't lose the flag), more runs from before the fix, the cost per frame on the PC
 (the SDK merge changes it).
 
-**4. Steam Deck, when it is our turn, goal 60 FPS at 10 W everywhere.** Vibration is off in `run_native.sh`. Old figures don't count once E1 is in.
+**6. Steam Deck, when it is our turn, goal 60 FPS at 10 W everywhere.** Vibration is off in `run_native.sh`. Old figures don't count once E1 is in.
    1. E1 (SDK session) in a Linux package that has the cut fix too. The package on the Deck stays beside it as the old side.
    2. Old and new in turns, A B A B, `rally_watch` at 60: FPS, slowest 1 %, longest pictures, W, processor clock. 25 minutes. It also shows whether the 7 W of `dw60_off1` come back.
    3. Every court, day, night and indoor, and a doubles match, 2 minutes each: which is the worst scene? About 80 minutes. Work goes only where 60 FPS or 10 W is missed.
    4. Through Steam in Gaming Mode: a cold first start, count shaders built in play (F1), and how often thread priorities are asked for (F2). 20 minutes.
    5. Only if step 3 finds a scene over 10 W or under 60, one at a time, each measured alone: `vulkan_submit_thread` (the command thread is the fullest, 89 % of a core), short waits (C1), PGO (E2).
    6. The game's own 30 FPS close shots, replays and cuts: "60 through the whole game" would need the cut scenes changed. The owner decides, after the figures.
+
+**If a run stands still**
+- Picture and sound frozen completely: look first at the SDK's memory lock. With `invalidate_gpu_caches_on_alloc` on (our branch's default) two threads that allocate and free physical memory at once can
+  wait for each other for ever: GRAW had it in 3 of about 40 runs, its fix is f7d439f5 (xmemory.cpp). Never seen here, but `cut1` has the old order.
+- The picture moves and the player waits in the rally camera: a missing cut (NOTES 64).
+
+**Moving to the shared SDK (branch `shared`): not before its session names a commit that has run.** Settings that only one game had on are off there, so `config/topspin3.runtime.toml` then needs
+`gpu_vfetch_physical_address = true`, `gpu_reupload_xps_window = true`, `invalidate_gpu_caches_on_alloc = true`, `vulkan_vertex_buffer_skip_same_range = false`, `xconfig_time_zone_from_host = true`,
+`xam_dialog_pad = true`, and the code that fills `setup::Options` needs `options.recommend_when_warned = false`. The final list: `docs/merges/2026-12-23-topspin3-knightscontract.md` in `shared`.
+Coming there after the merge: a processor mask from outside is kept, found / compiled counts of pipelines, a hidden mode for test runs (no speed comparisons in it until its timing is checked).
 
 **Code that hasn't run** is in the working tree, with a copy on the local branch `wip-pause` (not pushed): `src/topspin3_pacing.cpp`, `src/topspin3_probe.cpp`, `tools/wsl_build.sh`,
 `tests/input/rally_long.txt`, `tests/input/step_points.txt`. Builds: `work/build.sh 73` (Windows, 10 seconds for our own files), `work/build_linux.sh 6` (WSL, needs the coordinator's word).
