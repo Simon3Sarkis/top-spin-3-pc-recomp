@@ -1942,8 +1942,7 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       left and right joints; 82746A70 then swaps each pair to mirror a pose. No joint of that name is in the game's files (all archives searched except the courts;
       `B_LeftFoot` and `B_LeftToeBase` are there). Havok's own foot solver (`hkbFootIkModifier`) is named in the program only in type descriptions, and those files
       hold plain animations (`hkaSplineSkeletalAnimation`), no behaviour that would start it.
-    - So no step that puts the feet on the ground was found: their height would come from the strokes and how they are blended. That fits dips of a few cm on the
-      console too, but it isn't shown. What would show it: the same joint at the same moment of the same stroke each time (`ts3_feet_log` with names, `long_a`).
+    - So no step that puts the feet on the ground was found: their height comes from the strokes and how they are blended. NOTES 65 shows it in the strokes' own data.
     - Deck, `rally_watch.txt`, 4 minutes each, build from before the fix: stock at 60 (`dw60_off1`) dips in 8 of 248 windows, -0.38 to -3.73 cm; `slow` at 45 (`dw45_slow1`)
       in 9 of 250, -0.42 to -4.77 cm. So the second step is not the cause.
     - `dw60_off1` also had a joint 4 m below the court (-397 and -400 cm, player E858A840) in two windows, 04:59:47 to 04:59:51, during the change of ends (scoreboard and
@@ -1967,6 +1966,31 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       again, hung after the very first point. With the PC's runs that is 3 in about 24 points, fewer than the one in four expected, so this may not be the whole cause.
     - Built 2026-12-22 04:54 (Windows, build 72). **Not run yet:** `dw45_off1` on the Deck (stock at 45, before the fix; stopped for the pause of 2026-12-22, no result), `fix45_a` on the PC (`step_points.txt`, with it),
       then at least three runs a side before it may go on by default.
+
+65. **2026-12-23 — Read only, nothing built or run: feet go below the court in the game's own strokes; F9 and F10 of the playbook for this game.**
+    - **Sinking players (NOTES 63).** The 4,798 strokes and moves of a match are one 30 MB Havok 5.5 file inside `Core.arc`, for two skeletons (thigh 42.7 / shin 44.4 cm and 45.6 / 42.3 cm).
+      The 2,792 spline-compressed ones were decoded and the ankle and toe joints' heights worked out for every third frame. Check of the decoder: every stream ends exactly at the next
+      object, mirrored pairs come out mirrored, and the lowest foot joint of a stroke is about 1.2 cm up (middle half 0.87 to 1.43).
+      - 84 of the 2,792 go more than 0.5 cm below the court, 38 more than 1 cm, 9 more than 2 cm, the deepest -3.81 cm; always a toe joint. Nearly all belong to the first skeleton.
+      - The running game showed -0.4 to -4.8 cm, and -6.4 once (NOTES 63). So dips of this size are in the disc's data, and the console, which plays the same data, must have them too.
+      - Not shown: that this is what the owner saw; the 2,006 delta-compressed ones; what blending two strokes adds; whether the drawing adds something of its own.
+      - A fix would be ours, not the console's: lift the player by the depth of the lowest foot while it is below the court, with a switch. Not written.
+      - Tried and wrong: `HeightToScaleConfig` of the motion planner looked like a stroke scaled to the ball's height. The place that reads that pointer (827C2BA8, 827D57F0) turns a direction.
+    - **F10, waiting for a helper without a limit.** The game holds Havok's job queue (82979688 `TtGetNextJob`) and its multi-threaded step (8288E228), and both wait without a limit.
+      Read: the queue itself has no gap (a helper counts itself as waiting while it holds the lock, the wake-up is a counting semaphore). The step does have one: the first thread frees as many
+      helpers as it has counted, and one that comes later waits for ever. But only one place in the program steps the physics (82976F30 -> 8289B010), so no helper is ever there: it can't
+      happen here unless two threads update the same physics world. The game's own worker (`ModuleManager_%i`, 828D3440 / 828D3590) signals with events; no gap seen.
+      Not read: the other 40 or so waits without a limit (D3D, sound, files). No rare freeze is known in this game, so no search was started.
+    - **F9, a prepared shader cache the driver can't read any more.** Our port keeps the driver's cache in a file the way the playbook describes, and no SDK copy gives the driver a cache folder of
+      its own, so the fault is possible. The old logs, 342 warm starts on the RTX 4090 from 18 to 22 December, with the other ports running in between: the 802 or 1,084 pipelines took 57 ms in the
+      middle, 91 ms at the 90 % mark. Nine were slow (1.3 to 13.8 s): five at another render scale (new pipelines, as it should be), one of 1.3 s without the file growing, and three at the first
+      start after a longer break (`ar169`, `ts3pc1`, `ts3pc_h0`), where the file grew by a whole set. New shaders after an SDK change explain those three, but so would a rejected file: not settled.
+      What is missing is a count of pipelines the driver really compiled (VK_EXT_pipeline_creation_feedback): a request to the SDK session.
+    - **The SDK takes back processor pinning.** `EnableAffinityConfiguration` (threading_win.cpp) gives the process all processors at its start, whatever it was started with. Requested: leave it alone if
+      the mask it was started with is smaller.
+    - **Deck power, from the files of `dw60_off1`** (2026-12-22, native, 1280x720, Roland Garros by day, stock at 60, 4 minutes of play): 7.05 W on average, 7.71 W at most, processor 2,370 MHz; 86 of 117
+      windows of 2 s at 60 FPS, the others hold the game's own 30 FPS close shots and cuts. The four `pause_cost` runs say 7.0 to 7.5 W in play. That is far below the 10.7 to 11.8 W of
+      2026-12-20 (NOTES 49) and nobody knows why yet: another scene, or something on the Deck. One place only, and not through Steam: the goal is not proven.
 
 ## Test loop
 

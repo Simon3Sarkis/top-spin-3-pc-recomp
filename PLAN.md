@@ -1,23 +1,36 @@
-## Resume here (paused 2026-12-22 05:50 on the owner's word)
+## Resume here (prepared 2026-12-23; nothing runs until the coordinator writes "you may run")
 
-Wait for the coordinator's "the pause is over". Nothing of ours is running or queued, on the PC or the Deck.
+Before the first run: every `quiet-*.lock` is gone, and `PC_QUEUE` names the folder with `slot.py` and `low.py`. Our scripts wait or stop otherwise.
+All runs start with an empty profile (no save is touched), without sound, vibration or a real controller. The game's window is visible: the SDK has no hidden mode yet.
 
-**Unfinished**
-- **Rally speed below 60 (`ts3_step_clock=slow`, off):** without the fix a cut goes missing and the match hangs (3 times in about 24 points at 45 FPS). The fix is built for
-  Windows (`work/bin/cut1`), not for Linux, and has never run (NOTES 64).
-- **Sinking players:** a few cm below the court, stock too, cause open (NOTES 63). The log that names the joint and takes pictures is in `cut1`, not run.
-- **Code that hasn't run** is in the working tree, with a copy on the local branch `wip-pause` (not pushed): `src/topspin3_pacing.cpp`, `src/topspin3_probe.cpp`,
-  `tools/wsl_build.sh` (new lock check, `MAXWAIT`), `tests/input/rally_long.txt`, `tests/input/step_points.txt`.
+**1. PC, build `cut1` (exists), alone: does the cut fix for `ts3_step_clock=slow` work?** Script `rally_watch` (4 minutes of play, about 15 points), 6 minutes a run, limit 8.
+   `work/ts_queue.sh "rally_watch|<name>|cut1|<args>"`, args `--ts3_step_clock_log=true --ts3_match_state_log=true` and the ones below; then `python work/cutcheck.py <name>`.
 
-**Queue again, in this order**
-1. PC, alone: `work/ts_queue.sh "step_points|fix45_a|cut1|--ts3_step_clock_log=true --ts3_match_state_log=true --ts3_sequencer_log=true --ts3_step_clock=slow --video_mode_refresh_rate=45"`.
-   Every point must get its cut, about as fast as at 60; "shown to the sequencer now" in the log = the fix stepped in.
-2. Linux build: `MAXWAIT=43200 bash tools/wsl_build.sh > work/wslb6.txt`, in the background.
-3. PC, shared: `SHARE=1 work/ts_queue.sh "rally_long|long_a|cut1|--ts3_feet_log=true --ts3_feet_snap=2"`.
-4. Deck, with the new package (`PUSH=1 RUN=run_native.sh work/deck_run.sh`): `rally_watch` at 45 with `slow` twice, then stock at 45 (`dw45_off1` was stopped after a minute; call the new one
-   `dw45_off2`). No vibration, never the Deck's settings.
-5. At least three runs a side at 45 and at 60 (at 60 `slow` must change nothing); only then `slow` on by default.
-6. Then the cursor by mouse, then the cost per frame on the PC and the Deck.
+   | Runs | Args | Decides | Passed when |
+   |---|---|---|---|
+   | `fix30_a` | `--ts3_step_clock=slow --video_mode_refresh_rate=30` | the fix at the hardest rate (every picture has two steps). Wrong: stop here | 12 points or more, none without a cut, cut after 60 to 70 steps (middle), "shown again" not "never", 58 to 61 steps/s in rallies |
+   | `fix45_a` | `... slow ... =45` | the same at an uneven rate, where the match hung twice | the same |
+   | `slow60_a` `_b` `_c` and `stock60_a` `_b` `_c`, in turns | `... slow` / nothing | at 60 `slow` changes nothing | the same middle value for the cut on both sides, no point without a cut |
+   | `fix45_b` `_c`, `fix30_b` `_c` | as above | three of each before `slow` goes on by default | as above |
+
+   First two: 12 minutes. The other ten: 60 minutes, only if the first two passed.
+**2. PC, shared, 4 minutes: `SHARE=1 work/ts_queue.sh "rally_long|long_a|cut1|--ts3_feet_log=true --ts3_feet_snap=2"`.** Decides what the owner saw: pictures of the moments a foot is 2 cm down, with
+   the joint's name. Passed: at least one dip with its four pictures. Only the toes = the strokes' own data (NOTES 65); anything else sinking = a fault of ours.
+**3. PC, shared, 2 minutes: `SHARE=1 work/ts_queue.sh "mouse_menus|mouse_c|cut1|--ts3_menu_mouse_log=true"`.** The new cursor in the menus: hover, click, Escape as in `mouse4`.
+
+Dropped: `step_points` (`rally_watch` gives more points in the same time), stock at 45 on the Deck (one step a picture can't lose the flag), more runs from before the fix, the cost per frame on the PC
+(the SDK merge changes it).
+
+**4. Steam Deck, when it is our turn, goal 60 FPS at 10 W everywhere.** Vibration is off in `run_native.sh`. Old figures don't count once E1 is in.
+   1. E1 (SDK session) in a Linux package that has the cut fix too. The package on the Deck stays beside it as the old side.
+   2. Old and new in turns, A B A B, `rally_watch` at 60: FPS, slowest 1 %, longest pictures, W, processor clock. 25 minutes. It also shows whether the 7 W of `dw60_off1` come back.
+   3. Every court, day, night and indoor, and a doubles match, 2 minutes each: which is the worst scene? About 80 minutes. Work goes only where 60 FPS or 10 W is missed.
+   4. Through Steam in Gaming Mode: a cold first start, count shaders built in play (F1), and how often thread priorities are asked for (F2). 20 minutes.
+   5. Only if step 3 finds a scene over 10 W or under 60, one at a time, each measured alone: `vulkan_submit_thread` (the command thread is the fullest, 89 % of a core), short waits (C1), PGO (E2).
+   6. The game's own 30 FPS close shots, replays and cuts: "60 through the whole game" would need the cut scenes changed. The owner decides, after the figures.
+
+**Code that hasn't run** is in the working tree, with a copy on the local branch `wip-pause` (not pushed): `src/topspin3_pacing.cpp`, `src/topspin3_probe.cpp`, `tools/wsl_build.sh`,
+`tests/input/rally_long.txt`, `tests/input/step_points.txt`. Builds: `work/build.sh 73` (Windows, 10 seconds for our own files), `work/build_linux.sh 6` (WSL, needs the coordinator's word).
 
 ## Update 2026-12-21 late evening: the port's pause menu is in (NOTES 58)
 
@@ -26,7 +39,7 @@ Wait for the coordinator's "the pause is over". Nothing of ours is running or qu
 - **Done:** all nine pause menu checks (NOTES 58): PC and Deck, School, German, 4K; no cost on the Deck.
 - **Next:** `ts3_step_clock=slow` (NOTES 62): the rally is right at 45; why the cut after a point is late or missing is
   found (NOTES 64), the fix is built, not run. Then sinking players
-  in real rally shots, the cursor by mouse, the cost per frame.
+  (NOTES 65), the cursor by mouse, the cost per frame.
 
 ## Update 2026-12-21 evening: real frames above 60, slow frames, pause menu map (NOTES 56; nothing run yet)
 
