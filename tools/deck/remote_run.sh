@@ -23,7 +23,9 @@ MAX_SECONDS="${MAX_SECONDS:-600}"
 # Before every run: nobody else's game or build on the Deck, and no topspin3 either (it may be the owner's). Two games
 # at once ran it out of graphics memory and hung its driver (2026-12-21). Waits up to 30 minutes, then gives up (75).
 # By program name (15 characters at most), not by command line: a helper script that only mentions a game isn't one.
-OTHERS='SuperOdyssey|fifastreet|forza3|knights|graw|clang|cc1plus|ld[.]lld'
+# reaper = Steam's own starter: a game started from the Deck's library, so somebody plays. PLAYED (deck.local) = more names that end a run, separated by |.
+PLAYED="reaper${PLAYED:+|$PLAYED}"
+OTHERS="SuperOdyssey|fifastreet|forza3|knights|graw|$PLAYED|clang|cc1plus|ld[.]lld"
 for i in $(seq 1 121); do
   running=$(ssh "$DECK" 'ps -eo comm=') || { echo "the Deck can't be asked what runs on it: no run"; exit 75; }
   other=$(echo "$running" | grep -E "^($OTHERS|topspin)" | sort -u | tr '\n' ' ' || true)
@@ -42,7 +44,8 @@ ssh "$DECK" "t0=\$(date +%s); cd ~/$DEST && rm -rf userdata-$NAME snaps/$NAME &&
     bash -c 'tools/deck/${RUN:-run.sh} $NAME $SCRIPT$EXTRA > runs/$NAME.out 2>&1' >/dev/null && \
   for i in \$(seq 1 $((MAX_SECONDS / 3 + 20))); do systemctl --user is-active -q ts3-$NAME || break; \
     o=\$(ps -eo comm= | grep -E '^($OTHERS)' | sort -u | tr '\\n' ' '); \
-    [ -n \"\$o\" ] && echo \"OVERLAP \$(date +%T) \$o\"; sleep 3; done; \
+    [ -n \"\$o\" ] && echo \"OVERLAP \$(date +%T) \$o\"; \
+    echo \"\$o\" | grep -qE '(^| )($PLAYED)' && { echo 'THE DECK IS IN USE: run ended, no result'; systemctl --user stop ts3-$NAME; break; }; sleep 3; done; \
   [ \$((\$(date +%s) - t0)) -ge $MAX_SECONDS ] && echo 'TIME LIMIT: stopped after $MAX_SECONDS s, no result'; \
   systemctl --user stop ts3-$NAME 2>/dev/null; \
   cat runs/$NAME.out"

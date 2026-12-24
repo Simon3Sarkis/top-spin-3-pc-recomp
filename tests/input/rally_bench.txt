@@ -1,0 +1,166 @@
+# Three minutes of play with the shot button only, for speed and watts: the short way in, then hold and let go, a picture every 20 strokes
+# to see that the match is on. The same presses as rally_watch.
+0 log boot
++3000 pressuntil START 1500 640 664 122 3 3 16 90000
++500 log menus
++500 pressuntil A 1500 706 446 15 176 9 40 90000
++500 snap in
++1500 log play
++300 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++900 snap b020
++300 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++900 snap b040
++300 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++900 snap b060
++300 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++900 snap b080
++300 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++900 snap b100
++300 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++900 snap b120
++300 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++900 snap b140
++300 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 press A 500
++1200 quit

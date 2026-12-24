@@ -1,27 +1,33 @@
-## Resume here (2026-12-23, 19:30: only hidden runs on the owner's PC)
+## Resume here (2026-12-24, 3:05: paused on the owner's word; nothing runs, nothing waits)
 
-The owner doesn't want the games to keep showing up on the desktop. So: no game run with a visible window. `work/pc.py` and `work/ts_queue.sh` refuse every run until the SDK session has named the hidden
-switch (`HIDDEN` in `work/pc.py`), refuse builds that don't know it, and end a run at once if it shows a window. Until then: reading, code, builds. Speed only hidden against hidden.
+PC and Deck go to another project of the owner. Nothing starts before the coordinator lifts the pause (`_shared/locks/quiet-owner-pause.lock`).
+The owner doesn't want the games to keep showing up on the desktop: every run on the PC goes without a window (`--test_run_hidden=true`, through `work/ts_queue.sh`); the first one passed (NOTES 70).
 
-**First hidden runs, in this order** (`A="--ts3_step_clock_log=true --ts3_match_state_log=true --ts3_step_clock=slow"`, `F="--ts3_feet_log=true --ts3_feet_snap=15"`)
-1. A short check of the hidden mode itself: does the match go on without a window, are `snap` pictures the same, no window, no sound, no focus taken?
-2. `rally_watch` with `$F`, fix for the sinking player on (default) and off (`--ts3_swing_correction_fix=false`) in turns: on, off, on, off, on. Passed: no dip deeper than 15 cm with the fix on, and at
-   least one without it (NOTES 68).
-3. `rally_watch|play45_d` with `$A --video_mode_refresh_rate=45`, no build of ours beside it. `play45_c` had no hang but failed on match speed. Passed (`cutcheck.py --fix cuts`): `slow` goes on by default,
-   then one run with the defaults.
+**Next, in this order** (`F="--ts3_feet_log=true --ts3_feet_snap=15"`; all with build `hid1`, `SHARE=1`)
+1. **Sinking fix on and off in turns:** `rally_watch` as `hon_a, hoff_a, hon_b, hoff_b, hon_c`; `$F`, off adds `--ts3_swing_correction_fix=false`. Passed: no dip deeper than 15 cm with the fix on, and at
+   least one without it (NOTES 68). None of these has run. `work/series_night.sh` holds the whole series (take its waiting for another game out).
+2. **`play45_d`:** `rally_watch` with `--ts3_step_clock_log=true --ts3_match_state_log=true --ts3_step_clock=slow --video_mode_refresh_rate=45`, no build of ours beside it. `play45_c` had no hang but failed on
+   match speed. Judge with `cutcheck.py --fix cuts`. If it fails only on speed on a full PC: again at a quieter time, the limit stays. Passed: the `reviewer` agent looks at `slow` once, then `slow` by
+   default, one run with the defaults, docs/PARITY.md.
+3. **Arrow keys and mouse in the pause menu:** `pause_keys` as `hkeys_b` with the corrected `tools/post_input.ps1`; compare with `work/snaps/dkeys_d`.
+4. **Deck: ten courts not measured yet** (odd entries 21 to 39), one start each: `work/deck_courts.sh court topspin3-native 21 23 ...`, 30 minutes.
+5. **Deck: a Linux build with `-march=x86-64-v3`** (today v2) against v2, in turns, doubles in Madrid Indoor (`work/courts/court_d08.txt`), the hardest case: is the command thread's time a picture lower?
+
+**Not on `main`:** the SDK submodule stands at db6d372b in this folder (the hidden switch); that commit isn't pushed, so `main` still names b8390242. Push the SDK branch first, then commit the pointer.
+`tools/wsl_build.sh` (never run) and `tools/post_input.ps1` (key codes not run with the game) are changed in the working tree; a copy of everything is on the local branch `wip-2026-12-24`.
 
 **Needs a visible window, collected for one time that suits the owner**
 - The menu cursor's own look (it is drawn after the pictures a script can take): main menu, a list, a message box, 1080p and 4K. 3 minutes.
 - The final speed figures of the PC: frame times, slowest 1 %, watts, at 720p and 4K internal, after the move to the shared SDK. 10 minutes.
 - Full screen, focus and minimising with the match clock on. 3 minutes.
 
-**6. Steam Deck, when it is our turn, goal 60 FPS at 10 W everywhere.** Vibration is off in `run_native.sh`. Old figures don't count once E1 is in.
-   1. E1 (SDK session) in a Linux package that has the cut fix too. The package on the Deck stays beside it as the old side.
-   2. Old and new in turns, A B A B, `rally_watch` at 60: FPS, slowest 1 %, longest pictures, W, processor clock. 25 minutes. It also shows whether the 7 W of `dw60_off1` come back.
-   3. Every court, day, night and indoor, and a doubles match, 2 minutes each: which is the worst scene? About 80 minutes. Work goes only where 60 FPS or 10 W is missed.
-   4. Through Steam in Gaming Mode: a cold first start, count shaders built in play (F1), and how often thread priorities are asked for (F2). 20 minutes.
-   5. Only if step 3 finds a scene over 10 W or under 60, one at a time, each measured alone: `vulkan_submit_thread` (the command thread is the fullest, 89 % of a core), short waits (C1), PGO (E2).
-   6. The game's own 30 FPS close shots, replays and cuts: "60 through the whole game" would need the cut scenes changed. The owner decides, after the figures.
+**6. Steam Deck (measured 2026-12-23/24, NOTES 69), goal 60 FPS at 10 W everywhere.** Vibration is off in `run_native.sh`.
+   - Done: E1 with the merge brings nothing here; 29 courts and Roland Garros 6.9 to 7.6 W; F1 costs one longer start (7.8 s), no stutter in play.
+   - Hardest case: doubles in Madrid Indoor, 9.7 to 9.8 W on average, readings up to 11.2 W, 3 to 5 % of the pictures over the command thread's 16.7 ms. Work on the thread's time a draw goes here first, each
+     measured alone: `vulkan_submit_thread`, short waits (C1), `-march=x86-64-v3` (G1; Linux is built with v2), PGO (E2).
+   - Open: doubles at BNP Paribas Masters (6), the odd courts 21 to 39 (30 minutes), a start through Steam, thread priorities (F2).
+   - Tools: `work/deck_e1.sh`, `work/deck_courts.sh`, `work/e1_sum.py`, `work/e1_venues.py`; one start a court, look at the pictures.
+   - The game's own 30 FPS close shots, replays and cuts: "60 through the whole game" would need the cut scenes changed. The owner decides, after the figures.
 
 **If a run stands still**
 - Picture and sound frozen completely: look first at the SDK's memory lock. With `invalidate_gpu_caches_on_alloc` on (our branch's default) two threads that allocate and free physical memory at once can
