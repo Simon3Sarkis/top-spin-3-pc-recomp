@@ -1,25 +1,19 @@
-## Resume here (prepared 2026-12-23; nothing runs until the coordinator writes "you may run")
+## Resume here (2026-12-23, 19:30: only hidden runs on the owner's PC)
 
-Before the first run every `quiet-*.lock` is gone. `python work/pc.py look` says what is in the way. All runs go through `work/ts_queue.sh` (`_shared/pc`), start with an empty profile
-(no save is touched), without sound, vibration or a real controller, and end by their own time limit. The game's window is visible: the SDK has no hidden mode yet.
-After each run: `python work/pc.py` has looked for a reset of the graphics card (event 153). Exit 79 = everything stops, tell the coordinator.
+The owner doesn't want the games to keep showing up on the desktop. So: no game run with a visible window. `work/pc.py` and `work/ts_queue.sh` refuse every run until the SDK session has named the hidden
+switch (`HIDDEN` in `work/pc.py`), refuse builds that don't know it, and end a run at once if it shows a window. Until then: reading, code, builds. Speed only hidden against hidden.
 
-**1. First, shared, 2 minutes:** `SHARE=1 work/ts_queue.sh "mouse_menus|mouse_c|cut2|--ts3_menu_mouse_log=true|4"`. The new cursor in the menus: hover, click, Escape as in `mouse4`. It is also the
-   first full test of the shared queue: does it wait, start, end, and leave no program behind?
-**2. Does the cut fix for `ts3_step_clock=slow` work?** Build `cut2` (73, with the corrected clock). `A="--ts3_step_clock_log=true --ts3_match_state_log=true --ts3_step_clock=slow"`.
-   - Time of the cut, `step_points` (serves only), 3 minutes each: `work/ts_queue.sh "step_points|time30_a|cut2|$A --video_mode_refresh_rate=30|6"`, the same at 45 (`time45_a`).
-     Passed: `python work/cutcheck.py times time30_a time45_a`: the cut comes 60 to 70 steps after the point as at 60 (stock's fourth point: 82).
-   - No hang, `rally_watch` (presses all the time, about 15 points), 6 minutes each: `play30_a`, `play45_a`. Passed: `python work/cutcheck.py --fix cuts play30_a play45_a`: 12 points or more, the match
-     goes on after each, 59 to 61 steps/s in every rally, the lost flag was shown again and read. 30 is the hardest rate (every picture has two steps); at 45 the old build hung twice.
-   - These may share the PC (they count steps). A FAIL only for the match speed on a busy PC is repeated alone. Any other FAIL: stop here, nothing below runs.
-**3. The quiet block, 20 minutes:** `slow60_a`, `slow60_b`, `slow60_c` (`rally_watch`, `$A`, stock's 60) and `stock60_a` without the clock. Decides: `slow` changes nothing at a steady 60.
-   Passed: `cutcheck.py same60`: not one extra step and no flag shown again in the three; stock passes too.
-**4. Then three of each:** `time30_b/c`, `time45_b/c`, `play30_b/c`, `play45_b/c`, 36 minutes. All passed = `slow` may go on by default.
-**5. Shared, 4 minutes:** `SHARE=1 work/ts_queue.sh "rally_long|long_a|cut2|--ts3_feet_log=true --ts3_feet_snap=2"`. Decides what the owner saw: pictures of the moments a foot is 2 cm down, with the
-   joint's name. Passed: at least one dip with its four pictures. Only the toes = the strokes' own data (NOTES 65); anything else sinking = a fault of ours.
+**First hidden runs, in this order** (`A="--ts3_step_clock_log=true --ts3_match_state_log=true --ts3_step_clock=slow"`, `F="--ts3_feet_log=true --ts3_feet_snap=15"`)
+1. A short check of the hidden mode itself: does the match go on without a window, are `snap` pictures the same, no window, no sound, no focus taken?
+2. `rally_watch` with `$F`, fix for the sinking player on (default) and off (`--ts3_swing_correction_fix=false`) in turns: on, off, on, off, on. Passed: no dip deeper than 15 cm with the fix on, and at
+   least one without it (NOTES 68).
+3. `rally_watch|play45_d` with `$A --video_mode_refresh_rate=45`, no build of ours beside it. `play45_c` had no hang but failed on match speed. Passed (`cutcheck.py --fix cuts`): `slow` goes on by default,
+   then one run with the defaults.
 
-Dropped: stock at 45 on the Deck (one step a picture can't lose the flag), more runs from before the fix, the cost per frame on the PC
-(the SDK merge changes it).
+**Needs a visible window, collected for one time that suits the owner**
+- The menu cursor's own look (it is drawn after the pictures a script can take): main menu, a list, a message box, 1080p and 4K. 3 minutes.
+- The final speed figures of the PC: frame times, slowest 1 %, watts, at 720p and 4K internal, after the move to the shared SDK. 10 minutes.
+- Full screen, focus and minimising with the match clock on. 3 minutes.
 
 **6. Steam Deck, when it is our turn, goal 60 FPS at 10 W everywhere.** Vibration is off in `run_native.sh`. Old figures don't count once E1 is in.
    1. E1 (SDK session) in a Linux package that has the cut fix too. The package on the Deck stays beside it as the old side.

@@ -2013,7 +2013,13 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       most one step is carried over).
     - **No more hangs:** `rally_watch` (presses all the time), build 77: 24 points at 30 (`play30_a`) and 23 at 45 (`play45_a`), none hung; the flag that a first step had raised was shown again and read
       21 and 8 times. Before the fix 3 of about 24 points hung. Judged by `work/cutcheck.py`, a rule that was tried on stock logs first.
-    - **Not run yet:** at 60 in a quiet block, that `slow` changes nothing (`slow60_a` to `_c`, `stock60_a`), then two more of each of the four runs above. Only then on by default.
+    - **At 60 it changes nothing** (quiet block, PC 8 to 11 % busy): `slow60_a/b/c` 73 points, none hung, no flag shown again; in 238 windows of 2 s with their full 60 pictures/s one extra step (a 27 ms
+      picture); `stock60_a` beside them 24 points. The first rule asked for rallies without a late picture, but every rally begins with two long ones, stock's too: the rule was changed after the
+      runs, the counts are the same.
+    - **Repeats, shared PC:** `time30_c/d`, `time45_c/d`: cuts after 64 to 72 steps, the fourth 85 to 89. `play30_b_t2`, `play45_b`, `play30_c`: 71 points, none hung. (`play30_b` gave way, no result.)
+      Five of their 55 rallies ran at 58.5 to 59 steps/s, with 29.4 to 29.8 pictures/s on the busy PC.
+      `play45_c`: 25 points, none hung, but **FAIL on match speed**: one rally at 58.7 steps/s with a picture of 106 ms, in the seconds a build of ours ran beside it. Repeated as `play45_d` (not run yet);
+      `slow` stays off by default until that has passed.
 
 67. **2026-12-23 — The mouse was stuck on the main menu's last three rows (fixed); a player seen sinking a metre deep (open).**
     - **Mouse, main menu.** OPTIONS, PC SETTINGS and EXIT GAME hang in a group of their own in the menu's tree, so with the focus on one of them the mouse saw a list of 3 rows and couldn't go back up to
@@ -2025,6 +2031,24 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
       at the first 3 cm and don't show it.
       Next (build 79): `--ts3_feet_log=true --ts3_feet_snap=15` writes the last steps of both poses, before and after the corrections in 82746A70, when hips or legs were deeper than 15 cm.
     - The -4 m of NOTES 63 is joint 31 again, between games: not a leg, now left out of the search.
+
+68. **2026-12-23 — Why players sank into the court while hitting: found and fixed. A fault of the port, not of the console.**
+    - **Caught** in `sink_a` (build 79, 60 FPS, clock off): three times in five minutes, with pictures. The player drops into the court up to the shorts and the body folds up (head into the shirt).
+      The pose trace: the hips go down 85 to 128 cm in 9 steps up to the hit and come back in 18.
+    - **Cause** (read by four readers separately, then two tried to refute it; calculated from the disc's data):
+      1. Around a hit the motion planner adds up to four correction poses ("Sbik", 2,006 delta-compressed additive clips in `Core.arc`) to the stroke, over 10 frames in and 20 out.
+      2. Their floats are stored little-endian. At load 8285AC38 turns them round, and moves each through a floating-point register first (lfs, stfs).
+      3. A stored rotation has w = 2.0 as a mark for "work w out yourself" (82859C4C). Before it is turned round, 2.0 is 0x00000040, a denormal number. The PowerPC keeps it. Our SDK runs scalar float code
+         with denormals flushed to 0 (`include/rex/ppc/context.h`, FlushMask, SDK commit 3a33126e), so the mark becomes 0 and w stays 0. The compiler turned one of four moves into a plain copy, so one in
+         four survives: 40,243 of 54,162 marks are lost, the hips' in all 2,006 clips.
+      4. With w = 0 the blend 8285FEF8 gives height x (1 - 2 x weight) instead of the height plus a small correction. Calculated for the first case: -43.3 cm; logged: -42.8.
+    - **Fix:** `src/topspin3_swing.cpp`, switch `ts3_swing_correction_fix` (on): after the game's own loop the words it changed are turned round again with integers.
+    - **Shown in the running game** (build 80): the load log counts 40,243 of 54,162 marks lost, exactly the number calculated from the disc, with the fix on (57,968 words put right) and off.
+      `swing_on_a` (fix on, 4 minutes of play): no deep dip, only the strokes' own -1.6 to -3.5 cm. **Still open:** enough play with the fix on to say that the sinking is gone (one run; without it 3 cases in
+      5 minutes and 1 in 3, but other runs had none), and the comparison run (`swing_off_a` was ended after 2.5 minutes, no result).
+    - The same way of turning floats round is in 8285C288 (wavelet clips, none on this disc), 82498D60 and 822F8968 (use not read). The general cure belongs into the SDK (lfs / stfs must keep a denormal's bits)
+      and concerns every game on it.
+    - The strokes' own dips of up to 4 cm (NOTES 65) are something else and stay as on the console.
 
 ## Test loop
 
