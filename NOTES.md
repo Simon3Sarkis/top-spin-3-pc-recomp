@@ -2049,6 +2049,25 @@ discrete card (`vulkan_provider.cpp`). All 257 run logs in `work/runs` so far na
     - The same way of turning floats round is in 8285C288 (wavelet clips, none on this disc), 82498D60 and 822F8968 (use not read). The general cure belongs into the SDK (lfs / stfs must keep a denormal's bits)
       and concerns every game on it.
     - The strokes' own dips of up to 4 cm (NOTES 65) are something else and stay as on the console.
+69. **2026-12-23/24 — Steam Deck: direct calls on Linux (E1) bring nothing here; the hardest court is Madrid Indoor.**
+    Deck in Gaming Mode, on its charger, started over ssh, 1280x720, vibration off, no settings changed. Old = the package of 2026-12-22 (`topspin3-native`), merged = the shared SDK 99d87be9
+    with game 5fcb091 (`topspin3-shared`: E1, the merge with Knights Contract, our six settings). "Command thread" = processor time a frame of the thread that turns the game's draws into Vulkan.
+    - Roland Garros, 3 minutes (`rally_bench.txt`), in turns: old `e1_old0`, `e1_nat1`, `e1_nat2` 12.77 / 12.35 / 12.31 ms, 7.26 / 7.40 / 7.26 W; merged `e1_sh1`, `e1_shb` 12.85 / 12.37 ms, 7.43 / 7.40 W.
+    - Madrid Indoor, 1 minute: old `court_08`, `m8_natA_08` 14.25 / 14.32 ms, 7.53 / 7.58 W; merged `m8_shA_08`, `m8_shB_08` 14.29 / 14.30 ms, 7.52 / 7.49 W.
+    - E1 is really in the merged build: in the first 4 MB of the program's code 15,029 near calls against 58, and the graphics library alike.
+      The merge changed more than E1, so a small effect of E1 alone could be hidden; the clean pair was dropped by the coordinator.
+    - 29 courts, 1 minute each, old package (`court_NN`), and Roland Garros: 6.9 to 7.6 W on average, highest reading 8.3 W; 9.8 to 14.4 ms. The two hardest are BNP Paribas Masters (6) and Madrid Indoor (8)
+      with 1,913 and 1,851 draws a frame; the others 690 to 1,280. 95 to 98 % of the pictures come at 60, nearly all others at 30 (the game's close shots). Not measured: the odd entries 21 to 39.
+    - **Doubles in Madrid is the hardest case found:** old `dbl_nat_d08` 9.76 W (highest 10.75), merged `dbl_sh_d08` 9.67 W (highest 11.19); 14.7 ms, 2,330 to 2,350 draws, processor 3.2 to 3.3 GHz;
+      the command thread needs more than 16.7 ms in 2.9 and 4.6 % of the pictures, longest 52 and 59 ms. One run each.
+    - F1 of the playbook (`f1_a` to `f1_d`, own driver and game cache, Gaming Mode's `RADV_FORCE_VRS_CONFIG_FILE` set over ssh, not a start through Steam): first start 1,083 pipelines in 7.9 s, second 10 ms,
+      first with the variable 7.8 s again, then 10 ms. Nothing is built during play in any of them, because every start prepares all pipelines first. So it costs one longer start, no stutter. F2 not measured.
+    - Mistake: a tour of eight courts in one start measured only two. START came while the game doesn't allow a pause, so the match was never left. One start a court, and the pictures looked at, is right.
+70. **2026-12-24 — The first run without a window on the PC passed (build `hid1`, `hkeys_a`, 3 minutes); posted arrow keys were the test tool's fault.**
+    - SDK switch `--test_run_hidden=true` (SDK commit db6d372b, local, not pushed): the log says "the window stays hidden, no sound, real controllers ignored"; the match plays on, pictures through the
+      game are as in a visible run, Escape opens our pause menu and Return chooses in it. Not shown yet: the end of a whole match, the match's speed.
+    - The arrow keys did nothing: `tools/post_input.ps1` sent keys without their hardware code, SDL asks Windows for one (`MAPVK_VK_TO_VSC_EX`), and Windows names the number pad's (Down = 50, not E050).
+      Now sent with the code and the "extended" mark; not run with the game yet. The pages behind the pause menu and the mouse are therefore not proven in a run without a window.
 
 ## Test loop
 
