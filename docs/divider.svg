@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 24" width="1200" height="24" role="img" aria-label="Section divider">
+  <defs>
+    <linearGradient id="ts-div" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#D95B2B" stop-opacity="0"/>
+      <stop offset="0.3" stop-color="#D95B2B" stop-opacity="0.78"/>
+      <stop offset="0.5" stop-color="#F28544" stop-opacity="0.95"/>
+      <stop offset="0.7" stop-color="#D95B2B" stop-opacity="0.78"/>
+      <stop offset="1" stop-color="#D95B2B" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="20" y="11" width="1160" height="2" rx="1" fill="url(#ts-div)"/>
+  <!-- Tennis ball emblem & white court ticks -->
+  <line x1="582" y1="6" x2="582" y2="18" stroke="#9BBAA8" stroke-width="1.6"/>
+  <line x1="618" y1="6" x2="618" y2="18" stroke="#9BBAA8" stroke-width="1.6"/>
+  <circle cx="600" cy="12" r="7" fill="#C9E324" stroke="#2D5A44" stroke-width="1.4"/>
+  <path d="M596 6 Q599 12 596 18 M604 6 Q601 12 604 18" fill="none" stroke="#FFFFFF" stroke-width="1.1"/>
+</svg>

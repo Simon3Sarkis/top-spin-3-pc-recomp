@@ -1,12 +1,27 @@
-# Top Spin 3: PC port
+<p align="center"><img src="docs/banner.jpg" alt="Top Spin 3 on PC" width="100%"></p>
 
-A static recompilation of the Xbox 360 version of Top Spin 3 (PAM Development / 2K Sports, 2008) into a
-native Windows program, built with a fork of the
-[ReXGlue SDK](https://github.com/Simon3Sarkis/fifa-street-3-rexglue-sdk). It is made the same way as the
-[FIFA Street 3](https://github.com/Simon3Sarkis/fifa-street-3-pc-recomp) and
-[Forza Motorsport 3](https://github.com/Simon3Sarkis/forza-motorsport-3-pc-recomp) ports.
+<p align="center">
+<a href="#where-it-stands"><img src="docs/buttons/where-it-stands.svg" alt="Where it stands" height="40"></a>
+<a href="#what-it-aims-for"><img src="docs/buttons/what-it-aims-for.svg" alt="What it aims for" height="40"></a>
+<a href="#recomplauncher"><img src="docs/buttons/recomplauncher.svg" alt="RecompLauncher" height="40"></a>
+<a href="#building"><img src="docs/buttons/building.svg" alt="Building" height="40"></a>
+<a href="docs/STATUS.md"><img src="docs/buttons/status.svg" alt="Status" height="40"></a>
+<a href="https://github.com/Simon3Sarkis/top-spin-3-pc-recomp/issues"><img src="docs/buttons/report-a-problem.svg" alt="Report a problem" height="40"></a>
+</p>
 
-**Work in progress.** There are no releases or downloads yet.
+<p align="center"><a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a><br><sub>This port is not listed there yet: it has no release so far.</sub></p>
+
+<p align="center"><a href="docs/STATUS.md"><img src="docs/progress/panel.svg" alt="83% overall: Core game 82%, Platforms and input 79%, Performance 88%, Graphics options 78%, Player features 89%" width="100%"></a><br><sub>Our own estimates, not measurements. What each number stands for: <a href="docs/STATUS.md">Status</a></sub></p>
+
+**Top Spin 3: PC port** is a static recompilation of the Xbox 360 version of Top Spin 3 (PAM Development / 2K Sports, 2008) into a native Windows program, built with a fork of the [ReXGlue SDK](https://github.com/Simon3Sarkis/fifa-street-3-rexglue-sdk). It is made the same way as the [FIFA Street 3](https://github.com/Simon3Sarkis/fifa-street-3-pc-recomp) and [Forza Motorsport 3](https://github.com/Simon3Sarkis/forza-motorsport-3-pc-recomp) ports.
+
+> [!IMPORTANT]
+> **Bring your own game.** No game files are in this repository, and nothing generated from them. You need your own copy of the game.
+
+> [!WARNING]
+> **Work in progress.** There are no releases or downloads yet.
+
+<img src="docs/divider.svg" alt="" width="100%">
 
 ## What it aims for
 
@@ -20,6 +35,8 @@ native Windows program, built with a fork of the
   Xbox, PlayStation, Switch and Steam controllers, with prompts that match the device in use.
 - **60 FPS by default**, and higher once the game's fixed-step timing is reworked.
 - Later: ultra-wide screens and the Steam Deck.
+
+<img src="docs/divider.svg" alt="" width="100%">
 
 ## Where it stands
 
@@ -44,6 +61,8 @@ native Windows program, built with a fork of the
 
 Details are in [PLAN.md](PLAN.md), [NOTES.md](NOTES.md) and [docs/PARITY.md](docs/PARITY.md).
 
+<img src="docs/divider.svg" alt="" width="100%">
+
 ## RecompLauncher
 
 The port is ready for [RecompLauncher](https://recomplauncher.com): every release zip
@@ -55,11 +74,15 @@ data folders, never copies itself or makes shortcuts, and follows Big Picture mo
 button pictures. Without the launcher nothing changes. It isn't in the launcher's catalog yet; there is no
 release yet either.
 
+<img src="docs/divider.svg" alt="" width="100%">
+
 ## Bring your own game
 
 **No game files are in this repository**, and nothing generated from them. You need your own copy of the
 game. [config/supported-discs.json](config/supported-discs.json) lists the version the port is built
 from.
+
+<img src="docs/divider.svg" alt="" width="100%">
 
 ## Building
 

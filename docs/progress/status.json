@@ -1,0 +1,137 @@
+{
+ "version": "work in progress",
+ "summary": "Exhibition matches, 4K, 21:9, 120 FPS smoothed and Steam Deck 60 FPS work, while full career checks, a court-sinking fix and remaining courts stay open.",
+ "areas": [
+  {
+   "name": "Core game",
+   "share": 45,
+   "parts": [
+    {
+     "name": "Matches and career",
+     "progress": 70,
+     "weight": 3,
+     "text": "Menus, exhibition matches, saves, five languages and every offline mode's opening screens work. Full career play, every venue, movies and controller rumble still need checking."
+    },
+    {
+     "name": "Graphics and fixes",
+     "progress": 85,
+     "weight": 3,
+     "text": "Matches look crisp and clean, including fixed shadows at 120 FPS and clean 21:9 camera fly-overs. A fix for players occasionally sinking into the court still needs verification."
+    },
+    {
+     "name": "Sound and dialogs",
+     "progress": 80,
+     "weight": 2,
+     "text": "Match audio works and system dialogs and the on-screen keyboard accept controller input. Listening checks by ear and testing dialogs with a real controller remain open."
+    },
+    {
+     "name": "First-start setup",
+     "progress": 100,
+     "weight": 2,
+     "text": "Checks your disc, installs the game, prepares shaders, creates shortcuts with the game's icon and picks a matching resolution for your display."
+    }
+   ],
+   "value": 82.5
+  },
+  {
+   "name": "Platforms and input",
+   "share": 15,
+   "parts": [
+    {
+     "name": "Windows",
+     "progress": 85,
+     "weight": 3,
+     "text": "Runs smoothly on Windows at 60 FPS and 120 FPS smoothed. Final visible-window cursor, focus and speed checks and a public download remain open."
+    },
+    {
+     "name": "Steam Deck and Linux",
+     "progress": 75,
+     "weight": 3,
+     "text": "Native Linux build runs smoothly at 60 FPS across 29 courts on Steam Deck with low battery draw. Checking the remaining 10 courts, indoor doubles slowdown and launching through Steam remain open."
+    },
+    {
+     "name": "Keyboard, mouse and controllers",
+     "progress": 75,
+     "weight": 2,
+     "text": "Keyboard play, mouse in menus and player or venue pickers, and text key prompts work. PlayStation and Switch controllers, clicking venue icons and checking the menu cursor look remain open."
+    }
+   ],
+   "value": 78.75
+  },
+  {
+   "name": "Performance",
+   "share": 15,
+   "parts": [
+    {
+     "name": "No shader stutter",
+     "progress": 100,
+     "weight": 3,
+     "text": "Shaders are prepared at install and rebuilt after a driver update, with zero shaders built during play on Windows and Steam Deck."
+    },
+    {
+     "name": "Frame rate and pacing",
+     "progress": 80,
+     "weight": 3,
+     "text": "Holds console-accurate 60 FPS and offers a 120 FPS smoothed option at normal match speed. Keeping match speed normal when a PC dips below 60 FPS is still being checked."
+    },
+    {
+     "name": "Steam Deck speed",
+     "progress": 80,
+     "weight": 2,
+     "text": "Most courts hold a locked 60 FPS on Steam Deck. Heavy indoor doubles matches still see occasional slow frames."
+    }
+   ],
+   "value": 87.5
+  },
+  {
+   "name": "Graphics options",
+   "share": 12,
+   "parts": [
+    {
+     "name": "Resolution and wide screens",
+     "progress": 90,
+     "weight": 3,
+     "text": "Internal resolution scales cleanly up to 4K without seams, and 21:9 widens the court with the match HUD at the edges. 16:10 and 32:9 support remains open."
+    },
+    {
+     "name": "Anti-aliasing",
+     "progress": 50,
+     "weight": 2,
+     "text": "The console's built-in 2x MSAA and higher internal resolutions work. Extra MSAA levels are not implemented."
+    },
+    {
+     "name": "Performance overlay",
+     "progress": 100,
+     "weight": 1,
+     "text": "Scoreboard-styled overlay using the game's own font works across standard and wide screens."
+    }
+   ],
+   "value": 78.33333333333333
+  },
+  {
+   "name": "Player features",
+   "share": 13,
+   "parts": [
+    {
+     "name": "In-game PC SETTINGS and Exit",
+     "progress": 90,
+     "weight": 3,
+     "text": "Game-drawn settings and Exit Game live in the main menu with Apply, Discard, Defaults and live resolution changes. Mouse support on option pages remains open."
+    },
+    {
+     "name": "Pause menu",
+     "progress": 90,
+     "weight": 2,
+     "text": "A cleaner in-match pause menu works on PC and Steam Deck across languages and 4K. Final arrow-key and mouse checks remain open."
+    },
+    {
+     "name": "RecompLauncher",
+     "progress": 85,
+     "weight": 2,
+     "text": "Ready for RecompLauncher with disc checks, settings sync and save handling. A test inside RecompLauncher itself is still open."
+    }
+   ],
+   "value": 88.57142857142857
+  }
+ ]
+}

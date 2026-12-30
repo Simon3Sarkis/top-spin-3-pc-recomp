@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="20" viewBox="0 0 160 20" role="img" aria-label="89%">
+  <defs>
+    <clipPath id="clip-areaplayerfeatures">
+      <rect width="160" height="20" rx="6"/>
+    </clipPath>
+    <linearGradient id="bg-areaplayerfeatures" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#143829"/>
+      <stop offset="1" stop-color="#0C241A"/>
+    </linearGradient>
+    <linearGradient id="fg-areaplayerfeatures" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#A83E1A"/>
+      <stop offset="0.7" stop-color="#D45E30"/>
+      <stop offset="1" stop-color="#E87D43"/>
+    </linearGradient>
+    <pattern id="pat-areaplayerfeatures" width="10" height="10" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="5" x2="10" y2="5" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+      <line x1="5" y1="0" x2="5" y2="10" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <g clip-path="url(#clip-areaplayerfeatures)">
+    <rect width="160" height="20" fill="url(#bg-areaplayerfeatures)"/>
+    <rect width="142" height="20" fill="url(#fg-areaplayerfeatures)"/>
+    <rect width="142" height="20" fill="url(#pat-areaplayerfeatures)"/>
+    <rect width="142" height="1" fill="#FFE0CC" fill-opacity="0.45"/>
+    <rect width="160" height="20" rx="6" fill="none" stroke="#458567" stroke-width="1.4" stroke-opacity="0.5"/>
+  </g>
+  <text x="50%" y="14.0" text-anchor="middle" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="none" stroke="#081C13" stroke-opacity="0.82" stroke-width="2.4" stroke-linejoin="round">89%</text>
+  <text x="50%" y="14.0" text-anchor="middle" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#FFFFFF">89%</text>
+</svg>

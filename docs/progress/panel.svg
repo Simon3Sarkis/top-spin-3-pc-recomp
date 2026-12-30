@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="83% overall progress">
+  <defs>
+    <linearGradient id="ts-p-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0E2B1E"/>
+      <stop offset="1" stop-color="#091C13"/>
+    </linearGradient>
+    <radialGradient id="ts-p-glow" cx="0.14" cy="0.5" r="0.34">
+      <stop offset="0" stop-color="#E26534" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#E26534" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ts-p-ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#D95B2B"/>
+      <stop offset="0.7" stop-color="#F07F43"/>
+      <stop offset="1" stop-color="#D8F236"/>
+    </linearGradient>
+    <linearGradient id="ts-p-bar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#AD3F19"/>
+      <stop offset="0.7" stop-color="#DF6333"/>
+      <stop offset="1" stop-color="#F2914B"/>
+    </linearGradient>
+    <clipPath id="ts-p-card"><rect width="1200" height="300" rx="16"/></clipPath>
+    <clipPath id="ts-p-ball"><circle cx="168" cy="150" r="82"/></clipPath>
+    <clipPath id="ts-p-c1"><rect x="596" y="43" width="520" height="18" rx="9"/></clipPath>
+    <clipPath id="ts-p-c2"><rect x="596" y="92" width="520" height="18" rx="9"/></clipPath>
+    <clipPath id="ts-p-c3"><rect x="596" y="141" width="520" height="18" rx="9"/></clipPath>
+    <clipPath id="ts-p-c4"><rect x="596" y="190" width="520" height="18" rx="9"/></clipPath>
+    <clipPath id="ts-p-c5"><rect x="596" y="239" width="520" height="18" rx="9"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#ts-p-card)">
+    <rect width="1200" height="300" fill="url(#ts-p-bg)"/>
+    <rect width="1200" height="300" fill="url(#ts-p-glow)"/>
+    <!-- Crisp white court-line corner frame & divider -->
+    <line x1="336" y1="26" x2="336" y2="274" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+    <line x1="24" y1="26" x2="336" y2="26" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.5"/>
+    <line x1="24" y1="274" x2="336" y2="274" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.5"/>
+
+    <!-- Subtle tennis ball curved seams inside the gauge -->
+    <g clip-path="url(#ts-p-ball)" fill="none" stroke="#D8F236" stroke-opacity="0.14" stroke-width="4">
+      <path d="M104 82 C148 122 148 178 104 218"/>
+      <path d="M232 82 C188 122 188 178 232 218"/>
+    </g>
+    <circle cx="168" cy="150" r="96" fill="none" stroke="#184230" stroke-width="16"/>
+    <circle cx="168" cy="150" r="96" fill="none" stroke="url(#ts-p-ring)" stroke-width="16" stroke-linecap="round" transform="rotate(-90 168 150)" pathLength="100" stroke-dasharray="83 100"/>
+    <text x="168" y="156" text-anchor="middle" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="56" font-weight="800" fill="#FFFFFF">83%</text>
+    <text x="168" y="188" text-anchor="middle" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="1.5" fill="#B5D4C4">OVERALL</text>
+
+    <!-- Five area rows -->
+    <g font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+      <text x="362" y="60" font-size="22" font-weight="600" fill="#EDF7F2">Core game</text>
+      <rect x="596" y="43" width="520" height="18" rx="9" fill="#173D2C"/>
+      <g clip-path="url(#ts-p-c1)"><rect x="596" y="43" width="429" height="18" fill="url(#ts-p-bar)"/></g>
+      <text x="1178" y="60" text-anchor="end" font-size="23" font-weight="700" fill="#FFFFFF">82%</text>
+
+      <text x="362" y="109" font-size="22" font-weight="600" fill="#EDF7F2">Platforms and input</text>
+      <rect x="596" y="92" width="520" height="18" rx="9" fill="#173D2C"/>
+      <g clip-path="url(#ts-p-c2)"><rect x="596" y="92" width="410" height="18" fill="url(#ts-p-bar)"/></g>
+      <text x="1178" y="109" text-anchor="end" font-size="23" font-weight="700" fill="#FFFFFF">79%</text>
+
+      <text x="362" y="158" font-size="22" font-weight="600" fill="#EDF7F2">Performance</text>
+      <rect x="596" y="141" width="520" height="18" rx="9" fill="#173D2C"/>
+      <g clip-path="url(#ts-p-c3)"><rect x="596" y="141" width="455" height="18" fill="url(#ts-p-bar)"/></g>
+      <text x="1178" y="158" text-anchor="end" font-size="23" font-weight="700" fill="#FFFFFF">88%</text>
+
+      <text x="362" y="207" font-size="22" font-weight="600" fill="#EDF7F2">Graphics options</text>
+      <rect x="596" y="190" width="520" height="18" rx="9" fill="#173D2C"/>
+      <g clip-path="url(#ts-p-c4)"><rect x="596" y="190" width="407" height="18" fill="url(#ts-p-bar)"/></g>
+      <text x="1178" y="207" text-anchor="end" font-size="23" font-weight="700" fill="#FFFFFF">78%</text>
+
+      <text x="362" y="256" font-size="22" font-weight="600" fill="#EDF7F2">Player features</text>
+      <rect x="596" y="239" width="520" height="18" rx="9" fill="#173D2C"/>
+      <g clip-path="url(#ts-p-c5)"><rect x="596" y="239" width="461" height="18" fill="url(#ts-p-bar)"/></g>
+      <text x="1178" y="256" text-anchor="end" font-size="23" font-weight="700" fill="#FFFFFF">89%</text>
+    </g>
+  </g>
+  <rect x="0.75" y="0.75" width="1198.5" height="298.5" rx="16" fill="none" stroke="#366E54" stroke-width="1.5"/>
+</svg>
